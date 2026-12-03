@@ -42,8 +42,19 @@ The app is a standard Flask WSGI service (`gunicorn webapp:app`, see `Procfile`)
 `config.json`, `data/`, `reports/`, `logs/`, and SQLite files are gitignored. Raw API responses and local research data are not part of the repository. This interface displays upstream data and does not verify prediction accuracy or guarantee outcomes.
 
 
+## Two prediction sources in the dashboard
+
+The prediction centre now has separate **Elite Tips** and **Our Engine** source tabs:
+
+- **Elite Tips** displays selections fetched from the public feed and continues to use the existing feed refresh, saved-cache, stale-record reconciliation, and settlement display.
+- **Our Engine** calls `/api/our-predictions` and computes a model market/probability/fair-odds estimate with the experimental baseline. The upstream feed is used only to discover current candidate fixtures; the Elite Tips' selection and odds are not inputs to the model calculation.
+- The first model integration is football-only. Basketball and tennis categories return an explicit unsupported notice.
+- Model candidates are built from non-stale current-feed rows without a score. Training history uses stored finished scores and only records dated strictly before each candidate fixture date. Same-day and future scores are excluded.
+- The “Previous tips” period does not show retroactively generated model predictions. A model archive must be captured at prediction time before it can be shown as history and evaluated without look-ahead bias.
+- Both sources retain the existing Card, List, and Detail display modes. Source switching does not trigger an upstream refresh; use **Refresh feed** in the Elite Tips source to update current fixture candidates.
+
 ## Independent prediction engine (experimental baseline)
 
-`prediction_engine.py` is a standalone model that does **not** consume Elite Tips prediction selections. It estimates expected goals from historical finished fixtures using venue-split weighted team scoring/conceding rates, shrinks small samples toward league scoring averages, and converts expected goals to a Poisson score grid. It exposes probability estimates for 1X2, double chance, Over/Under 2.5, BTTS, and the most likely correct score, plus fair odds (the inverse probability, without bookmaker margin).
+`prediction_engine.py` is a standalone model that does **not** consume Elite Tips prediction selections. It estimates expected goals from historical finished fixtures using venue-split weighted team scoring/conceding rates, shrinks small samples toward league scoring averages, and converts expected goals to a Poisson score grid. It exposes probability estimates for 1X2, double chance, Over/Under 2.5, BTTS, and the most likely correct score, plus fair odds (inverse probability, without bookmaker margin).
 
-This is the first transparent independent baseline—not a verified reconstruction of Elite Tips' proprietary algorithm and not yet connected to the dashboard or a fixture-data provider. Before it is presented as usable tips, it needs a reliable historical fixture/results dataset, time-ordered backtesting, calibration and market-level evaluation. Thin data is marked `insufficient`; all output carries a validation warning. It is an experimental research engine, not a guarantee or betting advice.
+This is a transparent independent baseline—not a verified reconstruction of Elite Tips' proprietary algorithm and not yet backtested/calibrated. Thin data is marked `insufficient`; output is experimental estimates, not a guarantee or betting advice. A reliable results dataset, time-ordered backtesting, calibration, and market-level evaluation remain required before the engine can be judged as a useful predictor.
