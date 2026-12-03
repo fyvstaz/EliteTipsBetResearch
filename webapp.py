@@ -5,6 +5,7 @@ from flask import Flask, jsonify, render_template, request
 
 from database import Database
 from extractor import Extractor
+from performance import classify_status, market_settlement
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("ELITE_CONFIG", ROOT / "config.json"))
@@ -64,7 +65,24 @@ def create_app():
             "match_id", "home", "away", "league", "match_date", "match_time",
             "selection", "odds", "status", "home_score", "away_score", "retrieved_at", "is_stale"
         )
-        clean = [{key: row.get(key) for key in fields} for row in selected]
+        clean = []
+        for row in selected:
+            item = {key: row.get(key) for key in fields}
+            item["display_date"] = row.get("match_date") or row.get("coupon_date")
+            outcome = classify_status(row.get("status"))
+            if outcome == "unresolved":
+                outcome = market_settlement(row.get("selection"), row.get("home_score"), row.get("away_score"))
+            item["result_status"] = outcome
+            item["result_label"] = {
+                "won": "WON", "lost": "LOST", "void": "VOID",
+                "pending": "PENDING", "unresolved": "RESULT UNAVAILABLE",
+            }.get(outcome, "RESULT UNAVAILABLE")
+            item["score"] = (
+                f'{row.get("home_score")} - {row.get("away_score")}'
+                if row.get("home_score") not in (None, "") and row.get("away_score") not in (None, "")
+                else None
+            )
+            clean.append(item)
         return jsonify({"category": category, "day": day, "count": len(clean), "updated_at": latest, "predictions": clean})
 
     @app.post("/api/refresh")
