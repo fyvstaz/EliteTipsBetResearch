@@ -67,16 +67,37 @@ def market_settlement(selection: object, home_score: object, away_score: object)
         if total == threshold and threshold.is_integer():
             return "void"
         return "won" if total < threshold else "lost"
-    if "both teams" in market or "both team" in market or "btts" in market:
-        return "won" if home > 0 and away > 0 else "lost"
-    if "double chance" in market:
+    if "draw no bet" in market:
+        # A draw refunds a draw-no-bet stake; otherwise only the named side wins.
+        if home == away:
+            return "void"
+        if "away" in market or market.startswith("2 "):
+            return "won" if away > home else "lost"
+        if "home" in market or market.startswith("1 "):
+            return "won" if home > away else "lost"
+        return "unresolved"
+    if "double chance" in market or market in ("1x", "x2", "12"):
         if "1x" in market:
             return "won" if home >= away else "lost"
         if "x2" in market:
             return "won" if away >= home else "lost"
         if "12" in market:
             return "won" if home != away else "lost"
+        if "home or draw" in market:
+            return "won" if home >= away else "lost"
+        if "draw or away" in market:
+            return "won" if away >= home else "lost"
+        if "home or away" in market:
+            return "won" if home != away else "lost"
         return "unresolved"
+    if "both teams" in market or "both team" in market or "btts" in market or market in ("gg", "ng"):
+        both_scored = home > 0 and away > 0
+        is_no = (
+            market in ("ng", "btts no", "btts - no", "btts: no")
+            or re.search(r"\\b(no|not)\\b", market) is not None
+        )
+        predicted_yes = not is_no
+        return "won" if both_scored == predicted_yes else "lost"
     if market in ("1", "home", "home win") or market.startswith("1 ") or "home win" in market:
         return "won" if home > away else "lost"
     if market in ("2", "away", "away win") or market.startswith("2 ") or "away win" in market:
