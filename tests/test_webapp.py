@@ -20,3 +20,10 @@ def test_invalid_category_is_rejected_without_upstream_request():
     client = app.test_client()
     response = client.get("/api/predictions?category=not-a-category")
     assert response.status_code == 400
+
+
+def test_invalid_day_is_rejected():
+    app = create_app()
+    client = app.test_client()
+    response = client.get("/api/predictions?category=Football&day=maybe")
+    assert response.status_code == 400
