@@ -49,3 +49,30 @@ def test_transport_failure_is_not_reported_as_clean_end(tmp_path):
     assert "Timeout" in result["errors"][0]["error"]
     assert result["pages_reached_end"] is False
     db.close()
+
+
+def test_valid_json_with_unknown_schema_is_failed_and_captured_once(tmp_path):
+    db = Database(tmp_path / "research.sqlite")
+    extractor = Extractor(
+        {"base_url": "https://example.invalid", "app_id": "test", "max_retries": 1},
+        db,
+        tmp_path / "raw",
+        tmp_path / "logs",
+    )
+    response = Mock()
+    response.status_code = 200
+    response.text = '{"unexpected":"schema"}'
+    response.raise_for_status.return_value = None
+    response.json.return_value = {"unexpected": "schema"}
+    extractor.session.get = Mock(return_value=response)
+
+    result = extractor.extract_category("Football", True, max_pages=1)
+
+    assert result["failed_pages"] == 1
+    assert result["pages_reached_end"] is False
+    assert "Unsupported API JSON shape" in result["errors"][0]["error"]
+    history = db.rows("raw_response_history")
+    assert len(history) == 1
+    assert "Unsupported API JSON shape" in history[0]["error"]
+    assert len(db.rows("raw_responses")) == 1
+    db.close()
