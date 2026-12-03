@@ -69,7 +69,9 @@ def create_app():
 
     @app.post("/api/refresh")
     def refresh():
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "A JSON object is required"}), 400
         category = payload.get("category", config["categories"][0])
         day_value = payload.get("day", True)
         if isinstance(day_value, bool):
