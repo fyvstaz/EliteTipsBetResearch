@@ -86,3 +86,14 @@ def test_empty_feed_reports_last_successful_sync_and_ignores_failed_attempt(tmp_
     assert body["count"] == 0
     assert body["predictions"] == []
     assert body["updated_at"] == "2026-12-03T08:00:00+00:00"
+
+
+def test_refresh_rejects_non_object_json_without_starting_extractor():
+    client = create_app().test_client()
+    for body in (None, [], ["Football"], "Football"):
+        if body is None:
+            response = client.post("/api/refresh", data="not-json", content_type="application/json")
+        else:
+            response = client.post("/api/refresh", json=body)
+        assert response.status_code == 400
+        assert response.get_json()["error"] == "A JSON object is required"
