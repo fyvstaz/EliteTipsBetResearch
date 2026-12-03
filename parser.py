@@ -76,7 +76,7 @@ def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: st
         structural_keys = {
             "coupons", "couponlist", "coupon", "matches", "matchlist", "match"
         }
-        if category_obj and not any(str(key).lower() in structural_keys for key in category_obj):
+        if not any(str(key).lower() in structural_keys for key in category_obj):
             raise ValueError("Invalid category entry: no coupon or match collection found")
         cat_name = first(category_obj, "Name", "CategoryName", "name")
         if cat_name is not None:
