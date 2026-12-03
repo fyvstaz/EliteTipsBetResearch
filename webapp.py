@@ -1,6 +1,7 @@
 import json
 import os
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
@@ -10,6 +11,31 @@ from performance import classify_status, market_settlement
 from prediction_engine import predict_match
 
 ROOT = Path(__file__).resolve().parent
+
+LAGOS_TZ = ZoneInfo("Africa/Lagos")
+
+
+def _lagos_today():
+    return datetime.now(LAGOS_TZ).date()
+
+
+def _normalize_feed_date(value):
+    text_value = str(value or "").strip()
+    if not text_value:
+        return None
+    # ISO datetime/date values are common; try the date prefix first.
+    candidates = [text_value[:10], text_value]
+    # Nigerian feed dates are interpreted day-first before US month-first.
+    formats = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
+               "%m-%d-%Y", "%Y/%m/%d", "%d %b %Y", "%d %B %Y")
+    for candidate in candidates:
+        for date_format in formats:
+            try:
+                return datetime.strptime(candidate, date_format).date()
+            except ValueError:
+                pass
+    return None
+
 CONFIG_PATH = Path(os.environ.get("ELITE_CONFIG", ROOT / "config.json"))
 
 
@@ -57,11 +83,22 @@ def create_app():
             latest = db.latest_successful_raw_retrieval(category, day)
         finally:
             db.close()
-        selected = [
-            row for row in rows
-            if row.get("api_category") == category and bool(row.get("api_day")) == day
-        ]
-        selected.sort(key=lambda row: (str(row.get("match_date") or ""), str(row.get("match_time") or "")))
+        today = _lagos_today()
+        selected = []
+        for row in rows:
+            if row.get("api_category") != category or bool(row.get("api_day")) != day:
+                continue
+            fixture_date = _normalize_feed_date(row.get("match_date") or row.get("coupon_date"))
+            # The upstream day flag is not sufficient: cached rows can outlive
+            # their date window. Enforce the actual calendar date at API boundary.
+            if fixture_date is None:
+                continue
+            if day and fixture_date != today:
+                continue
+            if not day and fixture_date >= today:
+                continue
+            selected.append(row)
+        selected.sort(key=lambda row: (_normalize_feed_date(row.get("match_date") or row.get("coupon_date")) or date.min, str(row.get("match_time") or "")))
         fields = (
             "category", "api_category", "coupon_id", "coupon_name", "coupon_date",
             "match_id", "home", "away", "league", "match_date", "match_time",
