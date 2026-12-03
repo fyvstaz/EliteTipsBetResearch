@@ -108,7 +108,17 @@ class Extractor:
                     break
                 seen_page_signatures.add(signature)
             if result["payload"] is not None:
-                parsed = parse_payload(result["payload"], category, page, day, raw_ref)
+                try:
+                    parsed = parse_payload(result["payload"], category, page, day, raw_ref)
+                except (TypeError, ValueError) as exc:
+                    message = f"Invalid API payload shape: {exc}"
+                    errors.append({"page": page, "error": message, "http_status": result["status"]})
+                    logging.error("Refresh failed for %s day=%s page=%d: %s", category, day, page, message)
+                    # The raw response is already preserved. Do not turn an
+                    # unknown schema into a successful empty page.
+                    self.db.save_raw(category, day, page, retrieved_at, result["status"],
+                                     result["elapsed"], digest, text, message)
+                    break
                 self.db.insert_predictions(parsed, retrieved_at)
                 records += len(parsed)
                 if not parsed:
