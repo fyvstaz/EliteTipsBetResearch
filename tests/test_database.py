@@ -98,3 +98,24 @@ def test_older_refresh_cannot_mark_a_newer_seen_record_stale(tmp_path):
     assert marked == 0
     assert db.rows("predictions")[0]["is_stale"] == 0
     db.close()
+
+
+def test_late_write_from_older_refresh_does_not_hide_missing_record(tmp_path):
+    db = Database(tmp_path / "late-overlap.sqlite")
+    record = {
+        "api_category": "Football", "api_day": True, "api_page": 0,
+        "coupon_id": "coupon", "match_id": "match",
+        "home": "A", "away": "B", "selection": "BTTS",
+    }
+    # An older run started first but its page write arrived after a newer run began.
+    db.insert_predictions(
+        [record],
+        "2026-12-03T08:03:00+00:00",
+        seen_at="2026-12-03T08:00:00+00:00",
+    )
+
+    marked = db.reconcile_predictions("Football", True, "2026-12-03T08:02:00+00:00")
+
+    assert marked == 1
+    assert db.rows("predictions")[0]["is_stale"] == 1
+    db.close()
