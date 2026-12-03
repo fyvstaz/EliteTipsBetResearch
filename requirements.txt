@@ -2,4 +2,5 @@ requests>=2.32,<3
 cryptography>=43,<46
 Flask>=3.0,<4
 gunicorn>=22,<24
+tzdata>=2024.1
 pytest>=8,<9
