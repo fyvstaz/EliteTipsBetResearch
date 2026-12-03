@@ -144,20 +144,8 @@ def create_app():
         finally:
             db.close()
         def parse_day(value):
-            text_value = str(value or "").strip()
-            if not text_value:
-                return ""
-            # Normalize common upstream date formats before chronological filtering.
-            candidates = [text_value[:10], text_value]
-            formats = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
-                       "%m-%d-%Y", "%Y/%m/%d", "%d %b %Y", "%d %B %Y")
-            for candidate in candidates:
-                for date_format in formats:
-                    try:
-                        return datetime.strptime(candidate, date_format).date().isoformat()
-                    except ValueError:
-                        pass
-            return ""
+            parsed = _normalize_feed_date(value)
+            return parsed.isoformat() if parsed else ""
         history, seen_history = [], set()
         for row in rows:
             if row.get("api_category") in ("Basketball Tips", "Tennis Tips"):
@@ -175,7 +163,7 @@ def create_app():
                 continue
             seen_history.add(key)
             history.append({"home": row.get("home"), "away": row.get("away"), "league": row.get("league"), "home_score": hs, "away_score": aw, "date": date_value})
-        targets = [row for row in rows if row.get("api_category") == category and bool(row.get("api_day")) and row.get("home") and row.get("away") and not row.get("is_stale") and not (row.get("home_score") not in (None, "") and row.get("away_score") not in (None, ""))]
+        targets = [row for row in rows if row.get("api_category") == category and bool(row.get("api_day")) and _normalize_feed_date(row.get("match_date") or row.get("coupon_date")) == _lagos_today() and row.get("home") and row.get("away") and not row.get("is_stale") and not (row.get("home_score") not in (None, "") and row.get("away_score") not in (None, ""))]
         targets.sort(key=lambda row: (parse_day(row.get("match_date") or row.get("coupon_date")), str(row.get("match_time") or "")))
         clean, seen_targets = [], set()
         for row in targets:
