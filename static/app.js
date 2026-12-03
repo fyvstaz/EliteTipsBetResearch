@@ -1,4 +1,4 @@
-const state={category:"Low Risk Tips",day:true,rows:[],view:"card",loadVersion:0};
+const state={category:"Low Risk Tips",day:true,rows:[],view:"card",source:"elite",notice:"",loadVersion:0};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
@@ -29,8 +29,8 @@ function render(){
  $("pickCount").textContent=state.rows.length.toLocaleString();
  $("fixtureCount").textContent=new Set(state.rows.map(r=>r.match_id?"id:"+r.match_id:[r.home,r.away,r.display_date||r.match_date||r.coupon_date].join("|"))).size.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
- $("resultCaption").textContent=(state.day?"Current feed · ":"Historical feed · ")+state.category+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
- $("feedHint").textContent=state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet";
+ $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · "):"Experimental model · "+(state.day?"Current fixtures · ":"Model archive · "))+state.category+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
+ $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
  if(!rows.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>Try another category or period, clear your search, or refresh the feed.</p></div>';return}
@@ -38,21 +38,22 @@ function render(){
 }
 async function loadPredictions(autoRefresh=false){
  const version=++state.loadVersion;
- const category=state.category,day=state.day;
+ const category=state.category,day=state.day,source=state.source;
  $("feedStatus").textContent="Loading";$("feedStatus").className="status-ready";
  try{
-  const url="/api/predictions?category="+encodeURIComponent(category)+"&day="+day;
+  const url=(source==="elite"?"/api/predictions":"/api/our-predictions")+"?category="+encodeURIComponent(category)+"&day="+day;
   const response=await fetch(url);const data=await response.json();if(!response.ok)throw new Error(data.error||"Unable to load predictions");
-  if(version!==state.loadVersion||category!==state.category||day!==state.day)return;
-  state.rows=data.predictions||[];$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
+  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
+  state.rows=data.predictions||[];state.notice=data.notice||"";$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
-  if(!state.rows.length && autoRefresh){await refreshFeed(false)}
+  if(!state.rows.length && autoRefresh && state.source==="elite" && state.day){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||category!==state.category||day!==state.day)return;
   $("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
  }
 }
 async function refreshFeed(showToast=true){
+ if(state.source!=="elite"){toast("Refresh the Elite Tips feed to update the fixture list used by Our Engine.");return}
  const button=$("refreshBtn");const category=state.category,day=state.day;
  button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
  try{
@@ -65,6 +66,7 @@ async function refreshFeed(showToast=true){
   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
  }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> Refresh feed'}
 }
+document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=state.source!=="elite";$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(state.source==="elite");}));
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
  state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
