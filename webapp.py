@@ -120,11 +120,11 @@ def create_app():
                 float(hs); float(aw)
             except (TypeError, ValueError):
                 continue
-            key = (str(row.get("home") or "").casefold(), str(row.get("away") or "").casefold(), date_value, str(hs), str(aw))
+            key = (str(row.get("league") or "").casefold(), str(row.get("home") or "").casefold(), str(row.get("away") or "").casefold(), date_value, str(hs), str(aw))
             if key in seen_history:
                 continue
             seen_history.add(key)
-            history.append({"home": row.get("home"), "away": row.get("away"), "home_score": hs, "away_score": aw, "date": date_value})
+            history.append({"home": row.get("home"), "away": row.get("away"), "league": row.get("league"), "home_score": hs, "away_score": aw, "date": date_value})
         targets = [row for row in rows if row.get("api_category") == category and bool(row.get("api_day")) and row.get("home") and row.get("away") and not row.get("is_stale") and not (row.get("home_score") not in (None, "") and row.get("away_score") not in (None, ""))]
         targets.sort(key=lambda row: (parse_day(row.get("match_date") or row.get("coupon_date")), str(row.get("match_time") or "")))
         clean, seen_targets = [], set()
@@ -136,7 +136,8 @@ def create_app():
             if key in seen_targets:
                 continue
             seen_targets.add(key)
-            eligible = [match for match in history if match["date"] < target_date]
+            target_league = str(row.get("league") or "").strip().casefold()
+            eligible = [match for match in history if match["date"] < target_date and (not target_league or str(match.get("league") or "").strip().casefold() == target_league)]
             try:
                 prediction = predict_match(eligible, str(row["home"]), str(row["away"]))
             except (ValueError, TypeError):
