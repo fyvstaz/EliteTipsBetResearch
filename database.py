@@ -153,14 +153,18 @@ class Database:
             if existing:
                 cur = self.conn.execute(
                     """UPDATE predictions SET
-                       category=?,coupon_date=?,coupon_information=?,odds=?,status=?,
-                       home_score=?,away_score=?,raw_ref=?,original_json=?,retrieved_at=?
+                       category=?,coupon_name=?,coupon_date=?,coupon_information=?,
+                       home=?,away=?,league=?,match_date=?,match_time=?,selection=?,
+                       odds=?,status=?,home_score=?,away_score=?,raw_ref=?,
+                       original_json=?,retrieved_at=?
                        WHERE id=?""",
                     (
-                        record.get("category"), record.get("coupon_date"),
-                        record.get("coupon_information"), record.get("odds"),
-                        record.get("status"), record.get("home_score"), record.get("away_score"),
-                        record.get("raw_ref"), json.dumps(record.get("original"), ensure_ascii=False),
+                        record.get("category"), record.get("coupon_name"), record.get("coupon_date"),
+                        record.get("coupon_information"), record.get("home"), record.get("away"),
+                        record.get("league"), record.get("match_date"), record.get("match_time"),
+                        record.get("selection"), record.get("odds"), record.get("status"),
+                        record.get("home_score"), record.get("away_score"), record.get("raw_ref"),
+                        json.dumps(record.get("original"), ensure_ascii=False),
                         retrieved_at, existing["id"],
                     ),
                 )
