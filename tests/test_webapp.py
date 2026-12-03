@@ -191,3 +191,14 @@ def test_frontend_uses_stable_date_and_fixture_fallbacks():
     assert 'new Date(Number(dateOnly[1])' in source
     assert 'row.coupon_date,row.result_label' in source
 
+def test_period_switch_has_accessible_selected_state():
+    from pathlib import Path
+
+    app = create_app()
+    page = app.test_client().get("/").get_data(as_text=True)
+    script = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+
+    assert 'data-day="true" aria-pressed="true"' in page
+    assert 'data-day="false" aria-pressed="false"' in page
+    assert 'item.setAttribute("aria-pressed",String(active))' in script
+
