@@ -122,7 +122,7 @@ class Extractor:
                     # unknown schema into a successful empty page.
                     self.db.mark_raw_error(raw_capture_id, category, day, page, message)
                     break
-                self.db.insert_predictions(parsed, retrieved_at)
+                self.db.insert_predictions(parsed, retrieved_at, seen_at=started_at)
                 records += len(parsed)
                 if not parsed:
                     pages_reached_end = True
