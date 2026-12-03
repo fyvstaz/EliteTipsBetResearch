@@ -48,7 +48,7 @@ async function loadPredictions(autoRefresh=false){
   $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
   if(!state.rows.length && autoRefresh && state.source==="elite" && state.day){await refreshFeed(false)}
  }catch(error){
-  if(version!==state.loadVersion||category!==state.category||day!==state.day)return;
+  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   $("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
  }
 }
