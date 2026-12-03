@@ -2,7 +2,7 @@ const state={category:"Low Risk Tips",day:true,rows:[],loadVersion:0};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
-function dateLabel(date,time){const raw=[date,time].filter(Boolean).join(" ");if(!raw)return "Date not supplied";const parsed=new Date(raw);return Number.isNaN(parsed.getTime())?raw:parsed.toLocaleString(undefined,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}
+function dateLabel(date,time){const raw=[date,time].filter(Boolean).join(" ");if(!raw)return "DATE UNAVAILABLE";const parsed=new Date(raw);if(Number.isNaN(parsed.getTime()))return raw;const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(time?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
 function render(){
  const query=$("searchInput").value.trim().toLowerCase();
  const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name].some(v=>String(v??"").toLowerCase().includes(query)));
@@ -14,8 +14,9 @@ function render(){
  const list=$("predictionList");
  if(!rows.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>Try another category or period, clear your search, or refresh the feed.</p></div>';return}
  list.innerHTML=rows.map(row=>`<article class="prediction-card">
-  <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.match_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
+  <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
   <div class="teams"><div class="team">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team">${escapeHtml(row.away||"Away team")}</div></div>
+  <div class="outcome-row"><span class="outcome-badge outcome-${escapeHtml(row.result_status||"unresolved")}">${escapeHtml(row.result_label||"RESULT UNAVAILABLE")}</span>${row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':""}</div>
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div></div>
   ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
  </article>`).join("");
