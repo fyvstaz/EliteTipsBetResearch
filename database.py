@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS predictions (
     raw_ref TEXT,
     original_json TEXT,
     retrieved_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
     is_stale INTEGER NOT NULL DEFAULT 0,
     UNIQUE(api_category, api_day, api_page, coupon_id, match_id)
 );
@@ -85,7 +86,12 @@ class Database:
             self.conn.execute(
                 "ALTER TABLE predictions ADD COLUMN is_stale INTEGER NOT NULL DEFAULT 0"
             )
-            self.conn.commit()
+        if "last_seen_at" not in prediction_columns:
+            self.conn.execute("ALTER TABLE predictions ADD COLUMN last_seen_at TEXT")
+            self.conn.execute(
+                "UPDATE predictions SET last_seen_at=retrieved_at WHERE last_seen_at IS NULL"
+            )
+        self.conn.commit()
 
     def close(self):
         self.conn.close()
@@ -114,7 +120,8 @@ class Database:
         self.conn.commit()
         return history_cur.lastrowid
 
-    def insert_predictions(self, records: Iterable[Dict[str, Any]], retrieved_at: str):
+    def insert_predictions(self, records: Iterable[Dict[str, Any]], retrieved_at: str, seen_at: str = None):
+        seen_at = seen_at or retrieved_at
         for record in records:
             values = (
                 record.get("category"), record.get("api_category"), record.get("coupon_id"),
@@ -125,7 +132,7 @@ class Database:
                 record.get("status"), record.get("home_score"), record.get("away_score"),
                 record.get("api_page"), int(record.get("api_day", False)),
                 record.get("raw_ref"), json.dumps(record.get("original"), ensure_ascii=False),
-                retrieved_at
+                retrieved_at, seen_at
             )
             missing_identifier = record.get("coupon_id") is None or record.get("match_id") is None
             existing = None
@@ -166,7 +173,7 @@ class Database:
                        category=?,coupon_name=?,coupon_date=?,coupon_information=?,
                        home=?,away=?,league=?,match_date=?,match_time=?,selection=?,
                        odds=?,status=?,home_score=?,away_score=?,raw_ref=?,
-                       original_json=?,retrieved_at=?,is_stale=0
+                       original_json=?,retrieved_at=?,last_seen_at=?,is_stale=0
                        WHERE id=?""",
                     (
                         record.get("category"), record.get("coupon_name"), record.get("coupon_date"),
@@ -175,7 +182,7 @@ class Database:
                         record.get("selection"), record.get("odds"), record.get("status"),
                         record.get("home_score"), record.get("away_score"), record.get("raw_ref"),
                         json.dumps(record.get("original"), ensure_ascii=False),
-                        retrieved_at, existing["id"],
+                        retrieved_at, seen_at, existing["id"],
                     ),
                 )
             else:
@@ -183,8 +190,8 @@ class Database:
                     """INSERT INTO predictions
                        (category,api_category,coupon_id,coupon_name,coupon_date,coupon_information,
                         match_id,home,away,league,match_date,match_time,selection,odds,status,
-                        home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at,is_stale)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)
+                        home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at,last_seen_at,is_stale)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)
                        ON CONFLICT(api_category,api_day,api_page,coupon_id,match_id) DO UPDATE SET
                        category=excluded.category,
                        coupon_name=excluded.coupon_name,
@@ -203,6 +210,7 @@ class Database:
                        raw_ref=excluded.raw_ref,
                        original_json=excluded.original_json,
                        retrieved_at=excluded.retrieved_at,
+                       last_seen_at=excluded.last_seen_at,
                        is_stale=0""",
                     values
                 )
@@ -226,7 +234,7 @@ class Database:
         """
         cur = self.conn.execute(
             """UPDATE predictions SET is_stale=1
-               WHERE api_category=? AND api_day=? AND retrieved_at < ?
+               WHERE api_category=? AND api_day=? AND last_seen_at < ?
                  AND is_stale=0""",
             (category, int(day), started_at),
         )
