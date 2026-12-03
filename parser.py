@@ -51,6 +51,10 @@ def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: st
                               "Coupons", "CouponList", "AppResult")
         if isinstance(category_list, list):
             categories = category_list
+        elif not payload:
+            # Preserve the existing API contract: an empty object is a valid
+            # empty feed, unlike a non-empty object with an unknown schema.
+            categories = []
         elif any(name.lower() in {str(key).lower() for key in payload}
                  for name in ("Coupons", "CouponList", "Matches", "MatchList", "Coupon", "Match")):
             categories = [payload]
