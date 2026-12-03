@@ -20,14 +20,14 @@ function render(){
   ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
  </article>`).join("");
 }
-async function loadPredictions(){
+async function loadPredictions(autoRefresh=false){
  $("feedStatus").textContent="Loading";$("feedStatus").className="status-ready";
  try{
   const url="/api/predictions?category="+encodeURIComponent(state.category)+"&day="+state.day;
   const response=await fetch(url);const data=await response.json();if(!response.ok)throw new Error(data.error||"Unable to load predictions");
   state.rows=data.predictions||[];$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?"Connected":"No data";render();
-  if(!state.rows.length){await refreshFeed(false)}
+  if(!state.rows.length && autoRefresh){await refreshFeed(false)}
  }catch(error){$("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'}
 }
 async function refreshFeed(showToast=true){
@@ -41,11 +41,11 @@ async function refreshFeed(showToast=true){
 }
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
- state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions();
+ state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
 }));
 document.querySelectorAll(".mode-btn").forEach(button=>button.addEventListener("click",()=>{
- document.querySelectorAll(".mode-btn").forEach(item=>item.classList.remove("active"));button.classList.add("active");state.day=button.dataset.day==="true";loadPredictions();
+ document.querySelectorAll(".mode-btn").forEach(item=>item.classList.remove("active"));button.classList.add("active");state.day=button.dataset.day==="true";loadPredictions(true);
 }));
 $("refreshBtn").addEventListener("click",()=>refreshFeed());
 $("searchInput").addEventListener("input",render);
-loadPredictions();
+loadPredictions(true);
