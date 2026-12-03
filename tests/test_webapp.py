@@ -181,7 +181,8 @@ def test_home_page_exposes_three_prediction_views():
     assert 'data-view="card"' in page
     assert 'data-view="list"' in page
     assert 'data-view="detail"' in page
-    assert 'aria-label="Prediction display"' in page
+    assert 'aria-label="Choose prediction layout"' in page
+    assert '▤ Detailed' in page
 
 def test_frontend_uses_stable_date_and_fixture_fallbacks():
     from pathlib import Path
