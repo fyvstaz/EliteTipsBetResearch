@@ -119,10 +119,22 @@ class Database:
             )
             missing_identifier = record.get("coupon_id") is None or record.get("match_id") is None
             existing = None
-            if missing_identifier:
+            if not missing_identifier:
+                # Page boundaries can shift between refreshes. Stable upstream
+                # IDs must deduplicate across pages, not just within one page.
+                existing = self.conn.execute(
+                    """SELECT id FROM predictions
+                       WHERE api_category IS ? AND api_day=?
+                         AND coupon_id=? AND match_id=?
+                       ORDER BY id LIMIT 1""",
+                    (
+                        record.get("api_category"), int(record.get("api_day", False)),
+                        record.get("coupon_id"), record.get("match_id"),
+                    ),
+                ).fetchone()
+            else:
                 # SQLite UNIQUE constraints treat NULL values as distinct. Use
-                # the stable visible fields as a fallback identity for API
-                # records that omit one or both upstream IDs.
+                # stable visible fields as a fallback when upstream IDs are absent.
                 existing = self.conn.execute(
                     """SELECT id FROM predictions
                        WHERE api_category IS ? AND api_day=? AND api_page IS ?
