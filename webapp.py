@@ -84,6 +84,11 @@ def create_app():
             return jsonify({"error": f"Refresh failed: {type(exc).__name__}: {exc}"}), 502
         finally:
             db.close()
+        if result.get("failed_pages"):
+            return jsonify({
+                "error": "Upstream refresh failed; saved data may be stale.",
+                "result": result,
+            }), 502
         return jsonify({"message": "Refresh completed", "result": result})
 
     @app.get("/health")
