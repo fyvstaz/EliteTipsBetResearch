@@ -57,3 +57,10 @@ def test_refresh_reports_upstream_failure_as_502(tmp_path, monkeypatch):
     assert response.status_code == 502
     assert "may be stale" in response.get_json()["error"]
     assert response.get_json()["result"]["failed_pages"] == 1
+
+
+def test_refresh_rejects_invalid_day_value():
+    client = create_app().test_client()
+    response = client.post("/api/refresh", json={"category": "Football", "day": "maybe"})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "day must be true or false"
