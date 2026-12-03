@@ -61,6 +61,7 @@ class Extractor:
                     "status": response.status_code,
                     "elapsed": elapsed,
                     "error": parse_error,
+                    "json_received": not bool(parse_error),
                 }
             except requests.RequestException as exc:
                 elapsed = (time.monotonic() - start) * 1000
@@ -68,9 +69,10 @@ class Extractor:
                 logging.warning("Attempt %d failed: %s", attempt, last_error)
                 if attempt < self.config.get("max_retries", 3):
                     time.sleep(2 ** (attempt - 1))
-        return {"payload": None, "text": "", "status": 0, "elapsed": elapsed, "error": last_error}
+        return {"payload": None, "text": "", "status": 0, "elapsed": elapsed, "error": last_error, "json_received": False}
 
     def extract_category(self, category: str, day: bool, max_pages: int = 500) -> Dict[str, Any]:
+        started_at = datetime.now(timezone.utc).isoformat()
         seen_page_signatures = set()
         pages_reached_end = False
         pages = 0
@@ -100,7 +102,7 @@ class Extractor:
                 logging.error("Refresh failed for %s day=%s page=%d: %s", category, day, page, result["error"])
                 break
 
-            if result["payload"] is not None:
+            if result["json_received"]:
                 signature = hashlib.sha256(
                     json.dumps(result["payload"], sort_keys=True, ensure_ascii=False).encode("utf-8")
                 ).hexdigest()
@@ -109,7 +111,7 @@ class Extractor:
                     pages_reached_end = True
                     break
                 seen_page_signatures.add(signature)
-            if result["payload"] is not None:
+            if result["json_received"]:
                 try:
                     parsed = parse_payload(result["payload"], category, page, day, raw_ref)
                 except (TypeError, ValueError) as exc:
@@ -126,15 +128,20 @@ class Extractor:
                     pages_reached_end = True
                     break
             else:
-                pages_reached_end = True
+                errors.append({"page": page, "error": "No valid JSON payload received", "http_status": result["status"]})
                 break
             time.sleep(self.config.get("request_interval", 1.0))
+        stale_marked = 0
+        if pages_reached_end and not errors:
+            stale_marked = self.db.reconcile_predictions(category, day, started_at)
         return {
             "category": category,
             "day": day,
             "pages": pages,
             "records": records,
             "pages_reached_end": pages_reached_end,
+            "completed": pages_reached_end and not errors,
+            "stale_marked": stale_marked,
             "failed_pages": len(errors),
             "errors": errors,
         }
