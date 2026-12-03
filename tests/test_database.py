@@ -57,3 +57,44 @@ def test_stable_prediction_ids_deduplicate_across_page_shifts(tmp_path):
     assert rows[0]["odds"] == "2.05"
     assert rows[0]["retrieved_at"] == "2026-12-03T08:05:00+00:00"
     db.close()
+
+
+def test_reconciliation_marks_only_unseen_rows_in_the_requested_scope(tmp_path):
+    db = Database(tmp_path / "reconcile.sqlite")
+    old = {
+        "api_category": "Football", "api_day": True, "api_page": 0,
+        "coupon_id": "old-coupon", "match_id": "old-match",
+        "home": "Old A", "away": "Old B", "selection": "Over 2.5",
+    }
+    other_scope = dict(old, api_category="Football", api_day=False,
+                       coupon_id="other-coupon", match_id="other-match")
+    db.insert_predictions([old, other_scope], "2026-12-01T08:00:00+00:00")
+
+    marked = db.reconcile_predictions("Football", True, "2026-12-03T08:00:00+00:00")
+
+    rows = db.rows("predictions")
+    assert marked == 1
+    assert next(row for row in rows if row["api_day"] == 1)["is_stale"] == 1
+    assert next(row for row in rows if row["api_day"] == 0)["is_stale"] == 0
+
+    # A subsequent sighting revives the same prediction.
+    db.insert_predictions([old], "2026-12-03T08:05:00+00:00")
+    revived = next(row for row in db.rows("predictions") if row["api_day"] == 1)
+    assert revived["is_stale"] == 0
+    db.close()
+
+
+def test_older_refresh_cannot_mark_a_newer_seen_record_stale(tmp_path):
+    db = Database(tmp_path / "overlap.sqlite")
+    record = {
+        "api_category": "Football", "api_day": True, "api_page": 0,
+        "coupon_id": "coupon", "match_id": "match",
+        "home": "A", "away": "B", "selection": "BTTS",
+    }
+    db.insert_predictions([record], "2026-12-03T08:05:00+00:00")
+
+    marked = db.reconcile_predictions("Football", True, "2026-12-03T08:00:00+00:00")
+
+    assert marked == 0
+    assert db.rows("predictions")[0]["is_stale"] == 0
+    db.close()
