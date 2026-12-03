@@ -103,9 +103,23 @@ class Database:
                     home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(api_category,api_day,api_page,coupon_id,match_id) DO UPDATE SET
-                   status=excluded.status,home_score=excluded.home_score,
-                   away_score=excluded.away_score,retrieved_at=excluded.retrieved_at,
-                   original_json=excluded.original_json""",
+                   category=excluded.category,
+                   coupon_name=excluded.coupon_name,
+                   coupon_date=excluded.coupon_date,
+                   coupon_information=excluded.coupon_information,
+                   home=excluded.home,
+                   away=excluded.away,
+                   league=excluded.league,
+                   match_date=excluded.match_date,
+                   match_time=excluded.match_time,
+                   selection=excluded.selection,
+                   odds=excluded.odds,
+                   status=excluded.status,
+                   home_score=excluded.home_score,
+                   away_score=excluded.away_score,
+                   raw_ref=excluded.raw_ref,
+                   original_json=excluded.original_json,
+                   retrieved_at=excluded.retrieved_at""",
                 values
             )
             if cur.rowcount:
