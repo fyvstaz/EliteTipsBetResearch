@@ -1,25 +1,40 @@
-const state={category:"Low Risk Tips",day:true,rows:[],loadVersion:0};
+const state={category:"Low Risk Tips",day:true,rows:[],view:"card",loadVersion:0};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function dateLabel(date,time){const raw=[date,time].filter(Boolean).join(" ");if(!raw)return "DATE UNAVAILABLE";const parsed=new Date(raw);if(Number.isNaN(parsed.getTime()))return raw;const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(time?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
+function outcomeMarkup(row){return '<span class="outcome-badge outcome-'+escapeHtml(row.result_status||"unresolved")+'">'+escapeHtml(row.result_label||"RESULT UNAVAILABLE")+'</span>'+(row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':"")}
+function renderCard(row){return `<article class="prediction-card">
+  <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
+  <div class="teams"><div class="team">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team">${escapeHtml(row.away||"Away team")}</div></div>
+  <div class="outcome-row">${outcomeMarkup(row)}</div>
+  <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div></div>
+  ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
+ </article>`}
+function renderListRow(row){return `<article class="prediction-list-row">
+  <div class="list-match"><span class="list-teams">${escapeHtml(row.home||"Home team")} <i>vs</i> ${escapeHtml(row.away||"Away team")}</span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
+  <div class="list-pick"><span class="selection-label">PREDICTION</span><strong>${escapeHtml(row.selection||"Selection unavailable")}</strong></div>
+  <div class="list-result">${outcomeMarkup(row)}${row.is_stale?'<span class="stale-chip">STALE</span>':""}</div>
+  <div class="list-odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div>
+ </article>`}
+function renderDetail(row,index){return `<article class="detail-card">
+  <div class="detail-heading"><span class="detail-index">MATCH ${String(index+1).padStart(2,"0")}</span><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
+  <div class="detail-teams"><div><span class="detail-team-label">HOME</span><strong>${escapeHtml(row.home||"Home team")}</strong></div><span class="detail-versus">VS</span><div><span class="detail-team-label">AWAY</span><strong>${escapeHtml(row.away||"Away team")}</strong></div></div>
+  <div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong>${escapeHtml(row.selection||"Selection unavailable")}</strong></div><div><span class="selection-label">ODDS</span><strong>${escapeHtml(row.odds||"—")}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">FINAL SCORE</span><strong>${escapeHtml(row.score||"Not available")}</strong></div></div>
+  <div class="detail-footer"><span>${row.coupon_name?'Coupon: '+escapeHtml(row.coupon_name):"Coupon information unavailable"}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
+ </article>`}
 function render(){
  const query=$("searchInput").value.trim().toLowerCase();
  const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name].some(v=>String(v??"").toLowerCase().includes(query)));
  $("pickCount").textContent=state.rows.length.toLocaleString();
  $("fixtureCount").textContent=new Set(state.rows.map(r=>[r.home,r.away,r.match_date].join("|"))).size.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
- $("resultCaption").textContent=state.day?"Current feed · "+state.category:"Historical feed · "+state.category;
+ $("resultCaption").textContent=(state.day?"Current feed · ":"Historical feed · ")+state.category+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  $("feedHint").textContent=state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet";
  const list=$("predictionList");
+ list.className="prediction-list view-"+state.view;
  if(!rows.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>Try another category or period, clear your search, or refresh the feed.</p></div>';return}
- list.innerHTML=rows.map(row=>`<article class="prediction-card">
-  <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
-  <div class="teams"><div class="team">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team">${escapeHtml(row.away||"Away team")}</div></div>
-  <div class="outcome-row"><span class="outcome-badge outcome-${escapeHtml(row.result_status||"unresolved")}">${escapeHtml(row.result_label||"RESULT UNAVAILABLE")}</span>${row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':""}</div>
-  <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div></div>
-  ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
- </article>`).join("");
+ list.innerHTML=state.view==="list"?rows.map(renderListRow).join(""):state.view==="detail"?rows.map(renderDetail).join(""):rows.map(renderCard).join("");
 }
 async function loadPredictions(autoRefresh=false){
  const version=++state.loadVersion;
@@ -56,6 +71,11 @@ document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("
 }));
 document.querySelectorAll(".mode-btn").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".mode-btn").forEach(item=>item.classList.remove("active"));button.classList.add("active");state.day=button.dataset.day==="true";loadPredictions(true);
+}));
+document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("click",()=>{
+ state.view=button.dataset.view;
+ document.querySelectorAll(".view-btn").forEach(item=>{const active=item.dataset.view===state.view;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});
+ render();
 }));
 $("refreshBtn").addEventListener("click",()=>refreshFeed());
 $("searchInput").addEventListener("input",render);
