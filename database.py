@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS predictions (
     raw_ref TEXT,
     original_json TEXT,
     retrieved_at TEXT NOT NULL,
+    is_stale INTEGER NOT NULL DEFAULT 0,
     UNIQUE(api_category, api_day, api_page, coupon_id, match_id)
 );
 CREATE TABLE IF NOT EXISTS snapshots (
@@ -76,6 +77,15 @@ class Database:
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        # CREATE TABLE IF NOT EXISTS does not add columns to existing databases.
+        prediction_columns = {
+            row["name"] for row in self.conn.execute("PRAGMA table_info(predictions)")
+        }
+        if "is_stale" not in prediction_columns:
+            self.conn.execute(
+                "ALTER TABLE predictions ADD COLUMN is_stale INTEGER NOT NULL DEFAULT 0"
+            )
+            self.conn.commit()
 
     def close(self):
         self.conn.close()
@@ -156,7 +166,7 @@ class Database:
                        category=?,coupon_name=?,coupon_date=?,coupon_information=?,
                        home=?,away=?,league=?,match_date=?,match_time=?,selection=?,
                        odds=?,status=?,home_score=?,away_score=?,raw_ref=?,
-                       original_json=?,retrieved_at=?
+                       original_json=?,retrieved_at=?,is_stale=0
                        WHERE id=?""",
                     (
                         record.get("category"), record.get("coupon_name"), record.get("coupon_date"),
@@ -173,8 +183,8 @@ class Database:
                     """INSERT INTO predictions
                        (category,api_category,coupon_id,coupon_name,coupon_date,coupon_information,
                         match_id,home,away,league,match_date,match_time,selection,odds,status,
-                        home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at,is_stale)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)
                        ON CONFLICT(api_category,api_day,api_page,coupon_id,match_id) DO UPDATE SET
                        category=excluded.category,
                        coupon_name=excluded.coupon_name,
@@ -192,7 +202,8 @@ class Database:
                        away_score=excluded.away_score,
                        raw_ref=excluded.raw_ref,
                        original_json=excluded.original_json,
-                       retrieved_at=excluded.retrieved_at""",
+                       retrieved_at=excluded.retrieved_at,
+                       is_stale=0""",
                     values
                 )
             if cur.rowcount:
@@ -205,6 +216,22 @@ class Database:
                     (key, json.dumps(record, ensure_ascii=False, default=str), retrieved_at)
                 )
         self.conn.commit()
+
+    def reconcile_predictions(self, category: str, day: bool, started_at: str) -> int:
+        """Soft-mark records not seen since this refresh began.
+
+        The start-time guard makes overlapping refreshes safe: an older refresh
+        cannot stale a record that a newer refresh has already updated.
+        Call only after every upstream page was parsed and pagination ended.
+        """
+        cur = self.conn.execute(
+            """UPDATE predictions SET is_stale=1
+               WHERE api_category=? AND api_day=? AND retrieved_at < ?
+                 AND is_stale=0""",
+            (category, int(day), started_at),
+        )
+        self.conn.commit()
+        return cur.rowcount
 
     def mark_raw_error(self, history_id: int, category: str, day: bool,
                        page: int, error: str):
