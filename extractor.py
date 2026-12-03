@@ -102,7 +102,7 @@ class Extractor:
                 logging.error("Refresh failed for %s day=%s page=%d: %s", category, day, page, result["error"])
                 break
 
-            if result["json_received"]:
+            if result.get("json_received", result["payload"] is not None):
                 signature = hashlib.sha256(
                     json.dumps(result["payload"], sort_keys=True, ensure_ascii=False).encode("utf-8")
                 ).hexdigest()
@@ -111,7 +111,7 @@ class Extractor:
                     pages_reached_end = True
                     break
                 seen_page_signatures.add(signature)
-            if result["json_received"]:
+            if result.get("json_received", result["payload"] is not None):
                 try:
                     parsed = parse_payload(result["payload"], category, page, day, raw_ref)
                 except (TypeError, ValueError) as exc:
