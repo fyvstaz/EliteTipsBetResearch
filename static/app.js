@@ -10,6 +10,7 @@ function renderCard(row){return `<article class="prediction-card">
   <div class="outcome-row">${outcomeMarkup(row)}</div>
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div></div>
   ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
+  ${row.model?'<div class="coupon-line">Experimental · sample '+escapeHtml(row.sample_quality)+' · xG '+escapeHtml(row.expected_home_goals)+'–'+escapeHtml(row.expected_away_goals)+'</div>':""}
  </article>`}
 function renderListRow(row){return `<article class="prediction-list-row">
   <div class="list-match"><span class="list-teams">${escapeHtml(row.home||"Home team")} <i>vs</i> ${escapeHtml(row.away||"Away team")}</span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
@@ -20,8 +21,8 @@ function renderListRow(row){return `<article class="prediction-list-row">
 function renderDetail(row,index){return `<article class="detail-card">
   <div class="detail-heading"><span class="detail-index">MATCH ${String(index+1).padStart(2,"0")}</span><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
   <div class="detail-teams"><div><span class="detail-team-label">HOME</span><strong>${escapeHtml(row.home||"Home team")}</strong></div><span class="detail-versus">VS</span><div><span class="detail-team-label">AWAY</span><strong>${escapeHtml(row.away||"Away team")}</strong></div></div>
-  <div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong>${escapeHtml(row.selection||"Selection unavailable")}</strong></div><div><span class="selection-label">ODDS</span><strong>${escapeHtml(row.odds||"—")}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">FINAL SCORE</span><strong>${escapeHtml(row.score||"Not available")}</strong></div></div>
-  <div class="detail-footer"><span>${row.coupon_name?'Coupon: '+escapeHtml(row.coupon_name):"Coupon information unavailable"}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
+  <div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong>${escapeHtml(row.selection||"Selection unavailable")}</strong></div><div><span class="selection-label">${row.model?"FAIR ODDS":"ODDS"}</span><strong>${escapeHtml(row.odds||"—")}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">${row.model?"EXPECTED GOALS (xG)":"FINAL SCORE"}</span><strong>${row.model?escapeHtml(row.expected_home_goals+" – "+row.expected_away_goals):escapeHtml(row.score||"Not available")}</strong></div></div>
+  <div class="detail-footer"><span>${row.coupon_name?'Coupon: '+escapeHtml(row.coupon_name):"Coupon information unavailable"}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':row.model?'<span class="current-chip">MODEL OUTPUT · EXPERIMENTAL</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
  </article>`}
 function render(){
  const query=$("searchInput").value.trim().toLowerCase();
