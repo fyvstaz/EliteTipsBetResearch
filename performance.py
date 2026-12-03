@@ -94,7 +94,7 @@ def market_settlement(selection: object, home_score: object, away_score: object)
         both_scored = home > 0 and away > 0
         is_no = (
             market in ("ng", "btts no", "btts - no", "btts: no")
-            or re.search(r"\\b(no|not)\\b", market) is not None
+            or re.search(r"\b(no|not)\b", market) is not None
         )
         predicted_yes = not is_no
         return "won" if both_scored == predicted_yes else "lost"
