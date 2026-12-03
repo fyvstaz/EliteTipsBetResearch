@@ -82,6 +82,12 @@ class Extractor:
             raw_path = self.raw_dir / safe_category / ("true" if day else "false") / f"page_{page}.json"
             raw_path.parent.mkdir(parents=True, exist_ok=True)
             raw_path.write_text(text, encoding="utf-8")
+            raw_ref = str(raw_path)
+            # Persist every fetched page, including a repeated page that terminates
+            # pagination, so the raw-response audit trail records what was received.
+            self.db.save_raw(category, day, page, retrieved_at, result["status"],
+                             result["elapsed"], digest, text, result["error"])
+
             if result["payload"] is not None:
                 signature = hashlib.sha256(
                     json.dumps(result["payload"], sort_keys=True, ensure_ascii=False).encode("utf-8")
@@ -91,10 +97,6 @@ class Extractor:
                     pages_reached_end = True
                     break
                 seen_page_signatures.add(signature)
-
-            raw_ref = str(raw_path)
-            self.db.save_raw(category, day, page, retrieved_at, result["status"],
-                             result["elapsed"], digest, text, result["error"])
             if result["payload"] is not None:
                 parsed = parse_payload(result["payload"], category, page, day, raw_ref)
                 self.db.insert_predictions(parsed, retrieved_at)
