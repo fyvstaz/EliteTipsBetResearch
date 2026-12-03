@@ -49,7 +49,7 @@ The prediction centre now has separate **Elite Tips** and **Our Engine** source 
 - **Elite Tips** displays selections fetched from the public feed and continues to use the existing feed refresh, saved-cache, stale-record reconciliation, and settlement display.
 - **Our Engine** calls `/api/our-predictions` and computes a model market/probability/fair-odds estimate with the experimental baseline. The upstream feed is used only to discover current candidate fixtures; the Elite Tips' selection and odds are not inputs to the model calculation.
 - The first model integration is football-only. Basketball and tennis categories return an explicit unsupported notice.
-- Model candidates are built from non-stale current-feed rows without a score. Training history uses stored finished scores and only records dated strictly before each candidate fixture date. Same-day and future scores are excluded.
+- Model candidates are built from non-stale current-feed rows without a score. Training history uses stored finished scores from the candidate’s league (when identified) and only records dated strictly before each candidate fixture date. Same-day, future, and cross-league scores are excluded.
 - The “Previous tips” period does not show retroactively generated model predictions. A model archive must be captured at prediction time before it can be shown as history and evaluated without look-ahead bias.
 - Both sources retain the existing Card, List, and Detail display modes. Source switching does not trigger an upstream refresh; use **Refresh feed** in the Elite Tips source to update current fixture candidates.
 
