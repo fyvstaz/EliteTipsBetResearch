@@ -71,3 +71,21 @@ def test_missing_upstream_ids_do_not_duplicate_prediction_rows(tmp_path):
     assert rows[0]["odds"] == "2.00"
     assert rows[0]["retrieved_at"] == "2026-12-03T08:05:00Z"
     db.close()
+
+
+def test_btts_yes_and_no_settle_in_opposite_directions():
+    assert market_settlement("Both Teams to Score - Yes", "1", "1") == "won"
+    assert market_settlement("Both Teams to Score - No", "1", "1") == "lost"
+    assert market_settlement("BTTS No", "1", "0") == "won"
+    assert market_settlement("BTTS Yes", "1", "0") == "lost"
+    assert market_settlement("NG", "0", "0") == "won"
+    assert market_settlement("GG", "0", "0") == "lost"
+
+
+def test_draw_no_bet_and_double_chance_settlement():
+    assert market_settlement("Home Draw No Bet", "1", "1") == "void"
+    assert market_settlement("Home Draw No Bet", "2", "1") == "won"
+    assert market_settlement("Away Draw No Bet", "2", "1") == "lost"
+    assert market_settlement("1X", "1", "1") == "won"
+    assert market_settlement("X2", "2", "1") == "lost"
+    assert market_settlement("12", "2", "1") == "won"
