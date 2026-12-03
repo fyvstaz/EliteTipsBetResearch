@@ -30,6 +30,8 @@ def test_our_engine_uses_only_pre_fixture_scores(tmp_path, monkeypatch):
     ], "2026-12-03T08:00:00+00:00")
     db.close()
     monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
+    from datetime import date
+    monkeypatch.setattr(webapp, "_lagos_today", lambda: date(2026, 12, 10))
 
     response = webapp.create_app().test_client().get(
         "/api/our-predictions?category=Football&day=true"
