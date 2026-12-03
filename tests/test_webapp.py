@@ -27,3 +27,33 @@ def test_invalid_day_is_rejected():
     client = app.test_client()
     response = client.get("/api/predictions?category=Football&day=maybe")
     assert response.status_code == 400
+
+
+def test_refresh_reports_upstream_failure_as_502(tmp_path, monkeypatch):
+    import webapp
+    from database import Database
+
+    class FailedExtractor:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def extract_category(self, category, day, max_pages):
+            return {
+                "category": category,
+                "day": day,
+                "pages": 1,
+                "records": 0,
+                "pages_reached_end": False,
+                "failed_pages": 1,
+                "errors": [{"page": 0, "error": "Invalid JSON response", "http_status": 200}],
+            }
+
+    monkeypatch.setattr(webapp, "Extractor", FailedExtractor)
+    monkeypatch.setattr(webapp, "get_db", lambda: Database(tmp_path / "test.sqlite"))
+    client = webapp.create_app().test_client()
+
+    response = client.post("/api/refresh", json={"category": "Football", "day": True})
+
+    assert response.status_code == 502
+    assert "may be stale" in response.get_json()["error"]
+    assert response.get_json()["result"]["failed_pages"] == 1
