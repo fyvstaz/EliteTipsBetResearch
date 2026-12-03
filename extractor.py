@@ -50,14 +50,17 @@ class Extractor:
                 response.raise_for_status()
                 try:
                     payload = response.json()
-                except requests.JSONDecodeError:
+                    parse_error = ""
+                except requests.JSONDecodeError as exc:
                     payload = None
+                    parse_error = f"Invalid JSON response: {type(exc).__name__}"
+                    logging.warning("Invalid JSON for %s page=%d: %s", category, page, parse_error)
                 return {
                     "payload": payload,
                     "text": content,
                     "status": response.status_code,
                     "elapsed": elapsed,
-                    "error": "",
+                    "error": parse_error,
                 }
             except requests.RequestException as exc:
                 elapsed = (time.monotonic() - start) * 1000
@@ -72,6 +75,7 @@ class Extractor:
         pages_reached_end = False
         pages = 0
         records = 0
+        errors = []
         for page in range(max_pages):
             result = self.fetch_page(category, day, page)
             pages += 1
@@ -87,6 +91,11 @@ class Extractor:
             # pagination, so the raw-response audit trail records what was received.
             self.db.save_raw(category, day, page, retrieved_at, result["status"],
                              result["elapsed"], digest, text, result["error"])
+
+            if result["error"]:
+                errors.append({"page": page, "error": result["error"], "http_status": result["status"]})
+                logging.error("Refresh failed for %s day=%s page=%d: %s", category, day, page, result["error"])
+                break
 
             if result["payload"] is not None:
                 signature = hashlib.sha256(
@@ -114,4 +123,6 @@ class Extractor:
             "pages": pages,
             "records": records,
             "pages_reached_end": pages_reached_end,
+            "failed_pages": len(errors),
+            "errors": errors,
         }
