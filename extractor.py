@@ -50,14 +50,18 @@ class Extractor:
                 response.raise_for_status()
                 try:
                     payload = response.json()
-                except requests.JSONDecodeError:
+                    parse_error = ""
+                except requests.JSONDecodeError as exc:
                     payload = None
+                    parse_error = f"Invalid JSON response: {type(exc).__name__}"
+                    logging.warning("Invalid JSON for %s page=%d: %s", category, page, parse_error)
                 return {
                     "payload": payload,
                     "text": content,
                     "status": response.status_code,
                     "elapsed": elapsed,
-                    "error": "",
+                    "error": parse_error,
+                    "json_received": not bool(parse_error),
                 }
             except requests.RequestException as exc:
                 elapsed = (time.monotonic() - start) * 1000
@@ -65,13 +69,15 @@ class Extractor:
                 logging.warning("Attempt %d failed: %s", attempt, last_error)
                 if attempt < self.config.get("max_retries", 3):
                     time.sleep(2 ** (attempt - 1))
-        return {"payload": None, "text": "", "status": 0, "elapsed": elapsed, "error": last_error}
+        return {"payload": None, "text": "", "status": 0, "elapsed": elapsed, "error": last_error, "json_received": False}
 
     def extract_category(self, category: str, day: bool, max_pages: int = 500) -> Dict[str, Any]:
+        started_at = datetime.now(timezone.utc).isoformat()
         seen_page_signatures = set()
         pages_reached_end = False
         pages = 0
         records = 0
+        errors = []
         for page in range(max_pages):
             result = self.fetch_page(category, day, page)
             pages += 1
@@ -79,10 +85,24 @@ class Extractor:
             text = result["text"]
             digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
             safe_category = "".join(c if c.isalnum() else "_" for c in category)
-            raw_path = self.raw_dir / safe_category / ("true" if day else "false") / f"page_{page}.json"
+            capture_stamp = retrieved_at.replace(":", "").replace("-", "")
+            raw_path = self.raw_dir / safe_category / ("true" if day else "false") / f"page_{page}_{capture_stamp}_{digest[:12]}.json"
             raw_path.parent.mkdir(parents=True, exist_ok=True)
             raw_path.write_text(text, encoding="utf-8")
-            if result["payload"] is not None:
+            raw_ref = str(raw_path)
+            # Persist every fetched page, including a repeated page that terminates
+            # pagination, so the raw-response audit trail records what was received.
+            raw_capture_id = self.db.save_raw(
+                category, day, page, retrieved_at, result["status"],
+                result["elapsed"], digest, text, result["error"]
+            )
+
+            if result["error"]:
+                errors.append({"page": page, "error": result["error"], "http_status": result["status"]})
+                logging.error("Refresh failed for %s day=%s page=%d: %s", category, day, page, result["error"])
+                break
+
+            if result.get("json_received", result["payload"] is not None):
                 signature = hashlib.sha256(
                     json.dumps(result["payload"], sort_keys=True, ensure_ascii=False).encode("utf-8")
                 ).hexdigest()
@@ -91,25 +111,37 @@ class Extractor:
                     pages_reached_end = True
                     break
                 seen_page_signatures.add(signature)
-
-            raw_ref = str(raw_path)
-            self.db.save_raw(category, day, page, retrieved_at, result["status"],
-                             result["elapsed"], digest, text, result["error"])
-            if result["payload"] is not None:
-                parsed = parse_payload(result["payload"], category, page, day, raw_ref)
-                self.db.insert_predictions(parsed, retrieved_at)
+            if result.get("json_received", result["payload"] is not None):
+                try:
+                    parsed = parse_payload(result["payload"], category, page, day, raw_ref)
+                except (TypeError, ValueError) as exc:
+                    message = f"Invalid API payload shape: {exc}"
+                    errors.append({"page": page, "error": message, "http_status": result["status"]})
+                    logging.error("Refresh failed for %s day=%s page=%d: %s", category, day, page, message)
+                    # The raw response is already preserved. Do not turn an
+                    # unknown schema into a successful empty page.
+                    self.db.mark_raw_error(raw_capture_id, category, day, page, message)
+                    break
+                self.db.insert_predictions(parsed, retrieved_at, seen_at=started_at)
                 records += len(parsed)
                 if not parsed:
                     pages_reached_end = True
                     break
             else:
-                pages_reached_end = True
+                errors.append({"page": page, "error": "No valid JSON payload received", "http_status": result["status"]})
                 break
             time.sleep(self.config.get("request_interval", 1.0))
+        stale_marked = 0
+        if pages_reached_end and not errors:
+            stale_marked = self.db.reconcile_predictions(category, day, started_at)
         return {
             "category": category,
             "day": day,
             "pages": pages,
             "records": records,
             "pages_reached_end": pages_reached_end,
+            "completed": pages_reached_end and not errors,
+            "stale_marked": stale_marked,
+            "failed_pages": len(errors),
+            "errors": errors,
         }
