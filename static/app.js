@@ -1,4 +1,4 @@
-const state={category:"Low Risk Tips",day:true,rows:[]};
+const state={category:"Low Risk Tips",day:true,rows:[],loadVersion:0};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
@@ -21,23 +21,33 @@ function render(){
  </article>`).join("");
 }
 async function loadPredictions(autoRefresh=false){
+ const version=++state.loadVersion;
+ const category=state.category,day=state.day;
  $("feedStatus").textContent="Loading";$("feedStatus").className="status-ready";
  try{
-  const url="/api/predictions?category="+encodeURIComponent(state.category)+"&day="+state.day;
+  const url="/api/predictions?category="+encodeURIComponent(category)+"&day="+day;
   const response=await fetch(url);const data=await response.json();if(!response.ok)throw new Error(data.error||"Unable to load predictions");
+  if(version!==state.loadVersion||category!==state.category||day!==state.day)return;
   state.rows=data.predictions||[];$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
   if(!state.rows.length && autoRefresh){await refreshFeed(false)}
- }catch(error){$("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'}
+ }catch(error){
+  if(version!==state.loadVersion||category!==state.category||day!==state.day)return;
+  $("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
+ }
 }
 async function refreshFeed(showToast=true){
- const button=$("refreshBtn");button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
+ const button=$("refreshBtn");const category=state.category,day=state.day;
+ button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
  try{
-  const response=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({category:state.category,day:state.day})});
+  const response=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({category,day})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Refresh failed");
+  if(category!==state.category||day!==state.day)return;
   await loadPredictions();if(showToast)toast("Feed refreshed · "+(data.result.records||0)+" records retrieved");
- }catch(error){$("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)}
- finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> Refresh feed'}
+ }catch(error){
+  if(category!==state.category||day!==state.day)return;
+  $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
+ }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> Refresh feed'}
 }
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
