@@ -1,5 +1,6 @@
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
@@ -106,8 +107,20 @@ def create_app():
         finally:
             db.close()
         def parse_day(value):
-            text_value = str(value or "")
-            return text_value[:10] if len(text_value) >= 10 else ""
+            text_value = str(value or "").strip()
+            if not text_value:
+                return ""
+            # Normalize common upstream date formats before chronological filtering.
+            candidates = [text_value[:10], text_value]
+            formats = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
+                       "%m-%d-%Y", "%Y/%m/%d", "%d %b %Y", "%d %B %Y")
+            for candidate in candidates:
+                for date_format in formats:
+                    try:
+                        return datetime.strptime(candidate, date_format).date().isoformat()
+                    except ValueError:
+                        pass
+            return ""
         history, seen_history = [], set()
         for row in rows:
             if row.get("api_category") in ("Basketball Tips", "Tennis Tips"):
