@@ -42,9 +42,12 @@ def create_app():
     @app.get("/api/predictions")
     def predictions():
         category = request.args.get("category", config["categories"][0])
-        day = request.args.get("day", "true").lower() == "true"
+        day_value = request.args.get("day", "true").lower()
         if category not in config["categories"]:
             return jsonify({"error": "Unknown category"}), 400
+        if day_value not in ("true", "false"):
+            return jsonify({"error": "day must be true or false"}), 400
+        day = day_value == "true"
         db = get_db()
         try:
             rows = db.rows("predictions")
