@@ -42,9 +42,16 @@
       </section>
 
       <section class="toolbar">
-        <div class="mode-switch" role="group" aria-label="Prediction period">
-          <button class="mode-btn active" data-day="true">Today's tips</button>
-          <button class="mode-btn" data-day="false">Previous tips</button>
+        <div class="toolbar-controls">
+          <div class="mode-switch" role="group" aria-label="Prediction period">
+            <button class="mode-btn active" data-day="true">Today's tips</button>
+            <button class="mode-btn" data-day="false">Previous tips</button>
+          </div>
+          <div class="view-switch" role="group" aria-label="Prediction display" >
+            <button class="view-btn active" data-view="card" aria-pressed="true">▦ Card</button>
+            <button class="view-btn" data-view="list" aria-pressed="false">☷ List</button>
+            <button class="view-btn" data-view="detail" aria-pressed="false">≡ Detail</button>
+          </div>
         </div>
         <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search teams, league or selection"></label>
       </section>
