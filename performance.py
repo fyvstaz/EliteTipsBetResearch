@@ -47,13 +47,26 @@ def market_settlement(selection: object, home_score: object, away_score: object)
         if not match:
             return "unresolved"
         threshold = float(match.group(1))
-        return "won" if home + away > threshold else ("void" if False else "lost")
+        # Quarter-goal Asian lines split the stake across two outcomes; this
+        # binary ledger cannot represent half wins/losses, so leave them
+        # unresolved rather than reporting a false full result.
+        if (threshold * 2) % 1:
+            return "unresolved"
+        total = home + away
+        if total == threshold and threshold.is_integer():
+            return "void"
+        return "won" if total > threshold else "lost"
     if "under " in market or re.match(r"^under\s*[.0-9]", market):
         match = re.search(r"(\d+(?:\.\d+)?)", market)
         if not match:
             return "unresolved"
         threshold = float(match.group(1))
-        return "won" if home + away < threshold else ("void" if False else "lost")
+        if (threshold * 2) % 1:
+            return "unresolved"
+        total = home + away
+        if total == threshold and threshold.is_integer():
+            return "void"
+        return "won" if total < threshold else "lost"
     if "both teams" in market or "both team" in market or "btts" in market:
         return "won" if home > 0 and away > 0 else "lost"
     if "double chance" in market:
