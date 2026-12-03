@@ -83,7 +83,8 @@ class Extractor:
             text = result["text"]
             digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
             safe_category = "".join(c if c.isalnum() else "_" for c in category)
-            raw_path = self.raw_dir / safe_category / ("true" if day else "false") / f"page_{page}.json"
+            capture_stamp = retrieved_at.replace(":", "").replace("-", "")
+            raw_path = self.raw_dir / safe_category / ("true" if day else "false") / f"page_{page}_{capture_stamp}_{digest[:12]}.json"
             raw_path.parent.mkdir(parents=True, exist_ok=True)
             raw_path.write_text(text, encoding="utf-8")
             raw_ref = str(raw_path)
