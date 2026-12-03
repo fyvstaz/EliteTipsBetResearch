@@ -155,6 +155,8 @@ def test_prediction_api_exposes_result_colors_and_coupon_date_fallback(tmp_path,
     ], "2026-12-03T08:00:00+00:00")
     db.close()
     monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
+    from datetime import date
+    monkeypatch.setattr(webapp, "_lagos_today", lambda: date(2026, 12, 3))
 
     response = webapp.create_app().test_client().get(
         "/api/predictions?category=Football&day=false"
@@ -249,3 +251,20 @@ def test_predictions_api_enforces_actual_today_and_previous_date_windows(tmp_pat
     assert [row["match_id"] for row in previous] == ["m-previous"]
     assert today[0]["display_date"] == "03/12/2026"
     assert previous[0]["result_label"] == "LOST"
+
+
+def test_frontend_shows_won_lost_counters_and_status_badges():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    page = (root / "templates" / "index.html").read_text(encoding="utf-8")
+    script = (root / "static" / "app.js").read_text(encoding="utf-8")
+    css = (root / "static" / "styles.css").read_text(encoding="utf-8")
+
+    assert 'id="winsCount"' in page
+    assert 'id="lossesCount"' in page
+    assert 'row.result_status==="won"' in script
+    assert 'row.result_status==="lost"' in script
+    assert 'outcome-won' in script and 'outcome-lost' in script
+    assert '.outcome-won{color:#42e0a5' in css
+    assert '.outcome-lost{color:#ff7885' in css
