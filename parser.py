@@ -69,7 +69,15 @@ def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: st
 
     records: List[Dict[str, Any]] = []
     for category_obj in categories:
-        category_obj = _dict(category_obj)
+        if not isinstance(category_obj, dict):
+            raise ValueError(
+                f"Invalid category entry: expected object, received {type(category_obj).__name__}"
+            )
+        structural_keys = {
+            "coupons", "couponlist", "coupon", "matches", "matchlist", "match"
+        }
+        if category_obj and not any(str(key).lower() in structural_keys for key in category_obj):
+            raise ValueError("Invalid category entry: no coupon or match collection found")
         cat_name = first(category_obj, "Name", "CategoryName", "name")
         if cat_name is not None:
             cat_dec, cat_decrypted = decrypt_aes_cbc(cat_name)
@@ -78,14 +86,22 @@ def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: st
         else:
             cat_dec = category
         coupons = first(category_obj, "Coupons", "CouponList", "coupons")
-        if not isinstance(coupons, list):
+        if coupons is None:
             coupons = [category_obj] if first(category_obj, "Coupon", "coupon", "Matches", "matches") is not None else []
-        for coupon_obj in _items(coupons):
+        elif not isinstance(coupons, list):
+            raise ValueError("Invalid category entry: Coupons must be an array")
+        if any(not isinstance(item, dict) for item in coupons):
+            raise ValueError("Invalid coupon entry: expected an object")
+        for coupon_obj in coupons:
             coupon_dec = decrypt_fields(coupon_obj, ("Name", "Date", "Information"))
             coupon_id = first(coupon_obj, "Id", "ID", "CouponId", "couponId")
             matches = first(coupon_obj, "Matches", "MatchList", "matches", "Match", "match")
             if isinstance(matches, dict):
                 matches = [matches]
+            if matches is not None and not isinstance(matches, list):
+                raise ValueError("Invalid coupon entry: Matches must be an object or array")
+            if isinstance(matches, list) and any(not isinstance(item, dict) for item in matches):
+                raise ValueError("Invalid match entry: expected an object")
             for match_obj in _items(matches):
                 match_dec = decrypt_fields(match_obj, (
                     "Home", "Visitor", "Bet", "Rate", "Status", "Date", "Time",
