@@ -18,6 +18,20 @@ CREATE TABLE IF NOT EXISTS raw_responses (
     error TEXT,
     UNIQUE(category, day, page)
 );
+CREATE TABLE IF NOT EXISTS raw_response_history (
+    id INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    page INTEGER NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    http_status INTEGER,
+    response_time_ms REAL,
+    sha256 TEXT,
+    json_text TEXT,
+    error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_raw_history_lookup
+    ON raw_response_history(category, day, page, retrieved_at);
 CREATE TABLE IF NOT EXISTS predictions (
     id INTEGER PRIMARY KEY,
     category TEXT,
@@ -69,6 +83,13 @@ class Database:
     def save_raw(self, category: str, day: bool, page: int, retrieved_at: str,
                   http_status: int, response_time_ms: float, sha256: str,
                   json_text: str, error: str = "") -> int:
+        history_cur = self.conn.execute(
+            """INSERT INTO raw_response_history
+               (category,day,page,retrieved_at,http_status,response_time_ms,sha256,json_text,error)
+            VALUES (?,?,?,?,?,?,?,?,?)""",
+            (category, int(day), page, retrieved_at, http_status, response_time_ms,
+             sha256, json_text, error)
+        )
         cur = self.conn.execute(
             """INSERT INTO raw_responses
                (category,day,page,retrieved_at,http_status,response_time_ms,sha256,json_text,error)
@@ -81,7 +102,7 @@ class Database:
              sha256, json_text, error)
         )
         self.conn.commit()
-        return cur.lastrowid
+        return history_cur.lastrowid
 
     def insert_predictions(self, records: Iterable[Dict[str, Any]], retrieved_at: str):
         for record in records:
@@ -134,7 +155,7 @@ class Database:
         self.conn.commit()
 
     def rows(self, table: str):
-        if table not in ("predictions", "raw_responses", "snapshots"):
+        if table not in ("predictions", "raw_responses", "raw_response_history", "snapshots"):
             raise ValueError("Invalid table")
         return [dict(r) for r in self.conn.execute(f"SELECT * FROM {table}")]
 
