@@ -1,36 +1,42 @@
-# Elite Tips Bet Research
+# Elite Tips Bet — extraction engine and web replica
 
-This repository contains a public, read-only Python research tool for retrieving,
-normalizing and analyzing data from the Elite Tips Bet Android application's
-public API.
+A read-only research extractor and browser-based interface for viewing predictions returned by the Elite Tips public API. The web interface reuses the existing Python extractor and AES decryption code; API requests and decryption stay on the server.
 
-## Setup
+## Run locally (Windows PowerShell)
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item config.example.json config.json
+python webapp.py
+```
+
+Open **http://127.0.0.1:5000**. The dashboard loads saved records first and automatically requests the selected category/period if its local cache is empty. Use **Refresh feed** to retrieve it again. The first load may take a little time because it contacts the upstream API.
+
+To populate all categories and both periods before opening the dashboard, run:
+
+```powershell
+python main.py --max-pages 3
+```
+
+The dashboard refreshes the selected category and period only, with a maximum of five pages per click. Historical and current data are kept distinct in the interface.
+
+## Existing extractor / tests
+
+```powershell
 python main.py --category Football --day true --max-pages 3
-python main.py
 python -m pytest -q
 ```
 
-## Extractor behavior
+## Configuration
 
-- Uses public HTTP GET requests with a configurable base URL and app ID.
-- Preserves original responses under `data/raw/` as JSON text.
-- Stops pagination on an empty page or a repeated page signature.
-- Stores raw and normalized snapshots in `data/database/research.sqlite`.
-- Decrypts fields using AES-128/CBC/PKCS7 with the first 16 UTF-8 bytes of the
-  documented APK UUID as both key and IV.
-- Produces CSV/JSON exports and JSON reports under `reports/`.
+The local app reads `config.json` when present. For deployment, the app can read `ELITE_API_BASE_URL` and `ELITE_APP_ID` environment variables; otherwise it uses the public API values in `config.example.json`. Do not expose credentials or decryption material in frontend code.
 
-`config.json`, `data/`, `reports/`, `logs/`, and `*.sqlite*` are intentionally
-gitignored. Do not commit generated datasets or private information.
+## Deployment
 
-## Win-rate rules
+The app is a standard Flask WSGI service (`gunicorn webapp:app`, see `Procfile`). It can be deployed to a Python host that supports persistent storage. **Important:** the SQLite database and raw-response directories must be on persistent storage, or cached predictions will disappear when an instance restarts/redeploys. Some free hosting tiers sleep or provide ephemeral disks; test those limitations before relying on them. Do not deploy a public refresh endpoint without adding rate limiting or access control if the upstream service's usage rules require it.
 
-The reported win rate is `wins / (wins + losses) * 100`. Void, pending and
-unresolved records are excluded from the denominator. Status strings and market
-settlement rules are only labels, not independently verified predictions; small
-or ambiguous samples must not be treated as evidence of long-term performance.
+## Data storage and privacy
 
+`config.json`, `data/`, `reports/`, `logs/`, and SQLite files are gitignored. Raw API responses and local research data are not part of the repository. This interface displays upstream data and does not verify prediction accuracy or guarantee outcomes.
