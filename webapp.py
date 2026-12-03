@@ -64,7 +64,7 @@ def create_app():
             "selection", "odds", "status", "home_score", "away_score", "retrieved_at"
         )
         clean = [{key: row.get(key) for key in fields} for row in selected]
-        latest = max((str(row.get("retrieved_at") or "") for row in selected), default=None)
+        latest = db.latest_successful_raw_retrieval(category, day)
         return jsonify({"category": category, "day": day, "count": len(clean), "updated_at": latest, "predictions": clean})
 
     @app.post("/api/refresh")
