@@ -169,3 +169,14 @@ def test_prediction_api_exposes_result_colors_and_coupon_date_fallback(tmp_path,
     assert rows["m2"]["result_label"] == "LOST"
     assert rows["m3"]["display_date"] == "2026-11-30"
     assert rows["m3"]["result_label"] == "PENDING"
+
+
+def test_home_page_exposes_three_prediction_views():
+    response = create_app().test_client().get("/")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert 'data-view="card"' in page
+    assert 'data-view="list"' in page
+    assert 'data-view="detail"' in page
+    assert 'aria-label="Prediction display"' in page
