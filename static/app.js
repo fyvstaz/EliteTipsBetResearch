@@ -70,7 +70,7 @@ document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("
  state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
 }));
 document.querySelectorAll(".mode-btn").forEach(button=>button.addEventListener("click",()=>{
- document.querySelectorAll(".mode-btn").forEach(item=>item.classList.remove("active"));button.classList.add("active");state.day=button.dataset.day==="true";loadPredictions(true);
+ state.day=button.dataset.day==="true";document.querySelectorAll(".mode-btn").forEach(item=>{const active=(item.dataset.day==="true")===state.day;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});loadPredictions(true);
 }));
 document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("click",()=>{
  state.view=button.dataset.view;
