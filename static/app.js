@@ -2,7 +2,7 @@ const state={category:"Low Risk Tips",day:true,rows:[],view:"card",loadVersion:0
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
-function dateLabel(date,time){const raw=[date,time].filter(Boolean).join(" ");if(!raw)return "DATE UNAVAILABLE";const parsed=new Date(raw);if(Number.isNaN(parsed.getTime()))return raw;const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(time?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
+function dateLabel(date,time){if(date===null||date===undefined||String(date).trim()==="")return "DATE UNAVAILABLE";const dateText=String(date).trim(),timeText=String(time||"").trim();const dateOnly=dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/),clock=timeText.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);let parsed;if(dateOnly&&(!timeText||clock)){parsed=new Date(Number(dateOnly[1]),Number(dateOnly[2])-1,Number(dateOnly[3]),clock?Number(clock[1]):0,clock?Number(clock[2]):0,clock&&clock[3]?Number(clock[3]):0)}else{parsed=new Date([dateText,timeText].filter(Boolean).join(" "))}if(Number.isNaN(parsed.getTime()))return [dateText,timeText].filter(Boolean).join(" · ");const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(timeText?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
 function outcomeMarkup(row){return '<span class="outcome-badge outcome-'+escapeHtml(row.result_status||"unresolved")+'">'+escapeHtml(row.result_label||"RESULT UNAVAILABLE")+'</span>'+(row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':"")}
 function renderCard(row){return `<article class="prediction-card">
   <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
@@ -25,9 +25,9 @@ function renderDetail(row,index){return `<article class="detail-card">
  </article>`}
 function render(){
  const query=$("searchInput").value.trim().toLowerCase();
- const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name].some(v=>String(v??"").toLowerCase().includes(query)));
+ const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name,row.display_date,row.match_date,row.coupon_date,row.result_label].some(v=>String(v??"").toLowerCase().includes(query)));
  $("pickCount").textContent=state.rows.length.toLocaleString();
- $("fixtureCount").textContent=new Set(state.rows.map(r=>[r.home,r.away,r.match_date].join("|"))).size.toLocaleString();
+ $("fixtureCount").textContent=new Set(state.rows.map(r=>r.match_id?"id:"+r.match_id:[r.home,r.away,r.display_date||r.match_date||r.coupon_date].join("|"))).size.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
  $("resultCaption").textContent=(state.day?"Current feed · ":"Historical feed · ")+state.category+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  $("feedHint").textContent=state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet";
