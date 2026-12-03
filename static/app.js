@@ -10,7 +10,7 @@ function render(){
  $("fixtureCount").textContent=new Set(state.rows.map(r=>[r.home,r.away,r.match_date].join("|"))).size.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
  $("resultCaption").textContent=state.day?"Current feed · "+state.category:"Historical feed · "+state.category;
- $("feedHint").textContent=state.rows.length?"Predictions loaded":"No saved predictions yet";
+ $("feedHint").textContent=state.rows.length?"Stored predictions · freshness depends on last sync":"No saved predictions yet";
  const list=$("predictionList");
  if(!rows.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>Try another category or period, clear your search, or refresh the feed.</p></div>';return}
  list.innerHTML=rows.map(row=>`<article class="prediction-card">
@@ -26,7 +26,7 @@ async function loadPredictions(autoRefresh=false){
   const url="/api/predictions?category="+encodeURIComponent(state.category)+"&day="+state.day;
   const response=await fetch(url);const data=await response.json();if(!response.ok)throw new Error(data.error||"Unable to load predictions");
   state.rows=data.predictions||[];$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
-  $("feedStatus").textContent=state.rows.length?"Connected":"No data";render();
+  $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
   if(!state.rows.length && autoRefresh){await refreshFeed(false)}
  }catch(error){$("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'}
 }
