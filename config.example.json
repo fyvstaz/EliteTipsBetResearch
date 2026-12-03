@@ -1,0 +1,20 @@
+{
+  "base_url": "https://bettingtips-api.azurewebsites.net",
+  "app_id": "16A4C3A1-9EBC-4D31-8555-9B16C106CA27",
+  "aes_key_uuid": "1BBE0E5E-4DAE-4B83-BF9A-C4029077B0BE",
+  "categories": [
+    "Low Risk Tips",
+    "Football",
+    "Football VIP",
+    "Daily 10+ Odds",
+    "Correct Score VIP",
+    "Big Risk Big Money",
+    "Basketball Tips",
+    "Tennis Tips"
+  ],
+  "request_timeout": 30,
+  "request_interval": 1.0,
+  "max_retries": 3,
+  "max_pages": 500
+}
+

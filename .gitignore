@@ -1,0 +1,12 @@
+# Generated and private research data
+config.json
+data/
+reports/
+logs/
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+.pytest_cache/
+.venv/
+

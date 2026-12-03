@@ -1,0 +1,126 @@
+import json
+import sqlite3
+from pathlib import Path
+from typing import Iterable, Dict, Any
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS raw_responses (
+    id INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    page INTEGER NOT NULL,
+    retrieved_at TEXT NOT NULL,
+    http_status INTEGER,
+    response_time_ms REAL,
+    sha256 TEXT,
+    json_text TEXT,
+    error TEXT,
+    UNIQUE(category, day, page)
+);
+CREATE TABLE IF NOT EXISTS predictions (
+    id INTEGER PRIMARY KEY,
+    category TEXT,
+    api_category TEXT,
+    coupon_id TEXT,
+    coupon_name TEXT,
+    coupon_date TEXT,
+    coupon_information TEXT,
+    match_id TEXT,
+    home TEXT,
+    away TEXT,
+    league TEXT,
+    match_date TEXT,
+    match_time TEXT,
+    selection TEXT,
+    odds TEXT,
+    status TEXT,
+    home_score TEXT,
+    away_score TEXT,
+    api_page INTEGER,
+    api_day INTEGER,
+    raw_ref TEXT,
+    original_json TEXT,
+    retrieved_at TEXT NOT NULL,
+    UNIQUE(api_category, api_day, api_page, coupon_id, match_id)
+);
+CREATE TABLE IF NOT EXISTS snapshots (
+    id INTEGER PRIMARY KEY,
+    prediction_key TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    retrieved_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_predictions_category ON predictions(api_category);
+CREATE INDEX IF NOT EXISTS idx_predictions_status ON predictions(status);
+CREATE INDEX IF NOT EXISTS idx_predictions_match ON predictions(match_id);
+"""
+
+
+class Database:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(SCHEMA)
+
+    def close(self):
+        self.conn.close()
+
+    def save_raw(self, category: str, day: bool, page: int, retrieved_at: str,
+                  http_status: int, response_time_ms: float, sha256: str,
+                  json_text: str, error: str = "") -> int:
+        cur = self.conn.execute(
+            """INSERT INTO raw_responses
+               (category,day,page,retrieved_at,http_status,response_time_ms,sha256,json_text,error)
+            VALUES (?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(category,day,page) DO UPDATE SET
+               retrieved_at=excluded.retrieved_at,http_status=excluded.http_status,
+               response_time_ms=excluded.response_time_ms,sha256=excluded.sha256,
+               json_text=excluded.json_text,error=excluded.error""",
+            (category, int(day), page, retrieved_at, http_status, response_time_ms,
+             sha256, json_text, error)
+        )
+        self.conn.commit()
+        return cur.lastrowid
+
+    def insert_predictions(self, records: Iterable[Dict[str, Any]], retrieved_at: str):
+        for record in records:
+            values = (
+                record.get("category"), record.get("api_category"), record.get("coupon_id"),
+                record.get("coupon_name"), record.get("coupon_date"),
+                record.get("coupon_information"), record.get("match_id"), record.get("home"),
+                record.get("away"), record.get("league"), record.get("match_date"),
+                record.get("match_time"), record.get("selection"), record.get("odds"),
+                record.get("status"), record.get("home_score"), record.get("away_score"),
+                record.get("api_page"), int(record.get("api_day", False)),
+                record.get("raw_ref"), json.dumps(record.get("original"), ensure_ascii=False),
+                retrieved_at
+            )
+            cur = self.conn.execute(
+                """INSERT INTO predictions
+                   (category,api_category,coupon_id,coupon_name,coupon_date,coupon_information,
+                    match_id,home,away,league,match_date,match_time,selection,odds,status,
+                    home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(api_category,api_day,api_page,coupon_id,match_id) DO UPDATE SET
+                   status=excluded.status,home_score=excluded.home_score,
+                   away_score=excluded.away_score,retrieved_at=excluded.retrieved_at,
+                   original_json=excluded.original_json""",
+                values
+            )
+            if cur.rowcount:
+                key = "|".join(str(v) for v in (
+                    record.get("api_category"), record.get("api_day"),
+                    record.get("coupon_id"), record.get("match_id")
+                ))
+                self.conn.execute(
+                    "INSERT INTO snapshots(prediction_key,snapshot_json,retrieved_at) VALUES(?,?,?)",
+                    (key, json.dumps(record, ensure_ascii=False, default=str), retrieved_at)
+                )
+        self.conn.commit()
+
+    def rows(self, table: str):
+        if table not in ("predictions", "raw_responses", "snapshots"):
+            raise ValueError("Invalid table")
+        return [dict(r) for r in self.conn.execute(f"SELECT * FROM {table}")]
+

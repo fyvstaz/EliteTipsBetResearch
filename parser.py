@@ -1,0 +1,104 @@
+from typing import Any, Dict, Iterable, List
+from decryptor import decrypt_aes_cbc
+
+
+def _dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _items(value: Any) -> Iterable[Dict[str, Any]]:
+    if isinstance(value, list):
+        for item in value:
+            if isinstance(item, dict):
+                yield item
+
+
+def first(payload: Dict[str, Any], *names: str) -> Any:
+    for name in names:
+        if name in payload:
+            return payload[name]
+    low = {str(k).lower(): v for k, v in payload.items()}
+    for name in names:
+        if name.lower() in low:
+            return low[name.lower()]
+    return None
+
+
+def decrypt_fields(record: Dict[str, Any], fields: Iterable[str]) -> Dict[str, Any]:
+    out = dict(record)
+    for field in fields:
+        value = first(record, field)
+        if value is not None:
+            plaintext, success = decrypt_aes_cbc(value)
+            out[field] = plaintext
+            out[f"{field}_encrypted"] = value
+            out[f"{field}_decryption_success"] = success
+    return out
+
+
+def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: str) -> List[Dict[str, Any]]:
+    """Normalize known and plausible JSON shapes into coupon/match records."""
+    if isinstance(payload, dict):
+        root = first(payload, "AppResult", "Result", "Data", "Categories", "CategoryList", "CategoriesList")
+        if isinstance(root, (dict, list)):
+            payload = root
+
+    categories: List[Any]
+    if isinstance(payload, list):
+        categories = payload
+    elif isinstance(payload, dict):
+        category_list = first(payload, "categories", "Categories", "CategoryList",
+                              "Coupons", "CouponList", "AppResult")
+        categories = category_list if isinstance(category_list, list) else [payload]
+    else:
+        return []
+
+    records: List[Dict[str, Any]] = []
+    for category_obj in categories:
+        category_obj = _dict(category_obj)
+        cat_name = first(category_obj, "Name", "CategoryName", "name")
+        if cat_name is not None:
+            cat_dec, cat_decrypted = decrypt_aes_cbc(cat_name)
+            if not cat_decrypted:
+                cat_dec = category
+        else:
+            cat_dec = category
+        coupons = first(category_obj, "Coupons", "CouponList", "coupons")
+        if not isinstance(coupons, list):
+            coupons = [category_obj] if first(category_obj, "Coupon", "coupon", "Matches", "matches") is not None else []
+        for coupon_obj in _items(coupons):
+            coupon_dec = decrypt_fields(coupon_obj, ("Name", "Date", "Information"))
+            coupon_id = first(coupon_obj, "Id", "ID", "CouponId", "couponId")
+            matches = first(coupon_obj, "Matches", "MatchList", "matches", "Match", "match")
+            if isinstance(matches, dict):
+                matches = [matches]
+            for match_obj in _items(matches):
+                match_dec = decrypt_fields(match_obj, (
+                    "Home", "Visitor", "Bet", "Rate", "Status", "Date", "Time",
+                    "League", "HomeScore", "VisitorScore"
+                ))
+                records.append({
+                    "category": cat_dec or category,
+                    "api_category": category,
+                    "coupon_id": str(coupon_id) if coupon_id is not None else None,
+                    "coupon_name": coupon_dec.get("Name"),
+                    "coupon_date": coupon_dec.get("Date"),
+                    "coupon_information": coupon_dec.get("Information"),
+                    "match_id": str(first(match_obj, "Id", "ID", "MatchId", "matchId", "PublicRow")) if first(match_obj, "Id", "ID", "MatchId", "matchId", "PublicRow") is not None else None,
+                    "home": match_dec.get("Home"),
+                    "away": match_dec.get("Visitor"),
+                    "league": match_dec.get("League"),
+                    "match_date": match_dec.get("Date"),
+                    "match_time": match_dec.get("Time"),
+                    "selection": match_dec.get("Bet"),
+                    "odds": match_dec.get("Rate"),
+                    "status": match_dec.get("Status"),
+                    "home_score": match_dec.get("HomeScore"),
+                    "away_score": match_dec.get("VisitorScore"),
+                    "api_page": page,
+                    "api_day": day,
+                    "raw_ref": raw_ref,
+                    "original": match_obj,
+                })
+    return records
+
