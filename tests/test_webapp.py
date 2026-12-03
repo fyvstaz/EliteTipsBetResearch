@@ -180,3 +180,14 @@ def test_home_page_exposes_three_prediction_views():
     assert 'data-view="list"' in page
     assert 'data-view="detail"' in page
     assert 'aria-label="Prediction display"' in page
+
+def test_frontend_uses_stable_date_and_fixture_fallbacks():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+
+    assert 'r.display_date||r.match_date||r.coupon_date' in source
+    assert 'r.match_id?"id:"+r.match_id' in source
+    assert 'new Date(Number(dateOnly[1])' in source
+    assert 'row.coupon_date,row.result_label' in source
+
