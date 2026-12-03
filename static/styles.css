@@ -44,3 +44,19 @@
 @media(max-width:700px){.toolbar-controls{display:grid;gap:8px}.mode-switch,.view-switch{width:100%}.mode-btn,.view-btn{flex:1;text-align:center;padding:9px 5px;font-size:10px}.detail-card{padding:14px}.detail-heading{gap:7px;flex-wrap:wrap}.detail-heading .date-chip{margin-left:0}.detail-teams{gap:9px;padding:18px 2px}.detail-teams strong{font-size:17px}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.detail-footer{align-items:flex-start;flex-direction:column}.prediction-list.view-list .prediction-list-row{grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:10px}.list-teams{font-size:13px}.list-pick{grid-column:1}.list-result{grid-column:1}.list-odds{grid-column:2;grid-row:2}}
 
 .source-switch{display:flex;gap:4px;padding:3px;border:1px solid #263850;background:#0a1321;border-radius:8px;flex:none}.source-btn{border:0;background:transparent;color:#91a0b7;padding:9px 14px;border-radius:7px;font:600 11px 'DM Sans';cursor:pointer}.source-btn.active{background:#24344a;color:#f5c86d}.source-btn:focus-visible,.mode-btn:focus-visible,.view-btn:focus-visible{outline:2px solid #f5c86d;outline-offset:2px}@media(max-width:700px){.source-switch{width:100%}.source-btn{flex:1;text-align:center;padding:9px 5px;font-size:10px}}
+
+
+/* Clear visual separation: team identities use cool hues; market selections use warm gold. */
+.team-home,.list-teams .team-home,.detail-teams .team-home{color:#68c8ff;text-shadow:0 0 18px #2589c522}
+.team-away,.list-teams .team-away,.detail-teams .team-away{color:#c2a0ff;text-shadow:0 0 18px #8b5cf622}
+.selection,.market-value,.list-pick>strong{color:#ffd27a}
+.selection-label{color:#e1b65f;font-size:10px;font-weight:800;letter-spacing:1.15px}
+.detail-team-label{color:#80cfff;font-size:9px;letter-spacing:1.2px}
+.detail-teams>div:last-child .detail-team-label{color:#c2a0ff}
+.list-teams .team-home,.list-teams .team-away{font-weight:700}
+.view-switch{border-color:#465b78;background:#0a1423;padding:4px;box-shadow:0 5px 18px #0003}
+.view-btn{padding:10px 15px;font-size:12px;color:#c0cde0}
+.view-btn.active{background:#e7b34d;color:#142033;box-shadow:0 2px 8px #e7b34d35;font-weight:800}
+.view-btn:hover:not(.active){background:#1c3049;color:#fff}
+.toolbar-controls{gap:12px}
+@media(max-width:700px){.view-btn{font-size:11px;padding:10px 4px}.view-switch{display:flex;min-height:42px}.view-btn.active{flex:1}}
