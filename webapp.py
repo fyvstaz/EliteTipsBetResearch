@@ -1,0 +1,96 @@
+import json
+import os
+from pathlib import Path
+from flask import Flask, jsonify, render_template, request
+
+from database import Database
+from extractor import Extractor
+
+ROOT = Path(__file__).resolve().parent
+CONFIG_PATH = Path(os.environ.get("ELITE_CONFIG", ROOT / "config.json"))
+
+
+def load_config():
+    if CONFIG_PATH.exists():
+        config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    else:
+        example = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
+        config = {
+            **example,
+            "base_url": os.environ.get("ELITE_API_BASE_URL", example["base_url"]),
+            "app_id": os.environ.get("ELITE_APP_ID", example["app_id"]),
+        }
+    return config
+
+
+def get_db():
+    return Database(ROOT / "data" / "database" / "research.sqlite")
+
+
+def create_app():
+    app = Flask(__name__)
+    config = load_config()
+
+    @app.get("/")
+    def home():
+        return render_template("index.html", categories=config["categories"])
+
+    @app.get("/api/categories")
+    def categories():
+        return jsonify({"categories": config["categories"]})
+
+    @app.get("/api/predictions")
+    def predictions():
+        category = request.args.get("category", config["categories"][0])
+        day = request.args.get("day", "true").lower() == "true"
+        if category not in config["categories"]:
+            return jsonify({"error": "Unknown category"}), 400
+        db = get_db()
+        try:
+            rows = db.rows("predictions")
+        finally:
+            db.close()
+        selected = [
+            row for row in rows
+            if row.get("api_category") == category and bool(row.get("api_day")) == day
+        ]
+        selected.sort(key=lambda row: (str(row.get("match_date") or ""), str(row.get("match_time") or "")))
+        fields = (
+            "category", "api_category", "coupon_id", "coupon_name", "coupon_date",
+            "match_id", "home", "away", "league", "match_date", "match_time",
+            "selection", "odds", "status", "home_score", "away_score", "retrieved_at"
+        )
+        clean = [{key: row.get(key) for key in fields} for row in selected]
+        latest = max((str(row.get("retrieved_at") or "") for row in selected), default=None)
+        return jsonify({"category": category, "day": day, "count": len(clean), "updated_at": latest, "predictions": clean})
+
+    @app.post("/api/refresh")
+    def refresh():
+        payload = request.get_json(silent=True) or {}
+        category = payload.get("category", config["categories"][0])
+        day_value = payload.get("day", True)
+        day = day_value if isinstance(day_value, bool) else str(day_value).lower() == "true"
+        if category not in config["categories"]:
+            return jsonify({"error": "Unknown category"}), 400
+        db = get_db()
+        try:
+            extractor = Extractor(config, db, ROOT / "data" / "raw", ROOT / "logs")
+            result = extractor.extract_category(category, day, max_pages=min(int(config.get("web_max_pages", 3)), 5))
+        except Exception as exc:
+            app.logger.exception("Prediction refresh failed")
+            return jsonify({"error": f"Refresh failed: {type(exc).__name__}: {exc}"}), 502
+        finally:
+            db.close()
+        return jsonify({"message": "Refresh completed", "result": result})
+
+    @app.get("/health")
+    def health():
+        return jsonify({"status": "ok"})
+
+    return app
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "5000")), debug=False)
