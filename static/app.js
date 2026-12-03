@@ -10,11 +10,11 @@ function render(){
  $("fixtureCount").textContent=new Set(state.rows.map(r=>[r.home,r.away,r.match_date].join("|"))).size.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
  $("resultCaption").textContent=state.day?"Current feed · "+state.category:"Historical feed · "+state.category;
- $("feedHint").textContent=state.rows.length?"Stored predictions · freshness depends on last sync":"No saved predictions yet";
+ $("feedHint").textContent=state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet";
  const list=$("predictionList");
  if(!rows.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>Try another category or period, clear your search, or refresh the feed.</p></div>';return}
  list.innerHTML=rows.map(row=>`<article class="prediction-card">
-  <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.match_date,row.match_time))}</span></div>
+  <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.match_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
   <div class="teams"><div class="team">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team">${escapeHtml(row.away||"Away team")}</div></div>
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div></div>
   ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
