@@ -90,8 +90,10 @@ class Extractor:
             raw_ref = str(raw_path)
             # Persist every fetched page, including a repeated page that terminates
             # pagination, so the raw-response audit trail records what was received.
-            self.db.save_raw(category, day, page, retrieved_at, result["status"],
-                             result["elapsed"], digest, text, result["error"])
+            raw_capture_id = self.db.save_raw(
+                category, day, page, retrieved_at, result["status"],
+                result["elapsed"], digest, text, result["error"]
+            )
 
             if result["error"]:
                 errors.append({"page": page, "error": result["error"], "http_status": result["status"]})
@@ -116,8 +118,7 @@ class Extractor:
                     logging.error("Refresh failed for %s day=%s page=%d: %s", category, day, page, message)
                     # The raw response is already preserved. Do not turn an
                     # unknown schema into a successful empty page.
-                    self.db.save_raw(category, day, page, retrieved_at, result["status"],
-                                     result["elapsed"], digest, text, message)
+                    self.db.mark_raw_error(raw_capture_id, category, day, page, message)
                     break
                 self.db.insert_predictions(parsed, retrieved_at)
                 records += len(parsed)
