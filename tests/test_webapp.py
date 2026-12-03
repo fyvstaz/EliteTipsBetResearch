@@ -265,6 +265,6 @@ def test_frontend_shows_won_lost_counters_and_status_badges():
     assert 'id="lossesCount"' in page
     assert 'row.result_status==="won"' in script
     assert 'row.result_status==="lost"' in script
-    assert 'outcome-won' in script and 'outcome-lost' in script
+    assert 'outcome-' in script and 'row.result_status||"unresolved"' in script
     assert '.outcome-won{color:#42e0a5' in css
     assert '.outcome-lost{color:#ff7885' in css
