@@ -70,7 +70,8 @@ def create_app():
             item = {key: row.get(key) for key in fields}
             item["display_date"] = row.get("match_date") or row.get("coupon_date")
             outcome = classify_status(row.get("status"))
-            if outcome == "unresolved":
+            has_score = row.get("home_score") not in (None, "") and row.get("away_score") not in (None, "")
+            if outcome == "unresolved" or (outcome == "pending" and has_score):
                 outcome = market_settlement(row.get("selection"), row.get("home_score"), row.get("away_score"))
             item["result_status"] = outcome
             item["result_label"] = {
