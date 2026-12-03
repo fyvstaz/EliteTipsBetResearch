@@ -199,8 +199,10 @@ class Database:
         )
         self.conn.execute(
             """UPDATE raw_responses SET error=?
-               WHERE category=? AND day=? AND page=?""",
-            (error, category, int(day), page),
+               WHERE category=? AND day=? AND page=?
+                 AND retrieved_at=(SELECT retrieved_at FROM raw_response_history WHERE id=?)
+                 AND sha256=(SELECT sha256 FROM raw_response_history WHERE id=?)""",
+            (error, category, int(day), page, history_id, history_id),
         )
         self.conn.commit()
 
