@@ -49,9 +49,19 @@ def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: st
     elif isinstance(payload, dict):
         category_list = first(payload, "categories", "Categories", "CategoryList",
                               "Coupons", "CouponList", "AppResult")
-        categories = category_list if isinstance(category_list, list) else [payload]
+        if isinstance(category_list, list):
+            categories = category_list
+        elif any(name.lower() in {str(key).lower() for key in payload}
+                 for name in ("Coupons", "CouponList", "Matches", "MatchList", "Coupon", "Match")):
+            categories = [payload]
+        else:
+            raise ValueError(
+                "Unsupported API JSON shape: expected a category, coupon, match, or category list"
+            )
     else:
-        return []
+        raise ValueError(
+            f"Unsupported API JSON type: expected object or array, received {type(payload).__name__}"
+        )
 
     records: List[Dict[str, Any]] = []
     for category_obj in categories:
