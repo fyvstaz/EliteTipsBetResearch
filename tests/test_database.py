@@ -119,3 +119,36 @@ def test_late_write_from_older_refresh_does_not_hide_missing_record(tmp_path):
     assert marked == 1
     assert db.rows("predictions")[0]["is_stale"] == 1
     db.close()
+
+
+def test_existing_database_is_migrated_without_losing_predictions(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "pre-reconciliation.sqlite"
+    conn = sqlite3.connect(path)
+    conn.execute(
+        """CREATE TABLE predictions (
+            id INTEGER PRIMARY KEY, category TEXT, api_category TEXT,
+            coupon_id TEXT, coupon_name TEXT, coupon_date TEXT,
+            coupon_information TEXT, match_id TEXT, home TEXT, away TEXT,
+            league TEXT, match_date TEXT, match_time TEXT, selection TEXT,
+            odds TEXT, status TEXT, home_score TEXT, away_score TEXT,
+            api_page INTEGER, api_day INTEGER, raw_ref TEXT, original_json TEXT,
+            retrieved_at TEXT NOT NULL,
+            UNIQUE(api_category, api_day, api_page, coupon_id, match_id)
+        )"""
+    )
+    conn.execute(
+        """INSERT INTO predictions
+           (category,api_category,coupon_id,match_id,home,away,retrieved_at)
+           VALUES ('Football','Football','c1','m1','A','B','2026-12-01T08:00:00+00:00')"""
+    )
+    conn.commit()
+    conn.close()
+
+    db = Database(path)
+    row = db.rows("predictions")[0]
+    assert row["home"] == "A"
+    assert row["is_stale"] == 0
+    assert row["last_seen_at"] == "2026-12-01T08:00:00+00:00"
+    db.close()
