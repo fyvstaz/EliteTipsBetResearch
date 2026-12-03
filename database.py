@@ -117,32 +117,68 @@ class Database:
                 record.get("raw_ref"), json.dumps(record.get("original"), ensure_ascii=False),
                 retrieved_at
             )
-            cur = self.conn.execute(
-                """INSERT INTO predictions
-                   (category,api_category,coupon_id,coupon_name,coupon_date,coupon_information,
-                    match_id,home,away,league,match_date,match_time,selection,odds,status,
-                    home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                   ON CONFLICT(api_category,api_day,api_page,coupon_id,match_id) DO UPDATE SET
-                   category=excluded.category,
-                   coupon_name=excluded.coupon_name,
-                   coupon_date=excluded.coupon_date,
-                   coupon_information=excluded.coupon_information,
-                   home=excluded.home,
-                   away=excluded.away,
-                   league=excluded.league,
-                   match_date=excluded.match_date,
-                   match_time=excluded.match_time,
-                   selection=excluded.selection,
-                   odds=excluded.odds,
-                   status=excluded.status,
-                   home_score=excluded.home_score,
-                   away_score=excluded.away_score,
-                   raw_ref=excluded.raw_ref,
-                   original_json=excluded.original_json,
-                   retrieved_at=excluded.retrieved_at""",
-                values
-            )
+            missing_identifier = record.get("coupon_id") is None or record.get("match_id") is None
+            existing = None
+            if missing_identifier:
+                # SQLite UNIQUE constraints treat NULL values as distinct. Use
+                # the stable visible fields as a fallback identity for API
+                # records that omit one or both upstream IDs.
+                existing = self.conn.execute(
+                    """SELECT id FROM predictions
+                       WHERE api_category IS ? AND api_day=? AND api_page IS ?
+                         AND coupon_id IS ? AND match_id IS ?
+                         AND coupon_name IS ? AND home IS ? AND away IS ?
+                         AND league IS ? AND match_date IS ? AND match_time IS ?
+                         AND selection IS ?""",
+                    (
+                        record.get("api_category"), int(record.get("api_day", False)),
+                        record.get("api_page"), record.get("coupon_id"), record.get("match_id"),
+                        record.get("coupon_name"), record.get("home"), record.get("away"),
+                        record.get("league"), record.get("match_date"), record.get("match_time"),
+                        record.get("selection"),
+                    ),
+                ).fetchone()
+            if existing:
+                cur = self.conn.execute(
+                    """UPDATE predictions SET
+                       category=?,coupon_date=?,coupon_information=?,odds=?,status=?,
+                       home_score=?,away_score=?,raw_ref=?,original_json=?,retrieved_at=?
+                       WHERE id=?""",
+                    (
+                        record.get("category"), record.get("coupon_date"),
+                        record.get("coupon_information"), record.get("odds"),
+                        record.get("status"), record.get("home_score"), record.get("away_score"),
+                        record.get("raw_ref"), json.dumps(record.get("original"), ensure_ascii=False),
+                        retrieved_at, existing["id"],
+                    ),
+                )
+            else:
+                cur = self.conn.execute(
+                    """INSERT INTO predictions
+                       (category,api_category,coupon_id,coupon_name,coupon_date,coupon_information,
+                        match_id,home,away,league,match_date,match_time,selection,odds,status,
+                        home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(api_category,api_day,api_page,coupon_id,match_id) DO UPDATE SET
+                       category=excluded.category,
+                       coupon_name=excluded.coupon_name,
+                       coupon_date=excluded.coupon_date,
+                       coupon_information=excluded.coupon_information,
+                       home=excluded.home,
+                       away=excluded.away,
+                       league=excluded.league,
+                       match_date=excluded.match_date,
+                       match_time=excluded.match_time,
+                       selection=excluded.selection,
+                       odds=excluded.odds,
+                       status=excluded.status,
+                       home_score=excluded.home_score,
+                       away_score=excluded.away_score,
+                       raw_ref=excluded.raw_ref,
+                       original_json=excluded.original_json,
+                       retrieved_at=excluded.retrieved_at""",
+                    values
+                )
             if cur.rowcount:
                 key = "|".join(str(v) for v in (
                     record.get("api_category"), record.get("api_day"),
