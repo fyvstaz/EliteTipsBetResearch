@@ -122,3 +122,50 @@ def test_refresh_page_limit_is_not_reported_as_success(tmp_path, monkeypatch):
 
     assert response.status_code == 502
     assert "not reconciled" in response.get_json()["error"]
+
+
+def test_prediction_api_exposes_result_colors_and_coupon_date_fallback(tmp_path, monkeypatch):
+    import webapp
+    from database import Database
+
+    db_path = tmp_path / "display-results.sqlite"
+    db = Database(db_path)
+    db.insert_predictions([
+        {
+            "category": "Football", "api_category": "Football", "api_day": False,
+            "api_page": 0, "coupon_id": "c1", "match_id": "m1",
+            "home": "Home Winners", "away": "Away Side", "selection": "Over 2.5",
+            "status": "pending", "home_score": "2", "away_score": "1",
+            "match_date": None, "coupon_date": "2026-12-02",
+        },
+        {
+            "category": "Football", "api_category": "Football", "api_day": False,
+            "api_page": 0, "coupon_id": "c2", "match_id": "m2",
+            "home": "Home Losers", "away": "Away Side", "selection": "BTTS Yes",
+            "status": "pending", "home_score": "1", "away_score": "0",
+            "match_date": "2026-12-01", "coupon_date": "2026-12-01",
+        },
+        {
+            "category": "Football", "api_category": "Football", "api_day": False,
+            "api_page": 0, "coupon_id": "c3", "match_id": "m3",
+            "home": "Not Settled", "away": "Away Side", "selection": "1X",
+            "status": "pending", "home_score": None, "away_score": None,
+            "match_date": "2026-11-30",
+        },
+    ], "2026-12-03T08:00:00+00:00")
+    db.close()
+    monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
+
+    response = webapp.create_app().test_client().get(
+        "/api/predictions?category=Football&day=false"
+    )
+    rows = {row["match_id"]: row for row in response.get_json()["predictions"]}
+
+    assert rows["m1"]["display_date"] == "2026-12-02"
+    assert rows["m1"]["result_status"] == "won"
+    assert rows["m1"]["result_label"] == "WON"
+    assert rows["m1"]["score"] == "2 - 1"
+    assert rows["m2"]["result_status"] == "lost"
+    assert rows["m2"]["result_label"] == "LOST"
+    assert rows["m3"]["display_date"] == "2026-11-30"
+    assert rows["m3"]["result_label"] == "PENDING"
