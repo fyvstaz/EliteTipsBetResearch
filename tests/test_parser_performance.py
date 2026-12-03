@@ -47,3 +47,27 @@ def test_integer_goal_lines_push_and_quarter_lines_stay_unresolved():
     assert market_settlement("Under 2.0", "2", "1") == "lost"
     assert market_settlement("Over 2.25", "1", "1") == "unresolved"
     assert market_settlement("Under 2.75", "1", "1") == "unresolved"
+
+
+def test_missing_upstream_ids_do_not_duplicate_prediction_rows(tmp_path):
+    from database import Database
+
+    db = Database(tmp_path / "missing-ids.sqlite")
+    record = {
+        "api_category": "Football", "api_day": True, "api_page": 0,
+        "coupon_id": None, "match_id": None, "coupon_name": "Daily",
+        "home": "A", "away": "B", "league": "Test League",
+        "match_date": "2026-12-03", "match_time": "18:00",
+        "selection": "Over 2.5", "odds": "1.90", "status": "pending",
+        "original": {"Home": "A", "Visitor": "B"},
+    }
+
+    db.insert_predictions([record], "2026-12-03T08:00:00Z")
+    changed = dict(record, odds="2.00", original={"Home": "A", "Visitor": "B", "Rate": "2.00"})
+    db.insert_predictions([changed], "2026-12-03T08:05:00Z")
+
+    rows = db.rows("predictions")
+    assert len(rows) == 1
+    assert rows[0]["odds"] == "2.00"
+    assert rows[0]["retrieved_at"] == "2026-12-03T08:05:00Z"
+    db.close()
