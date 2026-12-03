@@ -154,6 +154,15 @@ class Database:
                 )
         self.conn.commit()
 
+    def latest_successful_raw_retrieval(self, category: str, day: bool):
+        row = self.conn.execute(
+            """SELECT MAX(retrieved_at) AS latest
+               FROM raw_response_history
+               WHERE category=? AND day=? AND http_status=200 AND COALESCE(error, '')=''""",
+            (category, int(day)),
+        ).fetchone()
+        return row["latest"] if row else None
+
     def rows(self, table: str):
         if table not in ("predictions", "raw_responses", "raw_response_history", "snapshots"):
             raise ValueError("Invalid table")
