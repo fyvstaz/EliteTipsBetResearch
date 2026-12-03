@@ -62,7 +62,7 @@ def create_app():
         fields = (
             "category", "api_category", "coupon_id", "coupon_name", "coupon_date",
             "match_id", "home", "away", "league", "match_date", "match_time",
-            "selection", "odds", "status", "home_score", "away_score", "retrieved_at"
+            "selection", "odds", "status", "home_score", "away_score", "retrieved_at", "is_stale"
         )
         clean = [{key: row.get(key) for key in fields} for row in selected]
         return jsonify({"category": category, "day": day, "count": len(clean), "updated_at": latest, "predictions": clean})
@@ -91,9 +91,9 @@ def create_app():
             return jsonify({"error": f"Refresh failed: {type(exc).__name__}: {exc}"}), 502
         finally:
             db.close()
-        if result.get("failed_pages"):
+        if result.get("failed_pages") or not result.get("completed"):
             return jsonify({
-                "error": "Upstream refresh failed; saved data may be stale.",
+                "error": "Upstream refresh was incomplete or failed; saved data was not reconciled.",
                 "result": result,
             }), 502
         return jsonify({"message": "Refresh completed", "result": result})
