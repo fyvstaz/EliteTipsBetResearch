@@ -202,3 +202,50 @@ def test_period_switch_has_accessible_selected_state():
     assert 'data-day="false" aria-pressed="false"' in page
     assert 'item.setAttribute("aria-pressed",String(active))' in script
 
+
+
+def test_predictions_api_enforces_actual_today_and_previous_date_windows(tmp_path, monkeypatch):
+    import webapp
+    from datetime import date
+    from database import Database
+
+    db_path = tmp_path / "period-filter.sqlite"
+    db = Database(db_path)
+    db.insert_predictions([
+        {
+            "category": "Football", "api_category": "Football", "api_day": True,
+            "api_page": 0, "coupon_id": "c-today", "match_id": "m-today",
+            "home": "Today Home", "away": "Today Away", "selection": "Home",
+            "status": "pending", "match_date": "03/12/2026", "coupon_date": "03/12/2026",
+        },
+        {
+            "category": "Football", "api_category": "Football", "api_day": True,
+            "api_page": 0, "coupon_id": "c-old-in-today", "match_id": "m-old-in-today",
+            "home": "Old Home", "away": "Old Away", "selection": "Home",
+            "status": "won", "match_date": "02/12/2026", "coupon_date": "02/12/2026",
+        },
+        {
+            "category": "Football", "api_category": "Football", "api_day": False,
+            "api_page": 0, "coupon_id": "c-previous", "match_id": "m-previous",
+            "home": "Previous Home", "away": "Previous Away", "selection": "Home",
+            "status": "lost", "match_date": "02/12/2026", "coupon_date": "02/12/2026",
+        },
+        {
+            "category": "Football", "api_category": "Football", "api_day": False,
+            "api_page": 0, "coupon_id": "c-future-in-previous", "match_id": "m-future-in-previous",
+            "home": "Future Home", "away": "Future Away", "selection": "Home",
+            "status": "pending", "match_date": "04/12/2026", "coupon_date": "04/12/2026",
+        },
+    ], "2026-12-03T08:00:00+00:00")
+    db.close()
+    monkeypatch.setattr(webapp, "_lagos_today", lambda: date(2026, 12, 3))
+    monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
+    client = webapp.create_app().test_client()
+
+    today = client.get("/api/predictions?category=Football&day=true").get_json()["predictions"]
+    previous = client.get("/api/predictions?category=Football&day=false").get_json()["predictions"]
+
+    assert [row["match_id"] for row in today] == ["m-today"]
+    assert [row["match_id"] for row in previous] == ["m-previous"]
+    assert today[0]["display_date"] == "03/12/2026"
+    assert previous[0]["result_label"] == "LOST"
