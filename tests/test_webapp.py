@@ -97,3 +97,28 @@ def test_refresh_rejects_non_object_json_without_starting_extractor():
             response = client.post("/api/refresh", json=body)
         assert response.status_code == 400
         assert response.get_json()["error"] == "A JSON object is required"
+
+
+def test_refresh_page_limit_is_not_reported_as_success(tmp_path, monkeypatch):
+    import webapp
+    from database import Database
+
+    class TruncatedExtractor:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def extract_category(self, category, day, max_pages):
+            return {
+                "category": category, "day": day, "pages": max_pages,
+                "records": 4, "pages_reached_end": False, "completed": False,
+                "stale_marked": 0, "failed_pages": 0, "errors": [],
+            }
+
+    monkeypatch.setattr(webapp, "Extractor", TruncatedExtractor)
+    monkeypatch.setattr(webapp, "get_db", lambda: Database(tmp_path / "truncated.sqlite"))
+    response = webapp.create_app().test_client().post(
+        "/api/refresh", json={"category": "Football", "day": True}
+    )
+
+    assert response.status_code == 502
+    assert "not reconciled" in response.get_json()["error"]
