@@ -55,7 +55,7 @@ def test_refresh_reports_upstream_failure_as_502(tmp_path, monkeypatch):
     response = client.post("/api/refresh", json={"category": "Football", "day": True})
 
     assert response.status_code == 502
-    assert "may be stale" in response.get_json()["error"]
+    assert "not reconciled" in response.get_json()["error"]
     assert response.get_json()["result"]["failed_pages"] == 1
 
 
