@@ -18,15 +18,15 @@ def test_our_engine_uses_only_pre_fixture_scores(tmp_path, monkeypatch):
     db = Database(db_path)
     db.insert_predictions([
         # Eligible venue split samples before the target fixture.
-        _record("Football", False, "h-before", "Alpha", "Gamma", "2026-12-09", "2", "0"),
-        _record("Football", False, "a-before", "Delta", "Beta", "2026-12-09", "0", "1"),
+        _record("Football", False, "h-before", "Alpha", "Gamma", "09/12/2026", "2", "0"),
+        _record("Football", False, "a-before", "Delta", "Beta", "09/12/2026", "0", "1"),
         # Pre-fixture scores in a different league must not contaminate the rates.
-        _record("Football", False, "h-other-league", "Alpha", "Delta", "2026-12-08", "5", "0", league="Other League"),
-        _record("Football", False, "a-other-league", "Delta", "Beta", "2026-12-08", "0", "4", league="Other League"),
+        _record("Football", False, "h-other-league", "Alpha", "Delta", "08/12/2026", "5", "0", league="Other League"),
+        _record("Football", False, "a-other-league", "Delta", "Beta", "08/12/2026", "0", "4", league="Other League"),
         # Future-dated scores must not leak into the model sample.
-        _record("Football", False, "h-after", "Alpha", "Delta", "2026-12-11", "4", "0"),
-        _record("Football", False, "a-after", "Gamma", "Beta", "2026-12-11", "0", "3"),
-        _record("Football", True, "target", "Alpha", "Beta", "2026-12-10"),
+        _record("Football", False, "h-after", "Alpha", "Delta", "11/12/2026", "4", "0"),
+        _record("Football", False, "a-after", "Gamma", "Beta", "11/12/2026", "0", "3"),
+        _record("Football", True, "target", "Alpha", "Beta", "10/12/2026"),
     ], "2026-12-03T08:00:00+00:00")
     db.close()
     monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
