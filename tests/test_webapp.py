@@ -64,3 +64,25 @@ def test_refresh_rejects_invalid_day_value():
     response = client.post("/api/refresh", json={"category": "Football", "day": "maybe"})
     assert response.status_code == 400
     assert response.get_json()["error"] == "day must be true or false"
+
+
+def test_empty_feed_reports_last_successful_sync_and_ignores_failed_attempt(tmp_path, monkeypatch):
+    from database import Database
+    import webapp
+
+    db_path = tmp_path / "freshness.sqlite"
+    seed = Database(db_path)
+    seed.save_raw("Football", True, 0, "2026-12-03T08:00:00+00:00", 200, 15.0,
+                  "success-hash", "[]", "")
+    seed.save_raw("Football", True, 0, "2026-12-03T08:05:00+00:00", 0, 0.0,
+                  "failure-hash", "", "Timeout: upstream")
+    seed.close()
+    monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
+
+    response = create_app().test_client().get("/api/predictions?category=Football&day=true")
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert body["count"] == 0
+    assert body["predictions"] == []
+    assert body["updated_at"] == "2026-12-03T08:00:00+00:00"
