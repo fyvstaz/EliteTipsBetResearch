@@ -2,11 +2,11 @@ from database import Database
 import webapp
 
 
-def _record(category, day, match_id, home, away, date, home_score=None, away_score=None):
+def _record(category, day, match_id, home, away, date, home_score=None, away_score=None, league="Test League"):
     return {
         "category": category, "api_category": category, "api_day": day, "api_page": 0,
         "coupon_id": f"coupon-{match_id}", "match_id": match_id,
-        "home": home, "away": away, "league": "Test League",
+        "home": home, "away": away, "league": league,
         "match_date": date, "coupon_date": date, "match_time": "15:00",
         "selection": "Home", "odds": "1.5", "status": "finished",
         "home_score": home_score, "away_score": away_score,
@@ -20,6 +20,9 @@ def test_our_engine_uses_only_pre_fixture_scores(tmp_path, monkeypatch):
         # Eligible venue split samples before the target fixture.
         _record("Football", False, "h-before", "Alpha", "Gamma", "2026-12-09", "2", "0"),
         _record("Football", False, "a-before", "Delta", "Beta", "2026-12-09", "0", "1"),
+        # Pre-fixture scores in a different league must not contaminate the rates.
+        _record("Football", False, "h-other-league", "Alpha", "Delta", "2026-12-08", "5", "0", league="Other League"),
+        _record("Football", False, "a-other-league", "Delta", "Beta", "2026-12-08", "0", "4", league="Other League"),
         # Future-dated scores must not leak into the model sample.
         _record("Football", False, "h-after", "Alpha", "Delta", "2026-12-11", "4", "0"),
         _record("Football", False, "a-after", "Gamma", "Beta", "2026-12-11", "0", "3"),
