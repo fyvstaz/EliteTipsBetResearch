@@ -76,3 +76,94 @@ def test_valid_json_with_unknown_schema_is_failed_and_captured_once(tmp_path):
     assert "Unsupported API JSON shape" in history[0]["error"]
     assert len(db.rows("raw_responses")) == 1
     db.close()
+
+
+def _valid_page(home="Current A"):
+    return [{
+        "Coupons": [{
+            "Id": "coupon-current",
+            "Matches": [{
+                "Id": "match-current", "Home": home, "Visitor": "Current B",
+                "Bet": "Over 2.5", "Rate": "1.90",
+            }],
+        }],
+    }]
+
+
+def _page_result(payload):
+    import json
+    return {
+        "payload": payload,
+        "text": json.dumps(payload),
+        "status": 200,
+        "elapsed": 1.0,
+        "error": "",
+        "json_received": True,
+    }
+
+
+def test_completed_refresh_soft_marks_missing_predictions_stale(tmp_path, monkeypatch):
+    db = Database(tmp_path / "complete-reconcile.sqlite")
+    old = {
+        "api_category": "Football", "api_day": True, "api_page": 0,
+        "coupon_id": "old-coupon", "match_id": "old-match",
+        "home": "Old A", "away": "Old B", "selection": "Over 1.5",
+    }
+    db.insert_predictions([old], "2026-12-01T08:00:00+00:00")
+    extractor = Extractor(
+        {"base_url": "https://example.invalid", "app_id": "test", "request_interval": 0},
+        db, tmp_path / "raw", tmp_path / "logs",
+    )
+    pages = [_page_result(_valid_page()), _page_result([])]
+    monkeypatch.setattr(extractor, "fetch_page", lambda *args: pages.pop(0))
+
+    result = extractor.extract_category("Football", True, max_pages=5)
+
+    rows = db.rows("predictions")
+    old_row = next(row for row in rows if row["coupon_id"] == "old-coupon")
+    current_row = next(row for row in rows if row["coupon_id"] == "coupon-current")
+    assert result["completed"] is True
+    assert result["stale_marked"] == 1
+    assert old_row["is_stale"] == 1
+    assert current_row["is_stale"] == 0
+    db.close()
+
+
+def test_page_limit_does_not_reconcile_unseen_predictions(tmp_path, monkeypatch):
+    db = Database(tmp_path / "truncated-reconcile.sqlite")
+    old = {
+        "api_category": "Football", "api_day": True, "api_page": 0,
+        "coupon_id": "old-coupon", "match_id": "old-match",
+        "home": "Old A", "away": "Old B", "selection": "Over 1.5",
+    }
+    db.insert_predictions([old], "2026-12-01T08:00:00+00:00")
+    extractor = Extractor(
+        {"base_url": "https://example.invalid", "app_id": "test", "request_interval": 0},
+        db, tmp_path / "raw", tmp_path / "logs",
+    )
+    monkeypatch.setattr(extractor, "fetch_page", lambda *args: _page_result(_valid_page()))
+
+    result = extractor.extract_category("Football", True, max_pages=1)
+
+    old_row = next(row for row in db.rows("predictions") if row["coupon_id"] == "old-coupon")
+    assert result["pages_reached_end"] is False
+    assert result["completed"] is False
+    assert result["stale_marked"] == 0
+    assert old_row["is_stale"] == 0
+    db.close()
+
+
+def test_json_null_is_malformed_not_a_successful_empty_feed(tmp_path, monkeypatch):
+    db = Database(tmp_path / "null-payload.sqlite")
+    extractor = Extractor(
+        {"base_url": "https://example.invalid", "app_id": "test"},
+        db, tmp_path / "raw", tmp_path / "logs",
+    )
+    monkeypatch.setattr(extractor, "fetch_page", lambda *args: _page_result(None))
+
+    result = extractor.extract_category("Football", True, max_pages=2)
+
+    assert result["completed"] is False
+    assert result["failed_pages"] == 1
+    assert result["stale_marked"] == 0
+    db.close()
