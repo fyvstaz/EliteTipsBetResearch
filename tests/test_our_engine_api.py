@@ -62,3 +62,15 @@ def test_our_engine_rejects_invalid_category_and_period():
     client = webapp.create_app().test_client()
     assert client.get("/api/our-predictions?category=unknown").status_code == 400
     assert client.get("/api/our-predictions?category=Football&day=maybe").status_code == 400
+
+
+def test_home_page_exposes_separate_prediction_sources():
+    page = webapp.create_app().test_client().get("/").get_data(as_text=True)
+    script = __import__("pathlib").Path(__file__).resolve().parents[1] / "static" / "app.js"
+    js = script.read_text(encoding="utf-8")
+
+    assert 'data-source="elite"' in page
+    assert 'data-source="engine"' in page
+    assert 'aria-label="Prediction source"' in page
+    assert '"/api/our-predictions"' in js
+    assert 'state.source==="elite"' in js
