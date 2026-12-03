@@ -6,6 +6,7 @@ from flask import Flask, jsonify, render_template, request
 from database import Database
 from extractor import Extractor
 from performance import classify_status, market_settlement
+from prediction_engine import predict_match
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("ELITE_CONFIG", ROOT / "config.json"))
@@ -85,6 +86,72 @@ def create_app():
             )
             clean.append(item)
         return jsonify({"category": category, "day": day, "count": len(clean), "updated_at": latest, "predictions": clean})
+
+    @app.get("/api/our-predictions")
+    def our_predictions():
+        category = request.args.get("category", config["categories"][0])
+        day_value = request.args.get("day", "true").lower()
+        if category not in config["categories"]:
+            return jsonify({"error": "Unknown category"}), 400
+        if day_value not in ("true", "false"):
+            return jsonify({"error": "day must be true or false"}), 400
+        if day_value == "false":
+            return jsonify({"source": "Our Engine", "category": category, "day": False, "count": 0, "updated_at": None, "predictions": [], "notice": "Historical model predictions are not yet archived; no retroactive picks are generated."})
+        if category in ("Basketball Tips", "Tennis Tips"):
+            return jsonify({"source": "Our Engine", "category": category, "day": True, "count": 0, "updated_at": None, "predictions": [], "notice": "The current independent model is football-only."})
+        db = get_db()
+        try:
+            rows = db.rows("predictions")
+            latest = db.latest_successful_raw_retrieval(category, True)
+        finally:
+            db.close()
+        def parse_day(value):
+            text_value = str(value or "")
+            return text_value[:10] if len(text_value) >= 10 else ""
+        history, seen_history = [], set()
+        for row in rows:
+            if row.get("api_category") in ("Basketball Tips", "Tennis Tips"):
+                continue
+            hs, aw = row.get("home_score"), row.get("away_score")
+            date_value = parse_day(row.get("match_date") or row.get("coupon_date"))
+            if hs in (None, "") or aw in (None, "") or not date_value:
+                continue
+            try:
+                float(hs); float(aw)
+            except (TypeError, ValueError):
+                continue
+            key = (str(row.get("home") or "").casefold(), str(row.get("away") or "").casefold(), date_value, str(hs), str(aw))
+            if key in seen_history:
+                continue
+            seen_history.add(key)
+            history.append({"home": row.get("home"), "away": row.get("away"), "home_score": hs, "away_score": aw, "date": date_value})
+        targets = [row for row in rows if row.get("api_category") == category and bool(row.get("api_day")) and row.get("home") and row.get("away") and not row.get("is_stale") and not (row.get("home_score") not in (None, "") and row.get("away_score") not in (None, ""))]
+        targets.sort(key=lambda row: (parse_day(row.get("match_date") or row.get("coupon_date")), str(row.get("match_time") or "")))
+        clean, seen_targets = [], set()
+        for row in targets:
+            target_date = parse_day(row.get("match_date") or row.get("coupon_date"))
+            if not target_date:
+                continue
+            key = (str(row.get("home")).casefold(), str(row.get("away")).casefold(), target_date, str(row.get("match_time") or ""))
+            if key in seen_targets:
+                continue
+            seen_targets.add(key)
+            eligible = [match for match in history if match["date"] < target_date]
+            try:
+                prediction = predict_match(eligible, str(row["home"]), str(row["away"]))
+            except (ValueError, TypeError):
+                continue
+            best = prediction["top_probability_market"]
+            clean.append({
+                "category": category, "api_category": category, "match_id": row.get("match_id"), "home": row.get("home"), "away": row.get("away"), "league": row.get("league"),
+                "match_date": row.get("match_date"), "coupon_date": row.get("coupon_date"), "display_date": row.get("match_date") or row.get("coupon_date"), "match_time": row.get("match_time"),
+                "selection": f'{best["market"]}: {best["selection"]}', "odds": str(best.get("fair_odds") or "—"), "status": "MODEL_ESTIMATE", "result_status": "pending",
+                "result_label": f'MODEL · {best["confidence_percent"]:.1f}%', "score": None, "is_stale": False, "coupon_name": None,
+                "model_market": best["market"], "model_selection": best["selection"], "probability": best["probability"], "confidence_percent": best["confidence_percent"], "fair_odds": best.get("fair_odds"),
+                "sample_quality": prediction["sample_quality"], "home_sample": prediction["home_sample"], "away_sample": prediction["away_sample"], "expected_home_goals": prediction["expected_home_goals"], "expected_away_goals": prediction["expected_away_goals"],
+                "model": prediction["model"], "warning": prediction["warning"],
+            })
+        return jsonify({"source": "Our Engine", "category": category, "day": True, "count": len(clean), "updated_at": latest, "predictions": clean, "notice": "Experimental independent model. Fixture candidates come from the current feed; picks are estimates, not guarantees."})
 
     @app.post("/api/refresh")
     def refresh():
