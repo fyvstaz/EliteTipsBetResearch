@@ -29,6 +29,8 @@ function render(){
  const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name,row.display_date,row.match_date,row.coupon_date,row.result_label].some(v=>String(v??"").toLowerCase().includes(query)));
  $("pickCount").textContent=state.rows.length.toLocaleString();
  $("fixtureCount").textContent=new Set(state.rows.map(r=>r.match_id?"id:"+r.match_id:[r.home,r.away,r.display_date||r.match_date||r.coupon_date].join("|"))).size.toLocaleString();
+ $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
+ $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
  $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · "):"Experimental model · "+(state.day?"Current fixtures · ":"Model archive · "))+state.category+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
