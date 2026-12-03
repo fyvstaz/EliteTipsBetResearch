@@ -72,7 +72,12 @@ def create_app():
         payload = request.get_json(silent=True) or {}
         category = payload.get("category", config["categories"][0])
         day_value = payload.get("day", True)
-        day = day_value if isinstance(day_value, bool) else str(day_value).lower() == "true"
+        if isinstance(day_value, bool):
+            day = day_value
+        elif isinstance(day_value, str) and day_value.lower() in ("true", "false"):
+            day = day_value.lower() == "true"
+        else:
+            return jsonify({"error": "day must be true or false"}), 400
         if category not in config["categories"]:
             return jsonify({"error": "Unknown category"}), 400
         db = get_db()
