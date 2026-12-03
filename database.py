@@ -154,6 +154,20 @@ class Database:
                 )
         self.conn.commit()
 
+    def mark_raw_error(self, history_id: int, category: str, day: bool,
+                       page: int, error: str):
+        """Attach a parser/schema diagnostic to the already stored capture."""
+        self.conn.execute(
+            "UPDATE raw_response_history SET error=? WHERE id=?",
+            (error, history_id),
+        )
+        self.conn.execute(
+            """UPDATE raw_responses SET error=?
+               WHERE category=? AND day=? AND page=?""",
+            (error, category, int(day), page),
+        )
+        self.conn.commit()
+
     def latest_successful_raw_retrieval(self, category: str, day: bool):
         row = self.conn.execute(
             """SELECT MAX(retrieved_at) AS latest
