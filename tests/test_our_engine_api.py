@@ -74,3 +74,13 @@ def test_home_page_exposes_separate_prediction_sources():
     assert 'aria-label="Prediction source"' in page
     assert '"/api/our-predictions"' in js
     assert 'state.source==="elite"' in js
+
+
+def test_engine_card_and_detail_views_disclose_model_metrics():
+    from pathlib import Path
+
+    js = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
+    assert "Experimental · sample " in js
+    assert "FAIR ODDS" in js
+    assert "EXPECTED GOALS (xG)" in js
+    assert "MODEL OUTPUT · EXPERIMENTAL" in js
