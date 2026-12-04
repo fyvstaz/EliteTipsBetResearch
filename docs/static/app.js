@@ -1,3 +1,4 @@
+// Production build 20261204-22
 // Production build 20261204-21
 // Production build 20261204-20
 // Production build 20261204-19
@@ -42,7 +43,7 @@ function render(){
  $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
  $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
- $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · "+state.category)+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
+ $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · "+state.category+(state.day?" · Today":" · Previous results"))+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
@@ -104,6 +105,15 @@ async function fetchEngineHistory(league,teams){
  });
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.error||"Independent ESPN history lookup failed ("+response.status+")");
+ return data;
+}
+async function fetchEngineArchive(action,category,predictions=[],today=lagosToday()){
+ const response=await fetch(SUPABASE_URL+"/functions/v1/engine-prediction-archive",{
+  method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
+  body:JSON.stringify({action,category,predictions,today})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"Engine prediction archive failed ("+response.status+")");
  return data;
 }
 function settledImageOutcome(row){
@@ -192,6 +202,9 @@ function settlement(selection,hs0,as0,homeName="",awayName=""){
   if(handicap){const line=Number(handicap[1].replace(/\s/g,"").replace(",","."));return picked+line>opponent?"won":picked+line===opponent?"void":"lost"}
   return picked>opponent?"won":"lost";
  }
+ if(m.startsWith("1x2: home"))return hs>as?"won":"lost";
+ if(m.startsWith("1x2: draw"))return hs===as?"won":"lost";
+ if(m.startsWith("1x2: away"))return as>hs?"won":"lost";
  if(m==="1"||m==="home"||m==="home win"||m.startsWith("1 ")||m.includes("home wins"))return hs>as?"won":"lost";
  if(m==="2"||m==="away"||m==="away win"||m.startsWith("2 ")||m.includes("away wins")||m.includes("visitor wins"))return as>hs?"won":"lost";
  if(m==="x"||m==="draw")return hs===as?"won":"lost";
@@ -274,7 +287,11 @@ async function loadPredictions(autoRefresh=false){
    const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,raw);const predictions=resultRows.map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
   }else if(!day){
-   data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
+   const archived=await fetchEngineArchive("list",category,[],lagosToday());
+   const stored=archived.predictions||[];
+   const resolved=await enrichHistoricalResults(stored,stored);
+   const predictions=resolved.map(normalizeFeedRow);
+   data={predictions,count:predictions.length,updated_at:predictions.reduce((latest,row)=>String(row.created_at||"")>latest?String(row.created_at||""):latest,"")||null,notice:"Archived Our Engine predictions · "+predictions.length+" historical selections · "+predictions.filter(row=>row.result_status==="won").length+" wins · "+predictions.filter(row=>row.result_status==="lost").length+" losses · unresolved results remain unlabelled until ESPN confirms a final score."}
   }else{
    const fixturesData=await fetchEngineFixtures(lagosToday());
    const candidates=(fixturesData.fixtures||[]).filter(r=>r.state==="pre"&&!r.completed&&r.home&&r.away);
@@ -343,6 +360,10 @@ async function loadPredictions(autoRefresh=false){
    const notice="Independent ESPN engine · "+category+" · "+candidates.length+" scheduled fixtures scanned · "+history.length+" unique completed results loaded · "+sampleQualified+" passed the six-per-team sample gate · "+confidenceQualified+" fixtures had at least one market above 60% · "+predictions.length+" category-specific selections. "+(lookupErrors?lookupErrors+" team-history lookups failed. ":"")+(coverageErrors?coverageErrors+" competition feeds unavailable. ":"")+(categoryReason?categoryReason:"Category-specific rules applied; no picks are copied from another category.")+" Shadow mode only.";
    data={predictions,count:predictions.length,updated_at:fixturesData.generated_at||null,notice}
 
+  }
+  if(source==="engine"&&day&&(data.predictions||[]).length){
+   try{const saved=await fetchEngineArchive("save",category,data.predictions);data.notice+=" "+saved.saved+" selections saved for future result tracking."}
+   catch(error){data.notice+=" Archive save warning: "+error.message}
   }
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
