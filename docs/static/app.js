@@ -53,6 +53,7 @@ function normalizeDate(value){
  return parsed.getFullYear()+"-"+String(parsed.getMonth()+1).padStart(2,"0")+"-"+String(parsed.getDate()).padStart(2,"0")
 }
 function lagosToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
+function isFutureFixture(row,today=lagosToday()){const date=normalizeDate(row.match_date||row.coupon_date);if(!date||date<today)return false;if(date>today)return true;const kickoff=String(row.match_time||"").match(/^(\d{1,2}):(\d{2})/);if(!kickoff)return false;const now=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now}
 async function fetchRows(filters){
  let rows=[],offset=0;
  for(let page=0;page<10;page++){
@@ -114,7 +115,7 @@ async function loadPredictions(autoRefresh=false){
   if(source==="elite"){
    const raw=await fetchRows({api_category:"eq."+category,api_day:"eq."+String(day)});
    const today=lagosToday();
-   const selected=raw.filter(row=>{const matchDate=normalizeDate(row.match_date||row.coupon_date);return day?(normalizeDate(row.coupon_date)===today&&matchDate>=today&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today)});
+   const selected=raw.filter(row=>{const matchDate=normalizeDate(row.match_date||row.coupon_date);return day?(normalizeDate(row.coupon_date)===today&&isFutureFixture(row,today)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today)});
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const predictions=selected.map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:""}
@@ -132,7 +133,7 @@ async function loadPredictions(autoRefresh=false){
     const key=[String(r.league||"").toLowerCase(),String(r.home||"").toLowerCase(),String(r.away||"").toLowerCase(),date,String(r.home_score),String(r.away_score)].join("|");
     if(seenHistory.has(key))continue;seenHistory.add(key);history.push({home:r.home,away:r.away,league:r.league,home_score:hs,away_score:as,date})
    }
-   const candidates=targets.filter(r=>normalizeDate(r.match_date||r.coupon_date)>=today&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)&&!liveStatus(r.status)).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
+   const candidates=targets.filter(r=>isFutureFixture(r,today)&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)&&!liveStatus(r.status)).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const predictions=[],seenTargets=new Set();
    for(const r of candidates){
     const date=normalizeDate(r.match_date||r.coupon_date);if(!date)continue;
