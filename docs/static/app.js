@@ -81,6 +81,16 @@ async function fetchEngineHistory(league,teams){
  if(!response.ok)throw new Error(data.error||"Independent ESPN history lookup failed ("+response.status+")");
  return data;
 }
+async function fetchEngineFixtures(date){
+ const response=await fetch(SUPABASE_URL+"/functions/v1/engine-fixtures",{
+  method:"POST",
+  headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
+  body:JSON.stringify({date})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"Independent ESPN fixture lookup failed ("+response.status+")");
+ return data;
+}
 function liveStatus(value){const s=String(value||"").toLowerCase();return /\b(live|in[-\s]?play|in progress|half[-\s]?time|halftime|extra time|penalt(?:y|ies)|first half|second half|1st half|2nd half)\b/.test(s)||/\/(?:live|inplay|in-play|playing)(?:[./?]|$)/.test(s)}
 function pendingStatus(value){const s=String(value||"").toLowerCase();return s.includes("dca7ade1-99e5-4ac4-8e74-f4cffe2b387b")||["pending","upcoming","not started","scheduled","not settled"].some(x=>s.includes(x))}
 function settlement(selection,hs0,as0){
@@ -103,7 +113,7 @@ function normalizeFeedRow(row){
  if(["won","lost","void"].includes(String(row.status||"").toLowerCase()))result=String(row.status).toLowerCase();
  return {...row,display_date:row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
-function normalizeTeam(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
+function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
 function avg(values,def){return values.length?values.reduce((a,b)=>a+b,0)/values.length:def}
 function weighted(values,def,decay=.90){if(!values.length)return def;const weights=values.map((_,i)=>Math.pow(decay,i));return values.reduce((s,v,i)=>s+v*weights[i],0)/weights.reduce((a,b)=>a+b,0)}
 function modelMatch(history,home,away){
@@ -152,44 +162,42 @@ async function loadPredictions(autoRefresh=false){
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:""}
   }else if(!day){
    data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
-  }else if(category==="Basketball Tips"||category==="Tennis Tips"){
-   data={predictions:[],count:0,updated_at:null,notice:"The independent model is currently football-only."}
   }else{
-   const targets=await fetchRows({api_day:"eq.true"});
-   const today=lagosToday();
-   const engineLeagues=new Set(["Turkey League","England Premier League","Italy League","Spain League","Germany League","France League","Portugal League","Netherlands League","Scotland League","Denmark League","Switzerland League","Belgium League","Greece League"]);
-   // Evaluate the full upcoming football fixture pool, not only matches
-   // already selected by the currently highlighted Elite category.
-   const candidates=targets.filter(r=>isFutureFixture(r,today)&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)&&!liveStatus(r.status)&&engineLeagues.has(String(r.league||"").trim())).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
+   const fixturesData=await fetchEngineFixtures(lagosToday());
+   const candidates=(fixturesData.fixtures||[]).filter(r=>r.state==="pre"&&!r.completed&&r.home&&r.away);
    const groups=new Map();
    for(const r of candidates){const league=String(r.league||"").trim();if(!groups.has(league))groups.set(league,new Set());groups.get(league).add(String(r.home));groups.get(league).add(String(r.away));}
    const lookups=await Promise.all([...groups.entries()].map(async([league,teams])=>{
     try{return await fetchEngineHistory(league,[...teams])}
-    catch(error){return {league,events:[],matches:[],error:error.message,matched_teams:[]}}
+    catch(error){return {league,matches:[],error:error.message,matched_teams:[]}}
    }));
-   const history=[],seenHistory=new Set(),externalEvents=[];
-   let lookupErrors=0,matchedTeamCount=0;
+   const history=[],seenHistory=new Set();let lookupErrors=0,matchedTeamCount=0;
    for(const result of lookups){
     if(result.error){lookupErrors++;continue}
     matchedTeamCount+=(result.matched_teams||[]).filter(t=>t.matched).length;
-    for(const event of result.events||[])externalEvents.push(event);
     for(const match of result.matches||[]){if(seenHistory.has(String(match.id)))continue;seenHistory.add(String(match.id));history.push({...match,date:normalizeDate(match.date)});}
    }
-   const predictions=[],seenTargets=new Set();let sampleQualified=0,confidenceQualified=0,liveExcluded=0,completedExcluded=0;
+   const predictions=[];let sampleQualified=0,confidenceQualified=0;
    for(const r of candidates){
-    const date=normalizeDate(r.match_date||r.coupon_date);if(!date)continue;
-    const key=[normalizeTeam(r.home),normalizeTeam(r.away),date,String(r.match_time||"")].join("|");if(seenTargets.has(key))continue;seenTargets.add(key);
-    const externalFixture=externalEvents.find(e=>normalizeTeam(e.home)===normalizeTeam(r.home)&&normalizeTeam(e.away)===normalizeTeam(r.away)&&normalizeDate(e.date)===date);
-    if(externalFixture&&(externalFixture.state==="in"||externalFixture.completed)){if(externalFixture.completed)completedExcluded++;else liveExcluded++;continue;}
+    const date=normalizeDate(r.local_date||r.date);if(!date)continue;
     const league=String(r.league||"").trim().toLowerCase(),eligible=history.filter(h=>normalizeDate(h.date)<date&&String(h.league||"").trim().toLowerCase()===league);
     let model;try{model=modelMatch(eligible,String(r.home),String(r.away))}catch(e){continue}
     const best=model.top_probability_market;
     if(model.sample_quality!=="usable")continue;sampleQualified++;if(best.confidence_percent<60)continue;confidenceQualified++;
-    predictions.push({...r,display_date:r.match_date||r.coupon_date,selection:best.market+": "+best.selection,odds:String(best.fair_odds||"—"),status:"MODEL_ESTIMATE",result_status:"pending",result_label:"MODEL · "+best.confidence_percent.toFixed(1)+"%",score:null,is_stale:false,coupon_name:null,model_market:best.market,model_selection:best.selection,probability:best.probability,confidence_percent:best.confidence_percent,fair_odds:best.fair_odds,sample_quality:model.sample_quality,home_sample:model.home_sample,away_sample:model.away_sample,home_venue_sample:model.home_venue_sample,away_venue_sample:model.away_venue_sample,expected_home_goals:model.expected_home_goals,expected_away_goals:model.expected_away_goals,model:model.model,history_source:"ESPN",warning:model.warning})
+    predictions.push({...r,category:"Our Engine",api_category:"ESPN",match_id:r.id,display_date:date,match_date:date,
+      selection:best.market+": "+best.selection,odds:String(best.fair_odds||"—"),status:"MODEL_ESTIMATE",
+      result_status:"pending",result_label:"MODEL · "+best.confidence_percent.toFixed(1)+"%",score:null,
+      is_stale:false,coupon_name:null,model_market:best.market,model_selection:best.selection,
+      probability:best.probability,confidence_percent:best.confidence_percent,fair_odds:best.fair_odds,
+      sample_quality:model.sample_quality,home_sample:model.home_sample,away_sample:model.away_sample,
+      home_venue_sample:model.home_venue_sample,away_venue_sample:model.away_venue_sample,
+      expected_home_goals:model.expected_home_goals,expected_away_goals:model.expected_away_goals,
+      model:model.model,history_source:"ESPN",warning:model.warning});
    }
-   const successful=lookups.length-lookupErrors;
-   const notice="Independent ESPN results · "+candidates.length+" upcoming fixtures scanned · "+history.length+" unique completed ESPN matches loaded · "+sampleQualified+" passed the six-per-team sample gate · "+confidenceQualified+" passed the 60% probability gate · "+liveExcluded+" live and "+completedExcluded+" completed fixtures excluded. "+(lookupErrors?lookupErrors+" league lookups failed. ":"")+(predictions.length?"Model estimates shown;":"No qualifying model picks yet;")+" no picks are fabricated. Shadow mode only.";
-   data={predictions,count:predictions.length,updated_at:targets.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:notice+(lookups.length&&successful===0?" ESPN history could not be loaded for the selected competition.":"")}
+   const coverageErrors=(fixturesData.coverage||[]).filter(x=>(x.errors||[]).length).length;
+   const notice="Independent ESPN fixture and results feed · "+candidates.length+" scheduled fixtures scanned · "+history.length+" unique completed results loaded · "+sampleQualified+" passed the six-per-team sample gate · "+confidenceQualified+" passed the 60% probability gate · "+(fixturesData.live_excluded||0)+" live and "+(fixturesData.completed_excluded||0)+" completed fixtures excluded. "+(lookupErrors?lookupErrors+" team-history lookups failed. ":"")+(coverageErrors?coverageErrors+" competition feeds unavailable. ":"")+(predictions.length?"Qualified model estimates shown;":"No qualifying model picks yet;")+" no picks are fabricated. Shadow mode only.";
+   data={predictions,count:predictions.length,updated_at:fixturesData.generated_at||null,notice}
+
   }
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
