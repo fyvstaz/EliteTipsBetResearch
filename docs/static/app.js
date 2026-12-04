@@ -27,7 +27,7 @@ function renderDetail(row,index){return `<article class="detail-card">
 function render(){
  const query=$("searchInput").value.trim().toLowerCase();
  const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name,row.display_date,row.match_date,row.coupon_date,row.result_label].some(v=>String(v??"").toLowerCase().includes(query)));
- $("pickCount").textContent=state.rows.length.toLocaleString();
+ $("pickCount").textContent=state.rows.length.toLocaleString();$("pickCount").parentElement.querySelector("small").textContent=state.source==="engine"?"Passing model gates":"In selected category";
  $("fixtureCount").textContent=new Set(state.rows.map(r=>r.match_id?"id:"+r.match_id:[r.home,r.away,r.display_date||r.match_date||r.coupon_date].join("|"))).size.toLocaleString();
  $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
  $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
@@ -201,7 +201,7 @@ async function loadPredictions(autoRefresh=false){
   }
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
-  $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
+  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):"No data";render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
@@ -236,6 +236,6 @@ document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("
  document.querySelectorAll(".view-btn").forEach(item=>{const active=item.dataset.view===state.view;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});
  render();
 }));
-$("refreshBtn").addEventListener("click",()=>refreshFeed());
+$("refreshBtn").addEventListener("click",()=>{if(state.source==="engine"){loadPredictions(false);toast("Refreshing independent ESPN fixtures and results…")}else refreshFeed()});
 $("searchInput").addEventListener("input",render);
 loadPredictions(true);
