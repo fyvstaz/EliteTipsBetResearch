@@ -1,3 +1,4 @@
+// Production build 20261204-12
 const state={category:"Low Risk Tips",day:true,rows:[],view:"card",source:"elite",notice:"",loadVersion:0};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
