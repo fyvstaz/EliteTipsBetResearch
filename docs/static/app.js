@@ -116,7 +116,7 @@ async function loadPredictions(autoRefresh=false){
   if(source==="elite"){
    const raw=await fetchRows({api_category:"eq."+category,api_day:"eq."+String(day)});
    const today=lagosToday();
-   const selected=raw.filter(row=>{const matchDate=normalizeDate(row.match_date||row.coupon_date);return day?(normalizeDate(row.coupon_date)===today&&isFutureFixture(row,today)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today)});
+   const selected=raw.filter(row=>{const matchDate=normalizeDate(row.match_date||row.coupon_date);return day?(matchDate===today&&isFutureFixture(row,today)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today)});
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const predictions=selected.map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:""}
