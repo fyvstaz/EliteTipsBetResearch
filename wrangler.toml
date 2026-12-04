@@ -1,0 +1,17 @@
+name = "elitetips-prediction-centre"
+main = "worker/index.js"
+compatibility_date = "2026-12-04"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/health"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "elitetips-production"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["*/30 * * * *"]
