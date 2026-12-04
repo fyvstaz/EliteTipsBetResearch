@@ -1,3 +1,4 @@
+// Production build 20261204-20
 // Production build 20261204-19
 // Production build 20261204-18
 // Production build 20261204-17
@@ -110,21 +111,26 @@ function settledImageOutcome(row){
  if(status.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da"))return "lost";
  return null;
 }
-function fixtureScoreKey(row){
- return [normalizeDate(row.match_date||row.coupon_date),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
+function fixtureTeamsKey(row){return [normalizeTeam(row.home),normalizeTeam(row.away)].join("|")}
+function findCrossCategoryScore(row,scoreRows){
+ const date=normalizeDate(row.match_date||row.coupon_date);if(!date)return null;
+ const base=Date.parse(date+"T00:00:00Z"),key=fixtureTeamsKey(row),candidates=(scoreRows.get(key)||[]).filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=86400000);
+ if(!candidates.length)return null;
+ const nearest=Math.min(...candidates.map(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)));
+ const closest=candidates.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)===nearest);
+ const scores=new Set(closest.map(x=>x.home_score+"|"+x.away_score));
+ if(scores.size!==1)return null;
+ const pair=[...scores][0].split("|").map(Number);return {home_score:pair[0],away_score:pair[1]};
 }
 async function enrichHistoricalResults(rows,allRows=rows){
- const settledScores=new Map();
+ const scoreRows=new Map();
  for(const row of allRows){
   if(!settledImageOutcome(row))continue;
   if(row.home_score===null||row.home_score===""||row.away_score===null||row.away_score==="")continue;
-  const hs=Number(row.home_score),as=Number(row.away_score);if(!Number.isFinite(hs)||!Number.isFinite(as))continue;
-  const key=fixtureScoreKey(row);if(!key||key.startsWith("|"))continue;
-  if(!settledScores.has(key))settledScores.set(key,new Map());
-  const counts=settledScores.get(key),score=hs+"|"+as;counts.set(score,(counts.get(score)||0)+1);
+  const hs=Number(row.home_score),as=Number(row.away_score),date=normalizeDate(row.match_date||row.coupon_date);if(!date||!Number.isFinite(hs)||!Number.isFinite(as))continue;
+  const key=fixtureTeamsKey(row);if(!scoreRows.has(key))scoreRows.set(key,[]);
+  scoreRows.get(key).push({date,home_score:hs,away_score:as});
  }
- const crossCategoryScores=new Map();
- for(const [key,counts] of settledScores){const best=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0];if(best)crossCategoryScores.set(key,best[0].split("|").map(Number))}
  const supported=new Set(["turkey league","england premier league","italy league","spain league","germany league","france league","portugal league","netherlands league","scotland league","denmark league","switzerland league","belgium league","greece league"]);
  const groups=new Map();
  for(const row of rows){
@@ -145,8 +151,9 @@ async function enrichHistoricalResults(rows,allRows=rows){
   }
  }
  return rows.map(row=>{
-  const cross=crossCategoryScores.get(fixtureScoreKey(row));
-  if(cross)return {...row,home_score:String(cross[0]),away_score:String(cross[1]),verified_score_source:"Elite settled cross-category record",status:"COMPLETED_VERIFIED"};
+  if(settledImageOutcome(row))return row;
+  const cross=findCrossCategoryScore(row,scoreRows);
+  if(cross)return {...row,home_score:String(cross.home_score),away_score:String(cross.away_score),verified_score_source:"Elite settled cross-category record",status:"COMPLETED_VERIFIED"};
   const key=[String(row.league||"").toLowerCase(),normalizeDate(row.match_date||row.coupon_date),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
   const score=scoreIndex.get(key);if(!score)return row;
   return {...row,home_score:String(score.home_score),away_score:String(score.away_score),verified_score_source:score.source,status:"COMPLETED_ESPN"};
