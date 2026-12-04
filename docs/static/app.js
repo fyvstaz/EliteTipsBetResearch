@@ -15,7 +15,7 @@ function renderCard(row){return `<article class="prediction-card">
   <div class="teams"><div class="team team-home">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team team-away">${escapeHtml(row.away||"Away team")}</div></div>
   <div class="outcome-row">${outcomeMarkup(row)}</div>
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>${row.model?"FAIR ODDS":"ODDS"}</small></div></div>
-  ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
+  ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}${row.coupon_total_odds?'<div class="coupon-line">Combined model fair odds: '+escapeHtml(row.coupon_total_odds)+' · Not bookmaker odds</div>':""}
   ${row.model?'<div class="coupon-line">Experimental · H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample)+' samples · xG '+escapeHtml(row.expected_home_goals)+'–'+escapeHtml(row.expected_away_goals)+' · '+escapeHtml(row.history_source||"ESPN")+' history</div>':""}
  </article>`}
 function renderListRow(row){return `<article class="prediction-list-row">
