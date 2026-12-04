@@ -1,3 +1,4 @@
+// Production build 20261204-18
 // Production build 20261204-17
 // Production build 20261204-16
 // Production build 20261204-15
@@ -102,30 +103,49 @@ async function fetchEngineHistory(league,teams){
  if(!response.ok)throw new Error(data.error||"Independent ESPN history lookup failed ("+response.status+")");
  return data;
 }
-async function enrichHistoricalResults(rows){
+function settledImageOutcome(row){
+ const status=String(row.status||"").toLowerCase();
+ if(status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24"))return "won";
+ if(status.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da"))return "lost";
+ return null;
+}
+function fixtureScoreKey(row){
+ return [normalizeDate(row.match_date||row.coupon_date),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
+}
+async function enrichHistoricalResults(rows,allRows=rows){
+ const settledScores=new Map();
+ for(const row of allRows){
+  if(!settledImageOutcome(row))continue;
+  if(row.home_score===null||row.home_score===""||row.away_score===null||row.away_score==="")continue;
+  const hs=Number(row.home_score),as=Number(row.away_score);if(!Number.isFinite(hs)||!Number.isFinite(as))continue;
+  const key=fixtureScoreKey(row);if(!key||key.startsWith("|"))continue;
+  if(!settledScores.has(key))settledScores.set(key,new Map());
+  const counts=settledScores.get(key),score=hs+"|"+as;counts.set(score,(counts.get(score)||0)+1);
+ }
+ const crossCategoryScores=new Map();
+ for(const [key,counts] of settledScores){const best=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0];if(best)crossCategoryScores.set(key,best[0].split("|").map(Number))}
  const supported=new Set(["turkey league","england premier league","italy league","spain league","germany league","france league","portugal league","netherlands league","scotland league","denmark league","switzerland league","belgium league","greece league"]);
  const groups=new Map();
  for(const row of rows){
-  const league=String(row.league||"").trim(),key=league.toLowerCase();
-  if(!supported.has(key))continue;
-  if(!groups.has(key))groups.set(key,{league,rows:[],teams:new Set()});
-  const group=groups.get(key);group.rows.push(row);group.teams.add(String(row.home||"").trim());group.teams.add(String(row.away||"").trim());
+  const league=String(row.league||"").trim(),key=league.toLowerCase();if(!supported.has(key))continue;
+  if(!groups.has(key))groups.set(key,{league,teams:new Set()});
+  const group=groups.get(key);group.teams.add(String(row.home||"").trim());group.teams.add(String(row.away||"").trim());
  }
  const batches=[];
  for(const group of groups.values()){const teams=[...group.teams].filter(Boolean);for(let i=0;i<teams.length;i+=24)batches.push({league:group.league,teams:teams.slice(i,i+24)})}
  const results=await Promise.all(batches.map(async batch=>{try{return await fetchEngineHistory(batch.league,batch.teams)}catch(error){return {error:error.message,matches:[],matched_teams:[]}}}));
  const scoreIndex=new Map();
  for(const result of results){
-  const aliases=new Map();
-  for(const team of result.matched_teams||[])if(team.matched){aliases.set(normalizeTeam(team.requested),normalizeTeam(team.matched));aliases.set(normalizeTeam(team.matched),normalizeTeam(team.matched))}
+  const aliases=new Map();for(const team of result.matched_teams||[])if(team.matched){aliases.set(normalizeTeam(team.requested),normalizeTeam(team.matched));aliases.set(normalizeTeam(team.matched),normalizeTeam(team.matched))}
   for(const match of result.matches||[]){
-   const hs=Number(match.home_score),as=Number(match.away_score),date=normalizeDate(match.date);
-   if(!date||!Number.isFinite(hs)||!Number.isFinite(as))continue;
+   const hs=Number(match.home_score),as=Number(match.away_score),date=normalizeDate(match.date);if(!date||!Number.isFinite(hs)||!Number.isFinite(as))continue;
    const home=aliases.get(normalizeTeam(match.home))||normalizeTeam(match.home),away=aliases.get(normalizeTeam(match.away))||normalizeTeam(match.away),league=String(match.league||"").toLowerCase();
    scoreIndex.set([league,date,home,away].join("|"),{home_score:hs,away_score:as,source:"ESPN"});
   }
  }
  return rows.map(row=>{
+  const cross=crossCategoryScores.get(fixtureScoreKey(row));
+  if(cross)return {...row,home_score:String(cross[0]),away_score:String(cross[1]),verified_score_source:"Elite settled cross-category record",status:"COMPLETED_VERIFIED"};
   const key=[String(row.league||"").toLowerCase(),normalizeDate(row.match_date||row.coupon_date),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
   const score=scoreIndex.get(key);if(!score)return row;
   return {...row,home_score:String(score.home_score),away_score:String(score.away_score),verified_score_source:score.source,status:"COMPLETED_ESPN"};
@@ -169,9 +189,11 @@ function settlement(selection,hs0,as0,homeName="",awayName=""){
  return "unresolved"
 }
 function normalizeFeedRow(row){
- const pending=pendingStatus(row.status)&&!row.verified_score_source,matchDate=normalizeDate(row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
+ const sourceStatus=String(row.status||"").toLowerCase(),pending=pendingStatus(row.status)&&!row.verified_score_source,matchDate=normalizeDate(row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
  let result=pending?(pastPending?"unresolved":"pending"):settlement(row.selection,row.home_score,row.away_score,row.home,row.away);
- if(["won","lost","void"].includes(String(row.status||"").toLowerCase()))result=String(row.status).toLowerCase();
+ if(sourceStatus.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24"))result="won";
+ else if(sourceStatus.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da"))result="lost";
+ else if(["won","lost","void"].includes(sourceStatus))result=sourceStatus;
  const labels={won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"};
  return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:labels[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
@@ -229,7 +251,7 @@ async function loadPredictions(autoRefresh=false){
  try{
   let data;
   if(source==="elite"){
-   const raw=await fetchRows({api_category:"eq."+category,api_day:"eq."+String(day)});
+   const raw=await fetchRows(day?{api_category:"eq."+category,api_day:"eq.true"}:{api_day:"eq.false"});
    const today=lagosToday();
    // Enforce the selected category/period again in the client. This protects
    // the UI from a stale or incorrectly scoped cache response.
@@ -240,7 +262,7 @@ async function loadPredictions(autoRefresh=false){
     return day?(matchDate===today&&isFutureFixture(row,today,matchDate)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today);
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
-   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows);const predictions=resultRows.map(normalizeFeedRow);
+   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,raw);const predictions=resultRows.map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
   }else if(!day){
    data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
