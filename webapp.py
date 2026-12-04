@@ -228,7 +228,17 @@ def create_app():
 
     @app.get("/health")
     def health():
-        return jsonify({"status": "ok"})
+        if os.environ.get("ELITE_STORAGE_BRIDGE_URL") and os.environ.get("ELITE_STORAGE_TOKEN"):
+            db = get_db()
+            try:
+                return jsonify(db.health())
+            except Exception as exc:
+                app.logger.exception("Supabase storage health check failed")
+                return jsonify({"status": "degraded", "storage": "unavailable",
+                                "error": type(exc).__name__}), 503
+            finally:
+                db.close()
+        return jsonify({"status": "ok", "storage": "local"})
 
     return app
 
