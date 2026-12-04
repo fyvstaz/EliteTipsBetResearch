@@ -18,6 +18,8 @@ This branch is a migration candidate. It does not change `main`, `feature/web-re
 - No local SQLite database has been imported. The local database file is not in the Git repository; obtain it from the owner's machine if historical records must be retained.
 - The current frontend's "Our Engine" API is deliberately not represented as active here. It returns an explicit migration notice until its model endpoint is ported and validated.
 - Feed refresh uses a five-page safety cap, consistent with the current deployed web route. Reconciliation only runs when pagination reaches a confirmed end and no page errors occur.
+
+- Prediction rows use a deterministic identity hash built from category/day and the available coupon, fixture, date, and selection fields. This prevents repeated refreshes from duplicating records when the upstream API omits coupon or match IDs.
 - Confirm upstream pagination behavior against real responses before enabling scheduled refresh in production.
 - This is a staging candidate, not a production cutover. Keep the Render deployment intact until acceptance checks pass.
 
