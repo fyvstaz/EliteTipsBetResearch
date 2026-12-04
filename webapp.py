@@ -36,6 +36,18 @@ def _normalize_feed_date(value):
                 pass
     return None
 
+def _is_pending_feed_status(value):
+    """Recognize Elite's verified pending marker and ordinary textual statuses.
+
+    In the stored feed, the dca7... image status corresponds to upcoming rows
+    whose 0-0 score fields are placeholders. Completed status-image rows carry
+    real final scores and remain eligible for historical training.
+    """
+    status = str(value or "").strip().lower()
+    if "dca7ade1-99e5-4ac4-8e74-f4cffe2b387b" in status:
+        return True
+    return any(token in status for token in ("pending", "upcoming", "not settled", "in progress", "live"))
+
 CONFIG_PATH = Path(os.environ.get("ELITE_CONFIG", ROOT / "config.json"))
 
 
@@ -156,11 +168,12 @@ def create_app():
             return parsed.isoformat() if parsed else ""
         history, seen_history = [], set()
         for row in rows:
-            if row.get("api_category") in ("Basketball Tips", "Tennis Tips"):
+            # Train only on the historical feed, never on current-coupon rows.
+            if bool(row.get("api_day")) or row.get("api_category") in ("Basketball Tips", "Tennis Tips"):
                 continue
             hs, aw = row.get("home_score"), row.get("away_score")
             date_value = parse_day(row.get("match_date") or row.get("coupon_date"))
-            if hs in (None, "") or aw in (None, "") or not date_value:
+            if hs in (None, "") or aw in (None, "") or not date_value or _is_pending_feed_status(row.get("status")):
                 continue
             try:
                 float(hs); float(aw)
@@ -171,7 +184,18 @@ def create_app():
                 continue
             seen_history.add(key)
             history.append({"home": row.get("home"), "away": row.get("away"), "league": row.get("league"), "home_score": hs, "away_score": aw, "date": date_value})
-        targets = [row for row in rows if row.get("api_category") == category and bool(row.get("api_day")) and _normalize_feed_date(row.get("match_date") or row.get("coupon_date")) == _lagos_today() and row.get("home") and row.get("away") and not row.get("is_stale") and not (row.get("home_score") not in (None, "") and row.get("away_score") not in (None, ""))]
+        # Fixture date, not coupon date, defines the engine's upcoming slate.
+        # Elite marks unplayed fixtures with a status-image URL and placeholder 0-0
+        # scores; treating those placeholders as final scores erased every candidate.
+        targets = [
+            row for row in rows
+            if row.get("api_category") == category
+            and bool(row.get("api_day"))
+            and (_normalize_feed_date(row.get("match_date") or row.get("coupon_date")) or date.min) >= _lagos_today()
+            and row.get("home") and row.get("away")
+            and not row.get("is_stale")
+            and _is_pending_feed_status(row.get("status"))
+        ]
         targets.sort(key=lambda row: (parse_day(row.get("match_date") or row.get("coupon_date")), str(row.get("match_time") or "")))
         clean, seen_targets = [], set()
         for row in targets:
