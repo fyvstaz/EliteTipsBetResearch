@@ -1,3 +1,4 @@
+// Production build 20261204-28
 // Production build 20261204-27
 // Production build 20261204-25
 // Production build 20261204-24
@@ -286,6 +287,58 @@ function modelMatch(history,home,away){
  const samples=Math.min(hr.length,ar.length),quality=samples<3?"insufficient":samples<6?"limited":"usable";
  return {expected_home_goals:Math.round(eh*10000)/10000,expected_away_goals:Math.round(ea*10000)/10000,home_sample:hr.length,away_sample:ar.length,home_venue_sample:homeInfo.venue_count,away_venue_sample:awayInfo.venue_count,home_used_all_venues:!homeInfo.venue_specific,away_used_all_venues:!awayInfo.venue_specific,sample_quality:quality,markets,top_probability_market:markets[0],model:"venue-aware weighted Poisson with league shrinkage and all-venue fallback",warning:"Model estimates are not guarantees; validate through time-ordered backtesting before staking."}
 }
+async function fetchSportsData(payload){
+ const response=await fetch(SUPABASE_URL+"/functions/v1/engine-sports-data",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Independent sports data failed ("+response.status+")");return data;
+}
+function normalCdf(x){
+ const z=Math.abs(x),t=1/(1+0.2316419*z),d=0.3989422804014327*Math.exp(-z*z/2),p=1-d*t*(0.319381530+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));
+ return x>=0?p:1-p;
+}
+function basketballTeamForm(matches,teamId,before){
+ const rows=matches.filter(m=>m.date<before&&(String(m.home_id)===String(teamId)||String(m.away_id)===String(teamId))).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
+ const scored=[],allowed=[],margins=[];
+ for(const m of rows){const home=String(m.home_id)===String(teamId),forPts=Number(home?m.home_score:m.away_score),against=Number(home?m.away_score:m.home_score);if(!Number.isFinite(forPts)||!Number.isFinite(against))continue;scored.push(forPts);allowed.push(against);margins.push(forPts-against)}
+ if(rows.length<6||scored.length<6)return null;
+ const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/Math.max(1,a.length-1))};
+ return {played:scored.length,pointsFor:mean(scored),pointsAgainst:mean(allowed),margin:mean(margins),marginSd:sd(margins)};
+}
+async function buildBasketballPredictions(){
+ const today=lagosToday(),fixtureData=await fetchSportsData({action:"fixtures",sport:"basketball",date:today}),fixtures=fixtureData.fixtures||[];
+ const groups=new Map();for(const f of fixtures){if(!groups.has(f.league))groups.set(f.league,new Map());const g=groups.get(f.league);g.set(f.home_id,{id:f.home_id,name:f.home});g.set(f.away_id,{id:f.away_id,name:f.away})}
+ const histories=await Promise.all([...groups.entries()].map(async([league,teams])=>{try{return await fetchSportsData({action:"history",sport:"basketball",league,teams:[...teams.values()]})}catch(e){return {league,matches:[],error:e.message}}}));
+ const byLeague=new Map(histories.map(x=>[x.league,x])),predictions=[],reasons=[];
+ for(const f of fixtures){
+  const h=byLeague.get(f.league),matches=(h?.matches||[]).filter(m=>m.completed&&m.date<f.date);
+  const home=basketballTeamForm(matches,f.home_id,f.date),away=basketballTeamForm(matches,f.away_id,f.date);if(!home||!away)continue;
+  const expectedHome=(home.pointsFor+away.pointsAgainst)/2+1.8,expectedAway=(away.pointsFor+home.pointsAgainst)/2;
+  const sigma=Math.max(10,Math.min(18,Math.sqrt((home.marginSd**2+away.marginSd**2)/2)*0.72)),pHome=normalCdf((expectedHome-expectedAway)/sigma),pAway=1-pHome;
+  const side=pHome>=pAway?"home":"away",probability=Math.max(pHome,pAway);if(probability<0.60)continue;
+  const selection=side==="home"?"Home":"Away",pickName=side==="home"?f.home:f.away;
+  predictions.push({...f,category:"Our Engine",api_category:"ESPN",match_id:f.id,display_date:f.date,match_date:f.date,selection:"Moneyline: "+pickName,odds:String((1/probability).toFixed(3)),status:"MODEL_ESTIMATE",result_status:"pending",result_label:"MODEL · "+(probability*100).toFixed(1)+"%",score:null,is_stale:false,coupon_name:null,model_market:"Moneyline",model_selection:selection,probability,confidence_percent:Math.round(probability*10000)/100,fair_odds:Math.round(1/probability*1000)/1000,home_sample:home.played,away_sample:away.played,home_venue_sample:home.played,away_venue_sample:away.played,expected_home_goals:Math.round(expectedHome*100)/100,expected_away_goals:Math.round(expectedAway*100)/100,model:"ESPN recent-form points-for/against model with home-court adjustment and margin-variance scaling",history_source:"ESPN",sport:"basketball",warning:"Experimental, surface-free team form model; no bookmaker line or injury adjustment. Shadow mode only."});
+ }
+ return {predictions,notice:"Independent ESPN basketball engine · "+fixtures.length+" upcoming NBA/WNBA fixtures scanned · "+histories.reduce((n,h)=>n+(h.matches||[]).length,0)+" completed team-schedule results loaded · "+predictions.length+" match-winner selections passed six-game team samples and 60% model probability. "+(histories.filter(h=>h.error).length?histories.filter(h=>h.error).length+" league-history requests failed. ":"")+"Moneyline only; no spread or total markets inferred without verified lines. Shadow mode only.",updated_at:new Date().toISOString()};
+}
+function tennisPlayerForm(player,fixtureDate){
+ if(!player)return null;const recent=(player.results||[]).filter(r=>r.date<fixtureDate).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
+ if(recent.length<6)return null;
+ const weights=recent.map((r,i)=>Math.exp(-i/5)),total=weights.reduce((a,b)=>a+b,0),wins=recent.reduce((s,r,i)=>s+(r.won?weights[i]:0),0);
+ const rate=(wins+4)/(total+8);return {played:recent.length,rate};
+}
+function logit(p){const x=Math.max(.02,Math.min(.98,p));return Math.log(x/(1-x))}
+async function buildTennisPredictions(){
+ const today=lagosToday(),fixtureData=await fetchSportsData({action:"fixtures",sport:"tennis",date:today}),fixtures=fixtureData.fixtures||[];
+ const tours=[...new Set(fixtures.map(f=>f.league))],histories=await Promise.all(tours.map(async league=>{try{return await fetchSportsData({action:"history",sport:"tennis",league,before:plusCalendarDays(today,15)})}catch(e){return {league,players:[],error:e.message}}}));
+ const byTour=new Map(histories.map(h=>[h.league,new Map((h.players||[]).map(p=>[String(p.id),p]))])),predictions=[];
+ for(const f of fixtures){
+  const players=byTour.get(f.league),a=tennisPlayerForm(players?.get(String(f.home_id)),f.date),b=tennisPlayerForm(players?.get(String(f.away_id)),f.date);if(!a||!b)continue;
+  const probability=1/(1+Math.exp(-0.72*(logit(a.rate)-logit(b.rate)))),side=probability>=0.5?"home":"away",p=Math.max(probability,1-probability);if(p<0.60)continue;
+  const selected=side==="home"?f.home:f.away;
+  predictions.push({...f,category:"Our Engine",api_category:"ESPN",match_id:f.id,display_date:f.date,match_date:f.date,selection:"Match Winner: "+selected,odds:String((1/p).toFixed(3)),status:"MODEL_ESTIMATE",result_status:"pending",result_label:"MODEL · "+(p*100).toFixed(1)+"%",score:null,is_stale:false,coupon_name:null,model_market:"Match Winner",model_selection:side==="home"?"Home":"Away",probability:p,confidence_percent:Math.round(p*10000)/100,fair_odds:Math.round(1/p*1000)/1000,home_sample:a.played,away_sample:b.played,home_venue_sample:a.played,away_venue_sample:b.played,expected_home_goals:null,expected_away_goals:null,model:"ESPN 180-day recency-weighted player win rate with Bayesian prior and logistic matchup transform",history_source:"ESPN",sport:"tennis",warning:"Surface-neutral experimental form model; no ranking, injury, fatigue or surface adjustment. Shadow mode only."});
+ }
+ return {predictions,notice:"Independent ESPN tennis engine · "+fixtures.length+" scheduled ATP/WTA matches scanned over 14 days · "+histories.reduce((n,h)=>n+(h.completed_matches||0),0)+" completed player matches loaded from a 180-day window · "+predictions.length+" match-winner picks passed six-match player samples and 60% model probability. "+(histories.filter(h=>h.error).length?histories.filter(h=>h.error).length+" tour-history requests failed. ":"")+"Only confirmed player-v-player fixtures are eligible; TBD draws are excluded. Shadow mode only.",updated_at:new Date().toISOString()};
+}
+function plusCalendarDays(date,n){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 async function loadPredictions(autoRefresh=false){
  const version=++state.loadVersion,category=state.category,day=state.day,source=state.source;
  state.loading=true;state.rows=[];state.notice="Loading "+(source==="engine"?"independent engine":"Elite "+category)+" predictions…";
@@ -312,6 +365,10 @@ async function loadPredictions(autoRefresh=false){
    const resolved=await enrichHistoricalResults(stored,stored);
    const predictions=resolved.map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((latest,row)=>String(row.created_at||"")>latest?String(row.created_at||""):latest,"")||null,notice:"Archived Our Engine predictions · "+predictions.length+" historical selections · "+predictions.filter(row=>row.result_status==="won").length+" wins · "+predictions.filter(row=>row.result_status==="lost").length+" losses · unresolved results remain unlabelled until ESPN confirms a final score."}
+  }else if(category==="Basketball Tips"){
+   data=await buildBasketballPredictions();
+  }else if(category==="Tennis Tips"){
+   data=await buildTennisPredictions();
   }else{
    const fixturesData=await fetchEngineFixtures(lagosToday());
    const candidates=(fixturesData.fixtures||[]).filter(r=>r.state==="pre"&&!r.completed&&r.home&&r.away);
