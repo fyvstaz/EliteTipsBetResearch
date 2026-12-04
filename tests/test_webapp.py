@@ -269,3 +269,68 @@ def test_frontend_shows_won_lost_counters_and_status_badges():
     assert 'outcome-' in script and 'row.result_status||"unresolved"' in script
     assert '.outcome-won{color:#42e0a5' in css
     assert '.outcome-lost{color:#ff7885' in css
+
+
+def test_our_engine_generates_predictions_from_pending_fixture_placeholders(tmp_path, monkeypatch):
+    import webapp
+    from datetime import date
+    from database import Database
+
+    db_path = tmp_path / "our-engine.sqlite"
+    db = Database(db_path)
+    pending_marker = "https://bettingtips-api.azurewebsites.net/Media/MatchStatus/dca7ade1-99e5-4ac4-8e74-f4cffe2b387b.png"
+    completed_marker = "https://bettingtips-api.azurewebsites.net/Media/MatchStatus/e3190eb4-3e86-4e9f-aac4-1c5825076a24.png"
+    db.insert_predictions([
+        {
+            "category": "Football", "api_category": "Low Risk Tips", "api_day": False,
+            "api_page": 0, "coupon_id": "hist-home", "match_id": "hist-home-1",
+            "home": "Alpha Home", "away": "Opponent One", "league": "Turkey League",
+            "home_score": "2", "away_score": "1", "status": completed_marker,
+            "match_date": "2026-11-20",
+        },
+        {
+            "category": "Football", "api_category": "Low Risk Tips", "api_day": False,
+            "api_page": 0, "coupon_id": "hist-away", "match_id": "hist-away-1",
+            "home": "Opponent Two", "away": "Beta Away", "league": "Turkey League",
+            "home_score": "0", "away_score": "1", "status": completed_marker,
+            "match_date": "2026-11-21",
+        },
+        {
+            "category": "Football", "api_category": "Low Risk Tips", "api_day": True,
+            "api_page": 0, "coupon_id": "tomorrow-coupon", "match_id": "future-target",
+            "home": "Alpha Home", "away": "Beta Away", "league": "Turkey League",
+            "home_score": "0", "away_score": "0", "status": pending_marker,
+            "match_date": "2026-12-04", "coupon_date": "05.12.2026",
+            "match_time": "20:00", "selection": "Home", "odds": "1.80",
+        },
+    ], "2026-12-04T12:00:00+00:00")
+    db.close()
+    monkeypatch.setattr(webapp, "_lagos_today", lambda: date(2026, 12, 4))
+    monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
+
+    response = webapp.create_app().test_client().get(
+        "/api/our-predictions?category=Low%20Risk%20Tips&day=true"
+    )
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert body["count"] == 1
+    prediction = body["predictions"][0]
+    assert prediction["match_id"] == "future-target"
+    assert prediction["status"] == "MODEL_ESTIMATE"
+    assert prediction["home_sample"] >= 1
+    assert prediction["away_sample"] >= 1
+    assert prediction["model_selection"]
+
+
+def test_refresh_button_remains_available_and_relabels_for_our_engine():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    page = (root / "templates" / "index.html").read_text(encoding="utf-8")
+    script = (root / "static" / "app.js").read_text(encoding="utf-8")
+
+    assert 'id="refreshBtn"' in page
+    assert 'function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Refresh feed"}' in script
+    assert '$("refreshBtn").hidden=false' in script
+    assert 'source==="engine"?"Our Engine recalculated from refreshed fixtures' in script
