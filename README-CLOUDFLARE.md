@@ -5,7 +5,6 @@ This branch is a migration candidate. It does not change `main`, `feature/web-re
 ## Architecture
 - Cloudflare Workers serves the API and static assets.
 - Cloudflare D1 stores predictions, raw feed captures, history and snapshots.
-- A Cron Trigger refreshes current-day categories every 30 minutes.
 - The API preserves the existing category, predictions and refresh routes.
 
 ## Before deployment
@@ -21,3 +20,8 @@ This branch is a migration candidate. It does not change `main`, `feature/web-re
 - Feed refresh uses a five-page safety cap, consistent with the current deployed web route. Reconciliation only runs when pagination reaches a confirmed end and no page errors occur.
 - Confirm upstream pagination behavior against real responses before enabling scheduled refresh in production.
 - This is a staging candidate, not a production cutover. Keep the Render deployment intact until acceptance checks pass.
+
+## Free-plan execution constraint
+Cloudflare Workers Free currently has a 10 ms CPU limit per invocation, including Cron Trigger invocations. The existing Python parser can process multiple encrypted pages and many records, so the Worker-based ingestion path must pass CPU tests before any schedule is enabled. The Cron Trigger is intentionally disabled in this branch. Do not enable it merely by adding a cron expression.
+
+A safer fallback, if Worker ingestion exceeds 10 ms, is to run the existing Python extractor in GitHub Actions (scheduled workflow) and sync verified records into D1 through the D1 API. This keeps the computationally heavier parsing out of the Worker while the Worker serves the static UI and read API. That fallback still needs a secure Cloudflare API token stored as a GitHub Actions secret.
