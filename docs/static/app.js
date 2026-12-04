@@ -1,3 +1,4 @@
+// Production build 20261204-24
 // Production build 20261204-23
 // Production build 20261204-22
 // Production build 20261204-22
@@ -118,6 +119,17 @@ async function fetchEngineArchive(action,category,predictions=[],today=lagosToda
  if(!response.ok)throw new Error(data.error||"Engine prediction archive failed ("+response.status+")");
  return data;
 }
+function findEspnScore(row,scoreIndex){
+ const date=normalizeDate(row.match_date||row.coupon_date);if(!date)return null;
+ const key=[String(row.league||"").toLowerCase(),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
+ const base=Date.parse(date+"T00:00:00Z"),candidates=(scoreIndex.get(key)||[]).filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=86400000);
+ if(!candidates.length)return null;
+ const nearest=Math.min(...candidates.map(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)));
+ const closest=candidates.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)===nearest);
+ const scores=new Set(closest.map(x=>x.home_score+"|"+x.away_score));
+ if(scores.size!==1)return null;
+ const pair=[...scores][0].split("|").map(Number);return {home_score:pair[0],away_score:pair[1],source:"ESPN"}
+}
 function settledImageOutcome(row){
  const status=String(row.status||"").toLowerCase();
  if(status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24"))return "won";
@@ -160,15 +172,14 @@ async function enrichHistoricalResults(rows,allRows=rows){
   for(const match of result.matches||[]){
    const hs=Number(match.home_score),as=Number(match.away_score),date=normalizeDate(match.date);if(!date||!Number.isFinite(hs)||!Number.isFinite(as))continue;
    const home=aliases.get(normalizeTeam(match.home))||normalizeTeam(match.home),away=aliases.get(normalizeTeam(match.away))||normalizeTeam(match.away),league=String(match.league||"").toLowerCase();
-   scoreIndex.set([league,date,home,away].join("|"),{home_score:hs,away_score:as,source:"ESPN"});
+   const key=[league,home,away].join("|");if(!scoreIndex.has(key))scoreIndex.set(key,[]);scoreIndex.get(key).push({date,home_score:hs,away_score:as});
   }
  }
  return rows.map(row=>{
   if(settledImageOutcome(row))return row;
   const cross=findCrossCategoryScore(row,scoreRows);
   if(cross)return {...row,home_score:String(cross.home_score),away_score:String(cross.away_score),verified_score_source:"Elite settled cross-category record",status:"COMPLETED_VERIFIED"};
-  const key=[String(row.league||"").toLowerCase(),normalizeDate(row.match_date||row.coupon_date),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
-  const score=scoreIndex.get(key);if(!score)return row;
+  const score=findEspnScore(row,scoreIndex);if(!score)return row;
   return {...row,home_score:String(score.home_score),away_score:String(score.away_score),verified_score_source:score.source,status:"COMPLETED_ESPN"};
  });
 }
@@ -192,6 +203,10 @@ function settlement(selection,hs0,as0,homeName="",awayName=""){
  if(/ht\s*[-/]\s*ft|half\s*time\s*[-/]\s*full\s*time/.test(m))return "unresolved";
  const pairs=[...m.matchAll(/(\d+)\s*[-:]\s*(\d+)/g)].map(x=>[Number(x[1]),Number(x[2])]);
  if(pairs.length&&(/score|correct|\bor\b/.test(m)))return pairs.some(([h,a])=>h===hs&&a===as)?"won":"lost";
+ const range=m.match(/total score\s*(\d+)\s*[-–]\s*(\d+)/);
+ if(range){const total=hs+as,low=Number(range[1]),high=Number(range[2]);return total>=low&&total<=high?"won":"lost"}
+ const teamLine=m.match(/^(.+?)\s+(over|under)\s*(\d+(?:[.,]\d+)?)/);
+ if(teamLine){const prefix=normalizeTeam(teamLine[1]),hn=normalizeTeam(homeName),an=normalizeTeam(awayName),teamScore=hn&&prefix.includes(hn)?hs:an&&prefix.includes(an)?as:null;if(teamScore!==null){const line=Number(teamLine[3].replace(",","."));if(!Number.isFinite(line)||Math.abs(line*4-Math.round(line*4))>1e-8)return "unresolved";if(Number.isInteger(line)&&teamScore===line)return "void";return teamLine[2]==="over"?(teamScore>line?"won":"lost"):(teamScore<line?"won":"lost")}}
  let x=m.match(/\b(over|under)\s*(\d+(?:[.,]\d+)?)/);
  if(x){const line=Number(x[2].replace(",",".")),total=hs+as;if(!Number.isFinite(line)||Math.abs(line*4-Math.round(line*4))>1e-8)return "unresolved";if(Number.isInteger(line)&&total===line)return "void";return x[1]==="over"?(total>line?"won":"lost"):(total<line?"won":"lost")}
  if(m.includes("both team")||m.includes("btts")||m==="gg"||m==="ng"){const yes=hs>0&&as>0,no=m==="ng"||/\b(no|not)\b/.test(m);return yes!==no?"won":"lost"}
