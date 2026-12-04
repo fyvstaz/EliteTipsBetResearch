@@ -1,3 +1,4 @@
+// Production build 20261204-34
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -341,7 +342,7 @@ async function buildTennisPredictions(dateOverride=lagosToday()){
   const selected=side==="home"?f.home:f.away;
   predictions.push({...f,category:"Our Engine",api_category:"ESPN",match_id:f.id,display_date:f.date,match_date:f.date,selection:"Match Winner: "+selected,odds:String((1/p).toFixed(3)),status:"MODEL_ESTIMATE",result_status:"pending",result_label:"MODEL · "+(p*100).toFixed(1)+"%",score:null,is_stale:false,coupon_name:null,model_market:"Match Winner",model_selection:side==="home"?"Home":"Away",probability:p,confidence_percent:Math.round(p*10000)/100,fair_odds:Math.round(1/p*1000)/1000,home_sample:a.played,away_sample:b.played,home_venue_sample:a.played,away_venue_sample:b.played,expected_home_goals:null,expected_away_goals:null,model:"ESPN 180-day recency-weighted player win rate with Bayesian prior and logistic matchup transform",history_source:"ESPN",sport:"tennis",warning:"Surface-neutral experimental form model; no ranking, injury, fatigue or surface adjustment. Shadow mode only."});
  }
- return {predictions,notice:"Independent ESPN tennis engine · "+fixtures.length+" scheduled ATP/WTA matches scanned over 14 days · "+histories.reduce((n,h)=>n+(h.completed_matches||0),0)+" completed player matches loaded from a 180-day window · "+predictions.length+" match-winner picks passed six-match player samples and 60% model probability. "+(histories.filter(h=>h.error).length?histories.filter(h=>h.error).length+" tour-history requests failed. ":"")+"Only confirmed player-v-player fixtures are eligible; TBD draws are excluded. Shadow mode only.",updated_at:new Date().toISOString()};
+ return {predictions,notice:"Independent ESPN tennis engine · "+fixtures.length+" scheduled ATP/WTA matches scanned over 14 days · "+histories.reduce((n,h)=>n+(h.completed_matches||0),0)+" completed singles results scanned in a 180-day window · "+histories.reduce((n,h)=>n+(h.player_count||0),0)+" player histories loaded · "+predictions.length+" match-winner picks passed six-match player samples and 60% model probability. "+(histories.filter(h=>h.error).length?histories.filter(h=>h.error).length+" tour-history requests failed. ":"")+"Only confirmed player-v-player fixtures are eligible; TBD draws are excluded. Shadow mode only.",updated_at:new Date().toISOString()};
 }
 function plusCalendarDays(date,n){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 async function loadPredictions(autoRefresh=false){
@@ -452,7 +453,7 @@ async function loadPredictions(autoRefresh=false){
   }
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
-  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):"No data";render();
+  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":"No data");render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
