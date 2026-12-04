@@ -1,3 +1,4 @@
+// Production build 20261204-17
 // Production build 20261204-16
 // Production build 20261204-15
 // Production build 20261204-14
@@ -37,12 +38,12 @@ function render(){
  $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
  $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
- $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · all eligible football fixtures")+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
+ $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · "+state.category)+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
  if(!rows.length&&state.loading){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>Loading predictions</h3><p>'+escapeHtml(state.notice||"Fetching the selected feed…")+'</p></div>';return}
- if(!rows.length){const emptyMessage=state.source==="engine"?"No picks passed the engine’s historical-sample and 60% confidence checks. See the scan counts above; the engine will not invent predictions.":"Try another category or period, clear your search, or refresh the feed.";list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
+ if(!rows.length){const emptyMessage=state.source==="engine"?(state.notice||"No picks passed this category’s model rules."):"Try another category or period, clear your search, or refresh the feed.";list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
  list.innerHTML=state.view==="list"?rows.map(renderListRow).join(""):state.view==="detail"?rows.map(renderDetail).join(""):rows.map(renderCard).join("");
 }
 const SUPABASE_URL="https://rtufztdnqehmttzrsded.supabase.co";
@@ -258,25 +259,54 @@ async function loadPredictions(autoRefresh=false){
     matchedTeamCount+=(result.matched_teams||[]).filter(t=>t.matched).length;
     for(const match of result.matches||[]){if(seenHistory.has(String(match.id)))continue;seenHistory.add(String(match.id));history.push({...match,date:normalizeDate(match.date)});}
    }
-   const predictions=[];let sampleQualified=0,confidenceQualified=0;
+   const evaluated=[];let sampleQualified=0,confidenceQualified=0;
    for(const r of candidates){
     const date=normalizeDate(r.local_date||r.date);if(!date)continue;
     const league=String(r.league||"").trim().toLowerCase(),eligible=history.filter(h=>normalizeDate(h.date)<date&&String(h.league||"").trim().toLowerCase()===league);
     let model;try{model=modelMatch(eligible,String(r.home),String(r.away))}catch(e){continue}
-    const best=model.top_probability_market;
-    if(model.sample_quality!=="usable")continue;sampleQualified++;if(best.confidence_percent<60)continue;confidenceQualified++;
-    predictions.push({...r,category:"Our Engine",api_category:"ESPN",match_id:r.id,display_date:date,match_date:date,
-      selection:best.market+": "+best.selection,odds:String(best.fair_odds||"—"),status:"MODEL_ESTIMATE",
-      result_status:"pending",result_label:"MODEL · "+best.confidence_percent.toFixed(1)+"%",score:null,
-      is_stale:false,coupon_name:null,model_market:best.market,model_selection:best.selection,
-      probability:best.probability,confidence_percent:best.confidence_percent,fair_odds:best.fair_odds,
-      sample_quality:model.sample_quality,home_sample:model.home_sample,away_sample:model.away_sample,
-      home_venue_sample:model.home_venue_sample,away_venue_sample:model.away_venue_sample,
-      expected_home_goals:model.expected_home_goals,expected_away_goals:model.expected_away_goals,
-      model:model.model,history_source:"ESPN",warning:model.warning});
+    if(model.sample_quality!=="usable")continue;sampleQualified++;
+    const qualified=model.markets.filter(m=>m.confidence_percent>=60&&m.fair_odds!==null);
+    if(qualified.length)confidenceQualified++;
+    evaluated.push({fixture:r,date,model,qualified});
+   }
+   const predictions=[];
+   function asPrediction(item,pick){
+    const r=item.fixture,m=item.model,date=item.date;
+    return {...r,category:"Our Engine",api_category:"ESPN",match_id:r.id,display_date:date,match_date:date,
+      selection:pick.market+": "+pick.selection,odds:String(pick.fair_odds||"—"),status:"MODEL_ESTIMATE",
+      result_status:"pending",result_label:"MODEL · "+pick.confidence_percent.toFixed(1)+"%",score:null,
+      is_stale:false,coupon_name:null,model_market:pick.market,model_selection:pick.selection,
+      probability:pick.probability,confidence_percent:pick.confidence_percent,fair_odds:pick.fair_odds,
+      sample_quality:m.sample_quality,home_sample:m.home_sample,away_sample:m.away_sample,
+      home_venue_sample:m.home_venue_sample,away_venue_sample:m.away_venue_sample,
+      expected_home_goals:m.expected_home_goals,expected_away_goals:m.expected_away_goals,
+      model:m.model,history_source:"ESPN",warning:m.warning};
+   }
+   let categoryReason="";
+   if(category==="Daily 10+ Odds"){
+    const entries=evaluated.map(item=>{const picks=item.qualified.filter(p=>p.market!=="Double Chance"&&p.market!=="Correct Score"&&p.fair_odds>=1.25&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);return picks.length?{item,pick:picks[0]}:null}).filter(Boolean).sort((a,b)=>b.pick.confidence_percent-a.pick.confidence_percent);
+    let product=1,chosen=[];for(const entry of entries){if(chosen.length>=10||product>=10)break;chosen.push(entry);product*=entry.pick.fair_odds}
+    if(product>=10){for(const entry of chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="OUR ENGINE · MODEL FAIR-ODDS 10+";row.coupon_total_odds=Math.round(product*1000)/1000;predictions.push(row)}}
+    else categoryReason="Not enough independent fixtures currently pass the six-match and 60% gates to build a model fair-odds accumulator of 10+. No thresholds were relaxed.";
+   }else if(category==="Low Risk Tips"){
+    for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Double Chance").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
+    if(!predictions.length)categoryReason="No Double Chance selections currently meet the six-match and 60% gates.";
+   }else if(category==="Football VIP"){
+    for(const item of evaluated){const picks=item.qualified.filter(p=>["1X2","BTTS"].includes(p.market)&&p.fair_odds>=1.30&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);const top=item.model.top_probability_market;const pick=picks.find(p=>p.market!==top.market||p.selection!==top.selection);if(pick)predictions.push(asPrediction(item,pick))}
+    if(!predictions.length)categoryReason="No alternative 1X2 or BTTS selections currently meet the six-match and 60% gates.";
+   }else if(category==="Correct Score VIP"){
+    for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Correct Score").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
+    if(!predictions.length)categoryReason="Correct-score probabilities did not reach the required 60% confidence threshold. The engine will not invent high-confidence scorelines.";
+   }else if(category==="Big Risk Big Money"){
+    categoryReason="High-risk selections require probabilities below 50% (fair odds above 2.00), which conflicts with the engine's mandatory 60% confidence floor. No picks are published until that policy is changed.";
+   }else if(category==="Basketball Tips"||category==="Tennis Tips"){
+    categoryReason="The independent engine currently has an ESPN soccer pipeline only. This sport is not supported, so football picks are never copied into this category.";
+   }else{
+    for(const item of evaluated){const pick=item.qualified.sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
+    if(!predictions.length)categoryReason="No fixture passed the six-match and 60% confidence gates.";
    }
    const coverageErrors=(fixturesData.coverage||[]).filter(x=>(x.errors||[]).length).length;
-   const notice="Independent ESPN fixture and results feed · "+candidates.length+" scheduled fixtures scanned · "+history.length+" unique completed results loaded · "+sampleQualified+" passed the six-per-team sample gate · "+confidenceQualified+" passed the 60% probability gate · "+(fixturesData.live_excluded||0)+" live and "+(fixturesData.completed_excluded||0)+" completed fixtures excluded. "+(lookupErrors?lookupErrors+" team-history lookups failed. ":"")+(coverageErrors?coverageErrors+" competition feeds unavailable. ":"")+(predictions.length?"Qualified model estimates shown;":"No qualifying model picks yet;")+" no picks are fabricated. Shadow mode only.";
+   const notice="Independent ESPN engine · "+category+" · "+candidates.length+" scheduled fixtures scanned · "+history.length+" unique completed results loaded · "+sampleQualified+" passed the six-per-team sample gate · "+confidenceQualified+" fixtures had at least one market above 60% · "+predictions.length+" category-specific selections. "+(lookupErrors?lookupErrors+" team-history lookups failed. ":"")+(coverageErrors?coverageErrors+" competition feeds unavailable. ":"")+(categoryReason?categoryReason:"Category-specific rules applied; no picks are copied from another category.")+" Shadow mode only.";
    data={predictions,count:predictions.length,updated_at:fixturesData.generated_at||null,notice}
 
   }
@@ -294,6 +324,7 @@ async function refreshFeed(showToast=true){
  const button=$("refreshBtn");const category=state.category,day=state.day,source=state.source;
  button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
  try{
+  if(source==="engine"){await loadPredictions(false);if(showToast)toast("Our Engine recalculated using ESPN fixtures and completed results.");return}
   const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({category,day})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Supabase refresh failed");
   if(category!==state.category||day!==state.day)return;
