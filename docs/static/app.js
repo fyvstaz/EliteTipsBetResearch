@@ -1,3 +1,4 @@
+// Production build 20261204-21
 // Production build 20261204-20
 // Production build 20261204-19
 // Production build 20261204-18
@@ -259,11 +260,11 @@ async function loadPredictions(autoRefresh=false){
  try{
   let data;
   if(source==="elite"){
-   const raw=await fetchRows(day?{api_category:"eq."+category,api_day:"eq.true"}:{api_day:"eq.false"});
+   const raw=await fetchRows(day?{api_category:"eq."+category,api_day:"eq.true"}:{});
    const today=lagosToday();
    // Enforce the selected category/period again in the client. This protects
    // the UI from a stale or incorrectly scoped cache response.
-   const scoped=raw.filter(row=>String(row.api_category||"").trim()===category&&row.api_day===day);
+   const scoped=raw.filter(row=>String(row.api_category||"").trim()===category&&(day?row.api_day===true:true));
    const selected=scoped.filter(row=>{
     if(day&&row.is_stale)return false;
     const matchDate=fixtureFeedDate(row,today);
