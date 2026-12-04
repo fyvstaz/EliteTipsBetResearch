@@ -1,3 +1,4 @@
+// Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
 // Production build 20261204-30
@@ -415,7 +416,7 @@ async function loadPredictions(autoRefresh=false){
    if(category==="Daily 10+ Odds"){
     const entries=evaluated.map(item=>{const picks=item.qualified.filter(p=>p.market!=="Double Chance"&&p.market!=="Correct Score"&&p.fair_odds>=1.25&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);return picks.length?{item,pick:picks[0]}:null}).filter(Boolean).sort((a,b)=>b.pick.confidence_percent-a.pick.confidence_percent);
     let product=1,chosen=[];for(const entry of entries){if(chosen.length>=10||product>=10)break;chosen.push(entry);product*=entry.pick.fair_odds}
-    if(product>=10){for(const entry of chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="OUR ENGINE · MODEL FAIR-ODDS 10+";row.coupon_total_odds=Math.round(product*1000)/1000;predictions.push(row)}}
+    if(product>=10){for(const entry of chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="OUR ENGINE · MODEL FAIR-ODDS 10+";row.coupon_total_odds=Math.round(product*1000)/1000;predictions.push(row)}categoryReason="Daily accumulator: "+chosen.length+" independent legs; combined model fair odds "+product.toFixed(3)+" (10.000+ required). Every leg passed six-match samples and 60% probability."}
     else categoryReason="Daily 10+ not published: "+chosen.length+" independent legs qualify and their combined model fair odds are "+product.toFixed(3)+" (minimum 10.000). "+(entries.length-chosen.length)+" additional qualifying legs were available after the accumulator limit. The six-match and 60% gates remain unchanged.";
    }else if(category==="Low Risk Tips"){
     for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Double Chance").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
@@ -428,11 +429,11 @@ async function loadPredictions(autoRefresh=false){
     if(!predictions.length)categoryReason="No BTTS selection in the 1.30–1.6667 fair-odds range currently meets the six-match and 60% gates.";
    }else if(category==="Correct Score VIP"){
     for(const item of evaluated){const pick=item.model.markets.filter(p=>p.market==="Correct Score"&&p.probability>=0.08&&p.fair_odds!==null).sort((a,b)=>b.probability-a.probability)[0];if(pick){const row=asPrediction(item,pick);row.result_label="MODEL SCORELINE · "+pick.confidence_percent.toFixed(1)+"%";row.warning="Exact-score probability uses a separate 8% minimum, not the 60% match-outcome gate. Experimental and uncalibrated.";predictions.push(row)}}
-    if(!predictions.length)categoryReason="No exact-scoreline probability reached the separate 8% publication floor. This market is not assessed against the 60% match-winner threshold; exact-score probabilities are displayed explicitly as scoreline probabilities.";
+    if(!predictions.length)categoryReason="No exact-scoreline probability reached the separate 8% publication floor. This market is not assessed against the 60% match-winner threshold; exact-score probabilities are displayed explicitly as scoreline probabilities.";else categoryReason="Correct-score selections use a separate 8% scoreline-probability floor, not the 60% match-winner gate. Scoreline probability is shown explicitly and remains experimental.";
    }else if(category==="Big Risk Big Money"){
     const entries=evaluated.map(item=>{const pick=item.qualified.filter(p=>!["Double Chance","Correct Score"].includes(p.market)&&p.fair_odds>=1.25&&p.fair_odds<=1.6667).sort((a,b)=>b.fair_odds-a.fair_odds)[0];return pick?{item,pick}:null}).filter(Boolean).sort((a,b)=>b.pick.fair_odds-a.pick.fair_odds);
     let product=1,chosen=[];for(const entry of entries){if(chosen.length>=4||product>=2)break;chosen.push(entry);product*=entry.pick.fair_odds}
-    if(chosen.length>=2&&product>=2){for(const entry of chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="OUR ENGINE · HIGHER-VARIANCE 2.00+ COMBO";row.coupon_total_odds=Math.round(product*1000)/1000;row.warning="Each leg independently passed 60%; combined probability is lower and is not represented as 60%. Model fair odds, not bookmaker odds.";predictions.push(row)}}
+    if(chosen.length>=2&&product>=2){for(const entry of chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="OUR ENGINE · HIGHER-VARIANCE 2.00+ COMBO";row.coupon_total_odds=Math.round(product*1000)/1000;row.warning="Each leg independently passed 60%; combined probability is lower and is not represented as 60%. Model fair odds, not bookmaker odds.";predictions.push(row)}categoryReason="Higher-variance combo: "+chosen.length+" independent legs, combined model fair odds "+product.toFixed(3)+". Each leg individually passed the six-match and 60% gates; combined probability is lower and is not claimed to be 60%."}
     else categoryReason="No higher-variance combo published: "+entries.length+" qualifying independent legs available; at least two are required and their combined model fair odds must reach 2.000. Every individual leg must still pass six-match samples and 60% probability.";
    }else if(category==="Basketball Tips"||category==="Tennis Tips"){
     categoryReason="No picks by design: the independent engine has a verified soccer data pipeline only. Basketball and tennis require separate sport-specific history and settlement pipelines; football predictions are never copied into this section.";
