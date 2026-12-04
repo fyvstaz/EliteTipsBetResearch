@@ -12,6 +12,3 @@ binding = "DB"
 database_name = "elitetips-production"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
-
-[triggers]
-crons = ["*/30 * * * *"]
