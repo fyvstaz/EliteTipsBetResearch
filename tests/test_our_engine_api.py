@@ -26,7 +26,10 @@ def test_our_engine_uses_only_pre_fixture_scores(tmp_path, monkeypatch):
         # Future-dated scores must not leak into the model sample.
         _record("Football", False, "h-after", "Alpha", "Delta", "11/12/2026", "4", "0"),
         _record("Football", False, "a-after", "Gamma", "Beta", "11/12/2026", "0", "3"),
-        _record("Football", True, "target", "Alpha", "Beta", "10/12/2026"),
+        {
+            **_record("Football", True, "target", "Alpha", "Beta", "10/12/2026"),
+            "status": "https://bettingtips-api.azurewebsites.net/Media/MatchStatus/dca7ade1-99e5-4ac4-8e74-f4cffe2b387b.png",
+        },
     ], "2026-12-03T08:00:00+00:00")
     db.close()
     monkeypatch.setattr(webapp, "get_db", lambda: Database(db_path))
@@ -77,7 +80,8 @@ def test_home_page_exposes_separate_prediction_sources():
     assert 'data-source="elite"' in page
     assert 'data-source="engine"' in page
     assert 'aria-label="Prediction source"' in page
-    assert '"/api/our-predictions"' in js
+    assert 'SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?' in js
+    assert 'SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh"' in js
     assert 'state.source==="elite"' in js
 
 
