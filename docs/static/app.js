@@ -99,11 +99,25 @@ function weighted(values,def,decay=.90){if(!values.length)return def;const weigh
 function modelMatch(history,home,away){
  const valid=history.filter(r=>Number.isFinite(Number(r.home_score))&&Number.isFinite(Number(r.away_score))&&r.home&&r.away).map(r=>({...r,home_score:Number(r.home_score),away_score:Number(r.away_score)})).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
  const leagueHome=Math.max(.2,avg(valid.map(m=>m.home_score),1.45)),leagueAway=Math.max(.2,avg(valid.map(m=>m.away_score),1.15));
- function teamRows(team,venue){return valid.filter(m=>venue==="home"?normalizeTeam(m.home)===normalizeTeam(team):normalizeTeam(m.away)===normalizeTeam(team)).slice(-12)}
+ function teamRows(team,venue){
+  const name=normalizeTeam(team);
+  const all=valid.filter(m=>normalizeTeam(m.home)===name||normalizeTeam(m.away)===name).map(m=>{
+   const isHome=normalizeTeam(m.home)===name;
+   return {...m,is_home:isHome,goals_for:isHome?m.home_score:m.away_score,goals_against:isHome?m.away_score:m.home_score};
+  });
+  const atVenue=all.filter(m=>venue==="home"?m.is_home:!m.is_home);
+  // Prefer the requested venue when it has enough observations. Otherwise use
+  // all verified appearances for that team; never relax the six-match gate.
+  const rows=(atVenue.length>=6?atVenue:all).slice(-12);
+  return {rows,venue_count:atVenue.length,venue_specific:atVenue.length>=6};
+ }
  function shrunk(rows,key,base){const sample=weighted(rows.map(m=>m[key]),base,.90),n=rows.length;return (sample*n+base*5)/(n+5)}
- const hr=teamRows(home,"home"),ar=teamRows(away,"away");
- const homeAttack=shrunk(hr,"home_score",leagueHome)/leagueHome,homeDefense=shrunk(hr,"away_score",leagueAway)/leagueAway;
- const awayAttack=shrunk(ar,"away_score",leagueAway)/leagueAway,awayDefense=shrunk(ar,"home_score",leagueHome)/leagueHome;
+ const homeInfo=teamRows(home,"home"),awayInfo=teamRows(away,"away");
+ const hr=homeInfo.rows,ar=awayInfo.rows,leagueMean=(leagueHome+leagueAway)/2;
+ const homeAttackBase=homeInfo.venue_specific?leagueHome:leagueMean,homeDefenseBase=homeInfo.venue_specific?leagueAway:leagueMean;
+ const awayAttackBase=awayInfo.venue_specific?leagueAway:leagueMean,awayDefenseBase=awayInfo.venue_specific?leagueHome:leagueMean;
+ const homeAttack=shrunk(hr,"goals_for",homeAttackBase)/homeAttackBase,homeDefense=shrunk(hr,"goals_against",homeDefenseBase)/homeDefenseBase;
+ const awayAttack=shrunk(ar,"goals_for",awayAttackBase)/awayAttackBase,awayDefense=shrunk(ar,"goals_against",awayDefenseBase)/awayDefenseBase;
  const eh=Math.max(.05,Math.min(5,leagueHome*homeAttack*awayDefense)),ea=Math.max(.05,Math.min(5,leagueAway*awayAttack*homeDefense));
  function poisson(lam){lam=Math.max(.01,Math.min(8,lam));let p=[Math.exp(-lam)];for(let k=1;k<=10;k++)p.push(p[k-1]*lam/k);p[10]+=Math.max(0,1-p.reduce((a,b)=>a+b,0));return p}
  const ph=poisson(eh),pa=poisson(ea),grid=ph.map((h,i)=>pa.map((a,j)=>h*a));
@@ -112,7 +126,7 @@ function modelMatch(history,home,away){
  const aw=Math.max(0,1-hw-draw);
  const markets=[["1X2","Home",hw],["1X2","Draw",draw],["1X2","Away",aw],["Double Chance","1X",hw+draw],["Double Chance","X2",aw+draw],["Double Chance","12",hw+aw],["Goals","Over 2.5",over],["Goals","Under 2.5",1-over],["BTTS","Yes",btts],["BTTS","No",1-btts],["Correct Score",best[1]+"-"+best[2],best[0]]].map(m=>({market:m[0],selection:m[1],probability:Math.max(0,Math.min(1,m[2])),fair_odds:m[2]>0?Math.round(1/m[2]*1000)/1000:null,confidence_percent:Math.round(m[2]*10000)/100})).sort((a,b)=>b.probability-a.probability);
  const samples=Math.min(hr.length,ar.length),quality=samples<3?"insufficient":samples<6?"limited":"usable";
- return {expected_home_goals:Math.round(eh*10000)/10000,expected_away_goals:Math.round(ea*10000)/10000,home_sample:hr.length,away_sample:ar.length,sample_quality:quality,markets,top_probability_market:markets[0],model:"venue-split weighted Poisson with league shrinkage",warning:"Model estimates are not guarantees; validate through time-ordered backtesting before staking."}
+ return {expected_home_goals:Math.round(eh*10000)/10000,expected_away_goals:Math.round(ea*10000)/10000,home_sample:hr.length,away_sample:ar.length,home_venue_sample:homeInfo.venue_count,away_venue_sample:awayInfo.venue_count,home_used_all_venues:!homeInfo.venue_specific,away_used_all_venues:!awayInfo.venue_specific,sample_quality:quality,markets,top_probability_market:markets[0],model:"venue-aware weighted Poisson with league shrinkage and all-venue fallback",warning:"Model estimates are not guarantees; validate through time-ordered backtesting before staking."}
 }
 async function loadPredictions(autoRefresh=false){
  const version=++state.loadVersion,category=state.category,day=state.day,source=state.source;
