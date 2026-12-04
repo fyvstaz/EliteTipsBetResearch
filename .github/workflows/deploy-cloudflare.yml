@@ -10,6 +10,7 @@ on:
       - "migrations/**"
       - "wrangler.toml"
       - ".github/workflows/deploy-cloudflare.yml"
+      - "README-CLOUDFLARE.md"
   workflow_dispatch:
 
 permissions:
