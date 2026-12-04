@@ -1,3 +1,4 @@
+// Production build 20261204-32
 // Production build 20261204-31
 // Production build 20261204-30
 // Production build 20261204-29
@@ -331,7 +332,7 @@ function tennisPlayerForm(player,fixtureDate){
 function logit(p){const x=Math.max(.02,Math.min(.98,p));return Math.log(x/(1-x))}
 async function buildTennisPredictions(dateOverride=lagosToday()){
  const today=dateOverride,fixtureData=await fetchSportsData({action:"fixtures",sport:"tennis",date:today}),fixtures=fixtureData.fixtures||[];
- const tours=[...new Set(fixtures.map(f=>f.league))],histories=await Promise.all(tours.map(async league=>{try{return await fetchSportsData({action:"history",sport:"tennis",league,before:plusCalendarDays(today,15)})}catch(e){return {league,players:[],error:e.message}}}));
+ const tours=[...new Set(fixtures.map(f=>f.league))],histories=await Promise.all(tours.map(async league=>{try{return await fetchSportsData({action:"history",sport:"tennis",league,before:plusCalendarDays(today,15),player_ids:fixtures.filter(f=>f.league===league).flatMap(f=>[f.home_id,f.away_id])})}catch(e){return {league,players:[],error:e.message}}}));
  const byTour=new Map(histories.map(h=>[h.league,new Map((h.players||[]).map(p=>[String(p.id),p]))])),predictions=[];
  for(const f of fixtures){
   const players=byTour.get(f.league),a=tennisPlayerForm(players?.get(String(f.home_id)),f.date),b=tennisPlayerForm(players?.get(String(f.away_id)),f.date);if(!a||!b)continue;
