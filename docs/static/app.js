@@ -1,3 +1,4 @@
+// Production build 20261204-29
 // Production build 20261204-28
 // Production build 20261204-27
 // Production build 20261204-25
@@ -303,8 +304,8 @@ function basketballTeamForm(matches,teamId,before){
  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/Math.max(1,a.length-1))};
  return {played:scored.length,pointsFor:mean(scored),pointsAgainst:mean(allowed),margin:mean(margins),marginSd:sd(margins)};
 }
-async function buildBasketballPredictions(){
- const today=lagosToday(),fixtureData=await fetchSportsData({action:"fixtures",sport:"basketball",date:today}),fixtures=fixtureData.fixtures||[];
+async function buildBasketballPredictions(dateOverride=lagosToday()){
+ const today=dateOverride,fixtureData=await fetchSportsData({action:"fixtures",sport:"basketball",date:today}),fixtures=fixtureData.fixtures||[];
  const groups=new Map();for(const f of fixtures){if(!groups.has(f.league))groups.set(f.league,new Map());const g=groups.get(f.league);g.set(f.home_id,{id:f.home_id,name:f.home});g.set(f.away_id,{id:f.away_id,name:f.away})}
  const histories=await Promise.all([...groups.entries()].map(async([league,teams])=>{try{return await fetchSportsData({action:"history",sport:"basketball",league,teams:[...teams.values()]})}catch(e){return {league,matches:[],error:e.message}}}));
  const byLeague=new Map(histories.map(x=>[x.league,x])),predictions=[],reasons=[];
@@ -326,8 +327,8 @@ function tennisPlayerForm(player,fixtureDate){
  const rate=(wins+4)/(total+8);return {played:recent.length,rate};
 }
 function logit(p){const x=Math.max(.02,Math.min(.98,p));return Math.log(x/(1-x))}
-async function buildTennisPredictions(){
- const today=lagosToday(),fixtureData=await fetchSportsData({action:"fixtures",sport:"tennis",date:today}),fixtures=fixtureData.fixtures||[];
+async function buildTennisPredictions(dateOverride=lagosToday()){
+ const today=dateOverride,fixtureData=await fetchSportsData({action:"fixtures",sport:"tennis",date:today}),fixtures=fixtureData.fixtures||[];
  const tours=[...new Set(fixtures.map(f=>f.league))],histories=await Promise.all(tours.map(async league=>{try{return await fetchSportsData({action:"history",sport:"tennis",league,before:plusCalendarDays(today,15)})}catch(e){return {league,players:[],error:e.message}}}));
  const byTour=new Map(histories.map(h=>[h.league,new Map((h.players||[]).map(p=>[String(p.id),p]))])),predictions=[];
  for(const f of fixtures){
@@ -423,10 +424,13 @@ async function loadPredictions(autoRefresh=false){
     for(const item of evaluated){const picks=item.qualified.filter(p=>p.market==="BTTS"&&p.fair_odds>=1.30&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);if(picks[0])predictions.push(asPrediction(item,picks[0]))}
     if(!predictions.length)categoryReason="No BTTS selection in the 1.30–1.6667 fair-odds range currently meets the six-match and 60% gates.";
    }else if(category==="Correct Score VIP"){
-    for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Correct Score").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
-    if(!predictions.length)categoryReason="No exact-score probability reached 60%. Exact-score outcomes are low-probability events under this model, so this section stays empty rather than publishing an unsupported confidence claim.";
+    for(const item of evaluated){const pick=item.model.markets.filter(p=>p.market==="Correct Score"&&p.probability>=0.08&&p.fair_odds!==null).sort((a,b)=>b.probability-a.probability)[0];if(pick){const row=asPrediction(item,pick);row.result_label="MODEL SCORELINE · "+pick.confidence_percent.toFixed(1)+"%";row.warning="Exact-score probability uses a separate 8% minimum, not the 60% match-outcome gate. Experimental and uncalibrated.";predictions.push(row)}}
+    if(!predictions.length)categoryReason="No exact-scoreline probability reached the separate 8% publication floor. This market is not assessed against the 60% match-winner threshold; exact-score probabilities are displayed explicitly as scoreline probabilities.";
    }else if(category==="Big Risk Big Money"){
-    categoryReason="No picks by design: odds above 2.00 imply probability below 50%, which conflicts with the non-negotiable 60% confidence floor. The engine will not weaken that gate to fill this section.";
+    const entries=evaluated.map(item=>{const pick=item.qualified.filter(p=>!["Double Chance","Correct Score"].includes(p.market)&&p.fair_odds>=1.25&&p.fair_odds<=1.6667).sort((a,b)=>b.fair_odds-a.fair_odds)[0];return pick?{item,pick}:null}).filter(Boolean).sort((a,b)=>b.pick.fair_odds-a.pick.fair_odds);
+    let product=1,chosen=[];for(const entry of entries){if(chosen.length>=4||product>=2)break;chosen.push(entry);product*=entry.pick.fair_odds}
+    if(chosen.length>=2&&product>=2){for(const entry of chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="OUR ENGINE · HIGHER-VARIANCE 2.00+ COMBO";row.coupon_total_odds=Math.round(product*1000)/1000;row.warning="Each leg independently passed 60%; combined probability is lower and is not represented as 60%. Model fair odds, not bookmaker odds.";predictions.push(row)}}
+    else categoryReason="No higher-variance combo published: "+entries.length+" qualifying independent legs available; at least two are required and their combined model fair odds must reach 2.000. Every individual leg must still pass six-match samples and 60% probability.";
    }else if(category==="Basketball Tips"||category==="Tennis Tips"){
     categoryReason="No picks by design: the independent engine has a verified soccer data pipeline only. Basketball and tennis require separate sport-specific history and settlement pipelines; football predictions are never copied into this section.";
    }else{
