@@ -333,7 +333,7 @@ def test_refresh_button_remains_available_and_relabels_for_our_engine():
     assert 'id="refreshBtn"' in page
     assert 'function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Refresh feed"}' in script
     assert '$("refreshBtn").hidden=false' in script
-    assert 'source==="engine"?"Our Engine recalculated from refreshed fixtures' in script
+    assert 'source==="engine"?"Our Engine recalculated from Supabase-refreshed fixtures' in script
 
 
 def test_engine_source_auto_refreshes_empty_current_slate():
@@ -341,5 +341,5 @@ def test_engine_source_auto_refreshes_empty_current_slate():
 
     script = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
 
-    assert 'if(!state.rows.length && autoRefresh && state.day){await refreshFeed(false)}' in script
+    assert 'if(!state.rows.length&&autoRefresh&&state.day){await refreshFeed(false)}' in script
     assert 'state.source==="engine"?"No eligible upcoming fixtures or completed-score history' in script
