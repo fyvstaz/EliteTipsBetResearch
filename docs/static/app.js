@@ -56,13 +56,18 @@ function lagosToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/L
 function isFutureFixture(row,today=lagosToday()){const date=normalizeDate(row.match_date||row.coupon_date);if(!date||date<today)return false;if(date>today)return true;const kickoff=String(row.match_time||"").match(/^(\d{1,2}):(\d{2})/);if(!kickoff)return false;const now=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now}
 async function fetchRows(filters){
  let rows=[],offset=0;
- for(let page=0;page<10;page++){
-  const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",order:"match_date.asc"});
+ for(let page=0;page<20;page++){
+  const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",offset:String(offset),order:"match_date.asc"});
   Object.entries(filters).forEach(([k,v])=>params.set(k,v));
   const url=SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?"+params.toString();
-  const response=await fetch(url,{headers:{...apiHeaders(),Range:offset+"-"+(offset+999),"Range-Unit":"items"}});
+  const response=await fetch(url,{headers:apiHeaders()});
+  // PostgREST may return 416 when the requested next page starts exactly
+  // beyond the end of a result set. Preserve the rows already fetched.
+  if(response.status===416&&rows.length)break;
   if(!response.ok)throw new Error("Supabase data read failed ("+response.status+")");
-  const batch=await response.json();rows.push(...batch);if(batch.length<1000)break;offset+=1000;
+  const batch=await response.json();rows.push(...batch);
+  if(batch.length<1000)break;
+  offset+=batch.length;
  }
  return rows
 }
