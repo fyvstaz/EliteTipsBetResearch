@@ -55,21 +55,24 @@ async function loadPredictions(autoRefresh=false){
   $("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
  }
 }
+function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Refresh feed"}
 async function refreshFeed(showToast=true){
- if(state.source!=="elite"){toast("Refresh the Elite Tips feed to update the fixture list used by Our Engine.");return}
- const button=$("refreshBtn");const category=state.category,day=state.day;
+ const button=$("refreshBtn");const category=state.category,day=state.day,source=state.source;
  button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
  try{
+  // The engine recalculates from the latest upstream fixture candidates; its
+  // refresh therefore syncs the selected category/period before recalculation.
   const response=await fetch("/api/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({category,day})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Refresh failed");
   if(category!==state.category||day!==state.day)return;
-  await loadPredictions();if(showToast)toast("Feed refreshed · "+(data.result.records||0)+" records retrieved");
+  await loadPredictions();
+  if(showToast)toast(source==="engine"?"Our Engine recalculated from refreshed fixtures · "+(data.result.records||0)+" feed records synced":"Feed refreshed · "+(data.result.records||0)+" records retrieved");
  }catch(error){
   if(category!==state.category||day!==state.day)return;
   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
- }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> Refresh feed'}
+ }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText()}
 }
-document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=state.source!=="elite";$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(state.source==="elite");}));
+document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(false);}));
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
  state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
