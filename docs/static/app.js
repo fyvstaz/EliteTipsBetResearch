@@ -101,6 +101,35 @@ async function fetchEngineHistory(league,teams){
  if(!response.ok)throw new Error(data.error||"Independent ESPN history lookup failed ("+response.status+")");
  return data;
 }
+async function enrichHistoricalResults(rows){
+ const supported=new Set(["turkey league","england premier league","italy league","spain league","germany league","france league","portugal league","netherlands league","scotland league","denmark league","switzerland league","belgium league","greece league"]);
+ const groups=new Map();
+ for(const row of rows){
+  const league=String(row.league||"").trim(),key=league.toLowerCase();
+  if(!supported.has(key))continue;
+  if(!groups.has(key))groups.set(key,{league,rows:[],teams:new Set()});
+  const group=groups.get(key);group.rows.push(row);group.teams.add(String(row.home||"").trim());group.teams.add(String(row.away||"").trim());
+ }
+ const batches=[];
+ for(const group of groups.values()){const teams=[...group.teams].filter(Boolean);for(let i=0;i<teams.length;i+=24)batches.push({league:group.league,teams:teams.slice(i,i+24)})}
+ const results=await Promise.all(batches.map(async batch=>{try{return await fetchEngineHistory(batch.league,batch.teams)}catch(error){return {error:error.message,matches:[],matched_teams:[]}}}));
+ const scoreIndex=new Map();
+ for(const result of results){
+  const aliases=new Map();
+  for(const team of result.matched_teams||[])if(team.matched){aliases.set(normalizeTeam(team.requested),normalizeTeam(team.matched));aliases.set(normalizeTeam(team.matched),normalizeTeam(team.matched))}
+  for(const match of result.matches||[]){
+   const hs=Number(match.home_score),as=Number(match.away_score),date=normalizeDate(match.date);
+   if(!date||!Number.isFinite(hs)||!Number.isFinite(as))continue;
+   const home=aliases.get(normalizeTeam(match.home))||normalizeTeam(match.home),away=aliases.get(normalizeTeam(match.away))||normalizeTeam(match.away),league=String(match.league||"").toLowerCase();
+   scoreIndex.set([league,date,home,away].join("|"),{home_score:hs,away_score:as,source:"ESPN"});
+  }
+ }
+ return rows.map(row=>{
+  const key=[String(row.league||"").toLowerCase(),normalizeDate(row.match_date||row.coupon_date),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
+  const score=scoreIndex.get(key);if(!score)return row;
+  return {...row,home_score:String(score.home_score),away_score:String(score.away_score),verified_score_source:score.source,status:"COMPLETED_ESPN"};
+ });
+}
 async function fetchEngineFixtures(date){
  const response=await fetch(SUPABASE_URL+"/functions/v1/engine-fixtures",{
   method:"POST",
@@ -210,7 +239,7 @@ async function loadPredictions(autoRefresh=false){
     return day?(matchDate===today&&isFutureFixture(row,today,matchDate)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today);
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
-   const predictions=dedupeFeedRows(selected).map(normalizeFeedRow);
+   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows);const predictions=resultRows.map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
   }else if(!day){
    data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
