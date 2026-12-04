@@ -32,7 +32,7 @@ function render(){
  $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
  $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
- $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · "):"Experimental model · "+(state.day?"Current fixtures · ":"Model archive · "))+state.category+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
+ $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · all eligible football fixtures")+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
@@ -155,9 +155,12 @@ async function loadPredictions(autoRefresh=false){
   }else if(category==="Basketball Tips"||category==="Tennis Tips"){
    data={predictions:[],count:0,updated_at:null,notice:"The independent model is currently football-only."}
   }else{
-   const targets=await fetchRows({api_category:"eq."+category,api_day:"eq.true"});
+   const targets=await fetchRows({api_day:"eq.true"});
    const today=lagosToday();
-   const candidates=targets.filter(r=>isFutureFixture(r,today)&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)&&!liveStatus(r.status)).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
+   const engineLeagues=new Set(["Turkey League","England Premier League","Italy League","Spain League","Germany League","France League","Portugal League","Netherlands League","Scotland League","Denmark League","Switzerland League","Belgium League","Greece League"]);
+   // Evaluate the full upcoming football fixture pool, not only matches
+   // already selected by the currently highlighted Elite category.
+   const candidates=targets.filter(r=>isFutureFixture(r,today)&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)&&!liveStatus(r.status)&&engineLeagues.has(String(r.league||"").trim())).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const groups=new Map();
    for(const r of candidates){const league=String(r.league||"").trim();if(!groups.has(league))groups.set(league,new Set());groups.get(league).add(String(r.home));groups.get(league).add(String(r.away));}
    const lookups=await Promise.all([...groups.entries()].map(async([league,teams])=>{
@@ -212,10 +215,10 @@ async function refreshFeed(showToast=true){
   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
  }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText()}
 }
-document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(true);}));
+document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(true);}));
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
- state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
+ state.category=button.dataset.category;$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
 }));
 document.querySelectorAll(".mode-btn").forEach(button=>button.addEventListener("click",()=>{
  state.day=button.dataset.day==="true";document.querySelectorAll(".mode-btn").forEach(item=>{const active=(item.dataset.day==="true")===state.day;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});loadPredictions(true);
