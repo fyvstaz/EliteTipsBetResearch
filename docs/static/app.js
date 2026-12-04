@@ -1,3 +1,4 @@
+// Production build 20261204-19
 // Production build 20261204-18
 // Production build 20261204-17
 // Production build 20261204-16
@@ -313,8 +314,11 @@ async function loadPredictions(autoRefresh=false){
    }else if(category==="Low Risk Tips"){
     for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Double Chance").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
     if(!predictions.length)categoryReason="No Double Chance selections currently meet the six-match and 60% gates.";
+   }else if(category==="Football"){
+    for(const item of evaluated){const pick=item.qualified.filter(p=>["1X2","Goals"].includes(p.market)).sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
+    if(!predictions.length)categoryReason="No 1X2 or goals-market selections currently meet the six-match and 60% gates.";
    }else if(category==="Football VIP"){
-    for(const item of evaluated){const picks=item.qualified.filter(p=>["1X2","BTTS"].includes(p.market)&&p.fair_odds>=1.30&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);const top=item.model.top_probability_market;const pick=picks.find(p=>p.market!==top.market||p.selection!==top.selection);if(pick)predictions.push(asPrediction(item,pick))}
+    for(const item of evaluated){const picks=item.qualified.filter(p=>p.market==="BTTS"&&p.fair_odds>=1.30&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);if(picks[0])predictions.push(asPrediction(item,picks[0]))}
     if(!predictions.length)categoryReason="No alternative 1X2 or BTTS selections currently meet the six-match and 60% gates.";
    }else if(category==="Correct Score VIP"){
     for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Correct Score").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
