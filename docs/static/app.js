@@ -1,3 +1,4 @@
+// Production build 20261204-16
 // Production build 20261204-15
 // Production build 20261204-14
 // Production build 20261204-13
@@ -112,25 +113,37 @@ async function fetchEngineFixtures(date){
 }
 function liveStatus(value){const s=String(value||"").toLowerCase();return /\b(live|in[-\s]?play|in progress|half[-\s]?time|halftime|extra time|penalt(?:y|ies)|first half|second half|1st half|2nd half)\b/.test(s)||/\/(?:live|inplay|in-play|playing)(?:[./?]|$)/.test(s)}
 function pendingStatus(value){const s=String(value||"").toLowerCase();return s.includes("dca7ade1-99e5-4ac4-8e74-f4cffe2b387b")||["pending","upcoming","not started","scheduled","not settled"].some(x=>s.includes(x))}
-function settlement(selection,hs0,as0){
+function settlement(selection,hs0,as0,homeName="",awayName=""){
  if(hs0===null||hs0===undefined||String(hs0).trim()===""||as0===null||as0===undefined||String(as0).trim()==="")return "unresolved";
- const hs=Number(hs0),as=Number(as0),m=String(selection||"").trim().toLowerCase();if(!m||!Number.isFinite(hs)||!Number.isFinite(as))return "unresolved";
+ const hs=Number(hs0),as=Number(as0),m=String(selection||"").trim().toLowerCase();
+ if(!m||!Number.isFinite(hs)||!Number.isFinite(as))return "unresolved";
  if(/cancel|postpone|void|refund/.test(m))return "void";
- let x=m.match(/over\s*(\d+(?:\.\d+)?)/);if(x){const t=Number(x[1]),total=hs+as;if((t*2)%1)return "unresolved";if(total===t&&Number.isInteger(t))return "void";return total>t?"won":"lost"}
- x=m.match(/under\s*(\d+(?:\.\d+)?)/);if(x){const t=Number(x[1]),total=hs+as;if((t*2)%1)return "unresolved";if(total===t&&Number.isInteger(t))return "void";return total<t?"won":"lost"}
- if(m.includes("double chance")||["1x","x2","12"].includes(m)){if(m.includes("1x")||m.includes("home or draw"))return hs>=as?"won":"lost";if(m.includes("x2")||m.includes("draw or away"))return as>=hs?"won":"lost";if(m.includes("12")||m.includes("home or away"))return hs!==as?"won":"lost"}
- if(m.includes("both team")||m.includes("btts")||m==="gg"||m==="ng"){const yes=hs>0&&as>0;const no=m==="ng"||/\b(no|not)\b/.test(m);return yes!==no?"won":"lost"}
+ if(/ht\s*[-/]\s*ft|half\s*time\s*[-/]\s*full\s*time/.test(m))return "unresolved";
+ const pairs=[...m.matchAll(/(\d+)\s*[-:]\s*(\d+)/g)].map(x=>[Number(x[1]),Number(x[2])]);
+ if(pairs.length&&(/score|correct|\bor\b/.test(m)))return pairs.some(([h,a])=>h===hs&&a===as)?"won":"lost";
+ let x=m.match(/\b(over|under)\s*(\d+(?:[.,]\d+)?)/);
+ if(x){const line=Number(x[2].replace(",",".")),total=hs+as;if(!Number.isFinite(line)||Math.abs(line*4-Math.round(line*4))>1e-8)return "unresolved";if(Number.isInteger(line)&&total===line)return "void";return x[1]==="over"?(total>line?"won":"lost"):(total<line?"won":"lost")}
+ if(m.includes("both team")||m.includes("btts")||m==="gg"||m==="ng"){const yes=hs>0&&as>0,no=m==="ng"||/\b(no|not)\b/.test(m);return yes!==no?"won":"lost"}
+ if(/\b(1x|x2|12)\b/.test(m)||m.includes("double chance")){if(/\b1x\b|home or draw/.test(m))return hs>=as?"won":"lost";if(/\bx2\b|draw or away/.test(m))return as>=hs?"won":"lost";if(/\b12\b|home or away/.test(m))return hs!==as?"won":"lost"}
+ const hn=normalizeTeam(homeName),an=normalizeTeam(awayName),sn=normalizeTeam(m),homePick=!!hn&&sn.includes(hn),awayPick=!!an&&sn.includes(an);
+ if((homePick||awayPick)&&(/\bwin(s)?\b|win or draw|double chance/.test(m))){
+  const picked=homePick?hs:as,opponent=homePick?as:hs;
+  if(/win or draw|double chance/.test(m))return picked>=opponent?"won":"lost";
+  const handicap=m.match(/([+-]\s*\d+(?:[.,]\d+)?)\s*wins?/);
+  if(handicap){const line=Number(handicap[1].replace(/\s/g,"").replace(",","."));return picked+line>opponent?"won":picked+line===opponent?"void":"lost"}
+  return picked>opponent?"won":"lost";
+ }
  if(m==="1"||m==="home"||m==="home win"||m.startsWith("1 ")||m.includes("home wins"))return hs>as?"won":"lost";
  if(m==="2"||m==="away"||m==="away win"||m.startsWith("2 ")||m.includes("away wins")||m.includes("visitor wins"))return as>hs?"won":"lost";
  if(m==="x"||m==="draw")return hs===as?"won":"lost";
- x=m.match(/correct score.*?(\d+)\s*[-:]\s*(\d+)/);if(x)return hs===Number(x[1])&&as===Number(x[2])?"won":"lost";
  return "unresolved"
 }
 function normalizeFeedRow(row){
- const pending=pendingStatus(row.status),matchDate=normalizeDate(row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
- let result=pending?(pastPending?"unresolved":"pending"):settlement(row.selection,row.home_score,row.away_score);
+ const pending=pendingStatus(row.status)&&!row.verified_score_source,matchDate=normalizeDate(row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
+ let result=pending?(pastPending?"unresolved":"pending"):settlement(row.selection,row.home_score,row.away_score,row.home,row.away);
  if(["won","lost","void"].includes(String(row.status||"").toLowerCase()))result=String(row.status).toLowerCase();
- return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
+ const labels={won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"};
+ return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:labels[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
 function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
 function dedupeFeedRows(rows){
@@ -146,7 +159,7 @@ function dedupeFeedRows(rows){
  return [...unique.values()];
 }
 function avg(values,def){return values.length?values.reduce((a,b)=>a+b,0)/values.length:def}
-function weighted(values,def,decay=.90){if(!values.length)return def;const weights=values.map((_,i)=>Math.pow(decay,i));return values.reduce((s,v,i)=>s+v*weights[i],0)/weights.reduce((a,b)=>a+b,0)}
+function weighted(values,def,decay=.90){if(!values.length)return def;const last=values.length-1,weights=values.map((_,i)=>Math.pow(decay,last-i));return values.reduce((s,v,i)=>s+v*weights[i],0)/weights.reduce((a,b)=>a+b,0)}
 function modelMatch(history,home,away){
  const valid=history.filter(r=>Number.isFinite(Number(r.home_score))&&Number.isFinite(Number(r.away_score))&&r.home&&r.away).map(r=>({...r,home_score:Number(r.home_score),away_score:Number(r.away_score)})).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
  const leagueHome=Math.max(.2,avg(valid.map(m=>m.home_score),1.45)),leagueAway=Math.max(.2,avg(valid.map(m=>m.away_score),1.15));
