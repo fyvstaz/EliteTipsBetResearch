@@ -69,6 +69,7 @@ async function fetchRows(filters){
 function liveStatus(value){const s=String(value||"").toLowerCase();return /\b(live|in[-\s]?play|in progress|half[-\s]?time|halftime|extra time|penalt(?:y|ies)|first half|second half|1st half|2nd half)\b/.test(s)||/\/(?:live|inplay|in-play|playing)(?:[./?]|$)/.test(s)}
 function pendingStatus(value){const s=String(value||"").toLowerCase();return s.includes("dca7ade1-99e5-4ac4-8e74-f4cffe2b387b")||["pending","upcoming","not started","scheduled","not settled"].some(x=>s.includes(x))}
 function settlement(selection,hs0,as0){
+ if(hs0===null||hs0===undefined||String(hs0).trim()===""||as0===null||as0===undefined||String(as0).trim()==="")return "unresolved";
  const hs=Number(hs0),as=Number(as0),m=String(selection||"").trim().toLowerCase();if(!m||!Number.isFinite(hs)||!Number.isFinite(as))return "unresolved";
  if(/cancel|postpone|void|refund/.test(m))return "void";
  let x=m.match(/over\s*(\d+(?:\.\d+)?)/);if(x){const t=Number(x[1]),total=hs+as;if((t*2)%1)return "unresolved";if(total===t&&Number.isInteger(t))return "void";return total>t?"won":"lost"}
@@ -82,8 +83,8 @@ function settlement(selection,hs0,as0){
  return "unresolved"
 }
 function normalizeFeedRow(row){
- const pending=pendingStatus(row.status),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
- let result=pending?"pending":settlement(row.selection,row.home_score,row.away_score);
+ const pending=pendingStatus(row.status),matchDate=normalizeDate(row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
+ let result=pending?(pastPending?"unresolved":"pending"):settlement(row.selection,row.home_score,row.away_score);
  if(["won","lost","void"].includes(String(row.status||"").toLowerCase()))result=String(row.status).toLowerCase();
  return {...row,display_date:row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
