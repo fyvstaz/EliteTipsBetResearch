@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1020">
+  <title>Elite Tips — Predictions</title>
+  <link rel="stylesheet" href="static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark">ET</span>
+        <span><strong>ELITE TIPS</strong><small>Predictions centre</small></span>
+      </a>
+      <div class="nav-caption">PREDICTION CATEGORIES</div>
+      <nav id="categoryNav" class="category-nav">
+                <button class="nav-item active" data-category="Low Risk Tips"><span class="nav-dot"></span><span>Low Risk Tips</span></button>
+        <button class="nav-item " data-category="Football"><span class="nav-dot"></span><span>Football</span></button>
+        <button class="nav-item " data-category="Football VIP"><span class="nav-dot"></span><span>Football VIP</span></button>
+        <button class="nav-item " data-category="Daily 10+ Odds"><span class="nav-dot"></span><span>Daily 10+ Odds</span></button>
+        <button class="nav-item " data-category="Correct Score VIP"><span class="nav-dot"></span><span>Correct Score VIP</span></button>
+        <button class="nav-item " data-category="Big Risk Big Money"><span class="nav-dot"></span><span>Big Risk Big Money</span></button>
+        <button class="nav-item " data-category="Basketball Tips"><span class="nav-dot"></span><span>Basketball Tips</span></button>
+        <button class="nav-item " data-category="Tennis Tips"><span class="nav-dot"></span><span>Tennis Tips</span></button>
+      </nav>
+      <div class="sidebar-foot"><span class="live-dot"></span> API-backed local cache</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">ET</span><strong>ELITE TIPS</strong></div>
+        <div class="topbar-meta"><span class="feed-indicator"></span> DATA FEED <b>API</b></div>
+        <button id="refreshBtn" class="refresh-btn"><span class="refresh-icon">↻</span> Refresh feed</button>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <div class="eyebrow">PREDICTION CENTRE <span> / </span> <span id="crumbCategory">LOW RISK TIPS</span></div>
+          <h1 id="pageTitle">Low Risk Tips</h1>
+          <p>Match selections retrieved from the Elite Tips public feed.</p>
+        </div>
+        <div class="updated-block"><span class="updated-label">LAST UPDATED</span><strong id="updatedAt">Not yet synced</strong></div>
+      </section>
+
+      <section class="toolbar">
+        <div class="source-switch" role="group" aria-label="Prediction source"><button class="source-btn active" data-source="elite" aria-pressed="true">Elite Tips</button><button class="source-btn" data-source="engine" aria-pressed="false">Our Engine</button></div>
+        <div class="toolbar-controls">
+          <div class="mode-switch" role="group" aria-label="Prediction period">
+            <button class="mode-btn active" data-day="true" aria-pressed="true">Today's tips</button>
+            <button class="mode-btn" data-day="false" aria-pressed="false">Previous tips</button>
+          </div>
+          <div class="view-switch" role="group" aria-label="Choose prediction layout" >
+            <button class="view-btn active" data-view="card" aria-pressed="true">▦ Card</button>
+            <button class="view-btn" data-view="list" aria-pressed="false">☷ List</button>
+            <button class="view-btn" data-view="detail" aria-pressed="false">▤ Detailed</button>
+          </div>
+        </div>
+        <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search teams, league or selection"></label>
+      </section>
+
+      <section class="stats-row">
+        <div class="stat-card"><span>AVAILABLE PICKS</span><strong id="pickCount">—</strong><small>In selected category</small></div>
+        <div class="stat-card"><span>FIXTURES</span><strong id="fixtureCount">—</strong><small>Unique match pairings</small></div>
+        <div class="stat-card stat-wins"><span>WON</span><strong id="winsCount">0</strong><small>Settled winning tips</small></div>
+        <div class="stat-card stat-losses"><span>LOST</span><strong id="lossesCount">0</strong><small>Settled losing tips</small></div>
+        <div class="stat-card"><span>FEED STATUS</span><strong class="status-ready" id="feedStatus">Ready</strong><small id="feedHint">Waiting for first sync</small></div>
+      </section>
+
+      <section class="section-head">
+        <div><h2>Match predictions</h2><p id="resultCaption">Select a category to view its predictions.</p></div>
+        <span class="count-pill" id="visibleCount">0 PICKS</span>
+      </section>
+
+      <section id="predictionList" class="prediction-list">
+        <div class="empty-state"><div class="empty-icon">⚽</div><h3>Loading prediction feed</h3><p>Connecting to the public data source…</p></div>
+      </section>
+      <footer class="footer-note">Independent interface · Data supplied by the Elite Tips public API · Not affiliated with the original publisher</footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="static/app.js" defer></script>
+</body>
+</html>
