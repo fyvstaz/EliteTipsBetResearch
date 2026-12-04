@@ -65,7 +65,7 @@ async function fetchRows(filters){
  }
  return rows
 }
-function liveStatus(value){const s=String(value||"").toLowerCase();return /\\b(live|in[-\\s]?play|in progress|half[-\\s]?time|halftime|extra time|penalt(?:y|ies)|first half|second half|1st half|2nd half)\\b/.test(s)||/\\/(?:live|inplay|in-play|playing)(?:[./?]|$)/.test(s)}
+function liveStatus(value){const s=String(value||"").toLowerCase();return /\b(live|in[-\s]?play|in progress|half[-\s]?time|halftime|extra time|penalt(?:y|ies)|first half|second half|1st half|2nd half)\b/.test(s)||/\/(?:live|inplay|in-play|playing)(?:[./?]|$)/.test(s)}
 function pendingStatus(value){const s=String(value||"").toLowerCase();return s.includes("dca7ade1-99e5-4ac4-8e74-f4cffe2b387b")||["pending","upcoming","not started","scheduled","not settled"].some(x=>s.includes(x))}
 function settlement(selection,hs0,as0){
  const hs=Number(hs0),as=Number(as0),m=String(selection||"").trim().toLowerCase();if(!m||!Number.isFinite(hs)||!Number.isFinite(as))return "unresolved";
