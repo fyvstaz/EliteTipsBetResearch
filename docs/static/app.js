@@ -41,7 +41,7 @@ function render(){
 }
 const SUPABASE_URL="https://rtufztdnqehmttzrsded.supabase.co";
 const SUPABASE_PUBLIC_KEY="sb_publishable_pJHkwxJZTkhm7CglOTPDwA_MSX_MRg0";
-const SUPABASE_ANON_JWT="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0ufztdnqehmttzrsdedIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzY5NzUsImV4cCI6MjExMTk1Mjk3NX0.qubmWKiq8ee0oimNty80F3kSqzPW1uYIOKpIdzkRY98";
+const SUPABASE_ANON_JWT="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0dWZ6dGRucWVobXR0enJzZGVkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzY5NzUsImV4cCI6MjExMTk1Mjk3NX0.qubmWKiq8ee0oimNty80F3kSqzPW1uYIOKpIdzkRY98";
 const PUBLIC_COLUMNS="id,category,api_category,coupon_id,coupon_name,coupon_date,match_id,home,away,league,match_date,match_time,selection,odds,status,home_score,away_score,api_page,api_day,retrieved_at,last_seen_at,is_stale";
 function apiHeaders(){return {apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_ANON_JWT,Accept:"application/json"}}
 function normalizeDate(value){
