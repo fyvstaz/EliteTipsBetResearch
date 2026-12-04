@@ -7,12 +7,20 @@ This branch is a migration candidate. It does not change `main`, `feature/web-re
 - Cloudflare D1 stores predictions, raw feed captures, history and snapshots.
 - The API preserves the existing category, predictions and refresh routes.
 
-## Before deployment
-1. Create a D1 database named `elitetips-production` in a Cloudflare account.
-2. Replace the placeholder database ID in `wrangler.toml`.
-3. Apply `migrations/0001_initial.sql`.
-4. Deploy the Worker with static assets.
-5. Verify `/health`, `/api/categories`, a manual refresh and persisted records after a new deployment.
+## Activate deployment
+A GitHub Actions deployment workflow is now included at `.github/workflows/deploy-cloudflare.yml`. It deploys only from `feature/cloudflare-migration`; it does not touch the Render service or the other branches.
+
+One-time Cloudflare setup:
+1. In the Cloudflare dashboard, open **Workers & Pages → D1 SQL Database → Create** and create a database named `elitetips-production`. Copy its database ID.
+2. Create a Cloudflare API token with account-level permissions **Workers Scripts: Edit**, **D1: Edit**, and **Account Settings: Read**. Limit it to the intended Cloudflare account.
+3. In GitHub, open this repository's **Settings → Secrets and variables → Actions → New repository secret** and add:
+   - `CLOUDFLARE_API_TOKEN` — the API token (never put it in source code or chat)
+   - `CLOUDFLARE_ACCOUNT_ID` — the Cloudflare account ID
+   - `D1_DATABASE_ID` — the ID of the D1 database created in step 1
+4. Push a change to the migration branch (or run **Actions → Deploy EliteTips to Cloudflare → Run workflow** once the workflow is available). The workflow injects the D1 ID into the runner's temporary checkout, applies migrations, then deploys the Worker and static assets.
+5. Verify `/health`, `/api/categories`, manual refresh and persistence after a subsequent deployment before considering a production cutover.
+
+The Cloudflare credentials and D1 ID are GitHub Actions secrets, not committed files. The deployment workflow cannot succeed until all three secrets exist.
 
 ## Important migration notes
 - No local SQLite database has been imported. The local database file is not in the Git repository; obtain it from the owner's machine if historical records must be retained.
