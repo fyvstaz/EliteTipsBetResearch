@@ -36,7 +36,7 @@ function render(){
  $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
- if(!rows.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>Try another category or period, clear your search, or refresh the feed.</p></div>';return}
+ if(!rows.length){const emptyMessage=state.source==="engine"?"No eligible upcoming fixtures or completed-score history for this category yet. Refresh the engine to rescan its inputs.":"Try another category or period, clear your search, or refresh the feed.";list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
  list.innerHTML=state.view==="list"?rows.map(renderListRow).join(""):state.view==="detail"?rows.map(renderDetail).join(""):rows.map(renderCard).join("");
 }
 async function loadPredictions(autoRefresh=false){
@@ -49,7 +49,7 @@ async function loadPredictions(autoRefresh=false){
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
-  if(!state.rows.length && autoRefresh && state.source==="elite" && state.day){await refreshFeed(false)}
+  if(!state.rows.length && autoRefresh && state.day){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   $("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
@@ -72,7 +72,7 @@ async function refreshFeed(showToast=true){
   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
  }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText()}
 }
-document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(false);}));
+document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(true);}));
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
  state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
