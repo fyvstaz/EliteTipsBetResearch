@@ -53,7 +53,21 @@ function normalizeDate(value){
  return parsed.getFullYear()+"-"+String(parsed.getMonth()+1).padStart(2,"0")+"-"+String(parsed.getDate()).padStart(2,"0")
 }
 function lagosToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
-function isFutureFixture(row,today=lagosToday()){const date=normalizeDate(row.match_date||row.coupon_date);if(!date||date<today)return false;if(date>today)return true;const kickoff=String(row.match_time||"").match(/^(\d{1,2}):(\d{2})/);if(!kickoff)return false;const now=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now}
+function previousCalendarDate(date){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)}
+function fixtureFeedDate(row,today=lagosToday()){
+ const matchDate=normalizeDate(row.match_date||row.coupon_date),couponDate=normalizeDate(row.coupon_date);
+ // Elite's daily coupon can be dated in Lagos while its match-date field is
+ // stored one calendar day earlier. Only correct this exact one-day mismatch
+ // for a still-pending fixture in today's coupon; never shift older results.
+ if(couponDate===today&&matchDate===previousCalendarDate(today)&&pendingStatus(row.status))return today;
+ return matchDate;
+}
+function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row,today)){
+ if(!dateOverride||dateOverride<today)return false;if(dateOverride>today)return true;
+ const kickoff=String(row.match_time||"").match(/^(\d{1,2}):(\d{2})/);if(!kickoff)return false;
+ const now=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
+ return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now;
+}
 async function fetchRows(filters){
  let rows=[],offset=0;
  for(let page=0;page<20;page++){
@@ -111,7 +125,7 @@ function normalizeFeedRow(row){
  const pending=pendingStatus(row.status),matchDate=normalizeDate(row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
  let result=pending?(pastPending?"unresolved":"pending"):settlement(row.selection,row.home_score,row.away_score);
  if(["won","lost","void"].includes(String(row.status||"").toLowerCase()))result=String(row.status).toLowerCase();
- return {...row,display_date:row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
+ return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
 function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
 function avg(values,def){return values.length?values.reduce((a,b)=>a+b,0)/values.length:def}
@@ -156,10 +170,17 @@ async function loadPredictions(autoRefresh=false){
   if(source==="elite"){
    const raw=await fetchRows({api_category:"eq."+category,api_day:"eq."+String(day)});
    const today=lagosToday();
-   const selected=raw.filter(row=>{const matchDate=normalizeDate(row.match_date||row.coupon_date);return day?(matchDate===today&&isFutureFixture(row,today)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today)});
+   // Enforce the selected category/period again in the client. This protects
+   // the UI from a stale or incorrectly scoped cache response.
+   const scoped=raw.filter(row=>String(row.api_category||"").trim()===category&&row.api_day===day);
+   const selected=scoped.filter(row=>{
+    if(day&&row.is_stale)return false;
+    const matchDate=fixtureFeedDate(row,today);
+    return day?(matchDate===today&&isFutureFixture(row,today,matchDate)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today);
+   }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const predictions=selected.map(normalizeFeedRow);
-   data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:""}
+   data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day&&category==="Daily 10+ Odds"&&scoped.length?"Daily 10+ Odds feed returned "+scoped.length+" coupon entries, but none remain upcoming in Lagos time. Check the displayed coupon date and kickoff times; past selections are intentionally excluded.":""}
   }else if(!day){
    data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
   }else{
