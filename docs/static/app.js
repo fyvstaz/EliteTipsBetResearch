@@ -127,7 +127,7 @@ async function loadPredictions(autoRefresh=false){
    const history=[],seenHistory=new Set();
    for(const r of histRaw){
     const date=normalizeDate(r.match_date||r.coupon_date),hs=Number(r.home_score),as=Number(r.away_score);
-    if(!date||date>=today||pendingStatus(r.status)||r.home_score===null||r.home_score===""||r.away_score===null||r.away_score===""||!Number.isFinite(hs)||!Number.isFinite(as)||category==="Basketball Tips"||category==="Tennis Tips")continue;
+    if(!date||date>=today||pendingStatus(r.status)||r.home_score===null||r.home_score===""||r.away_score===null||r.away_score===""||!Number.isFinite(hs)||!Number.isFinite(as)||r.api_category==="Basketball Tips"||r.api_category==="Tennis Tips")continue;
     const key=[String(r.league||"").toLowerCase(),String(r.home||"").toLowerCase(),String(r.away||"").toLowerCase(),date,String(r.home_score),String(r.away_score)].join("|");
     if(seenHistory.has(key))continue;seenHistory.add(key);history.push({home:r.home,away:r.away,league:r.league,home_score:hs,away_score:as,date})
    }
