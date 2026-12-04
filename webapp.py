@@ -26,7 +26,7 @@ def _normalize_feed_date(value):
     # ISO datetime/date values are common; try the date prefix first.
     candidates = [text_value[:10], text_value]
     # Nigerian feed dates are interpreted day-first before US month-first.
-    formats = ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
+    formats = ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
                "%m-%d-%Y", "%Y/%m/%d", "%d %b %Y", "%d %B %Y")
     for candidate in candidates:
         for date_format in formats:
@@ -92,14 +92,19 @@ def create_app():
             if row.get("api_category") != category or bool(row.get("api_day")) != day:
                 continue
             fixture_date = _normalize_feed_date(row.get("match_date") or row.get("coupon_date"))
-            # The upstream day flag is not sufficient: cached rows can outlive
-            # their date window. Enforce the actual calendar date at API boundary.
-            if fixture_date is None:
-                continue
-            if day and fixture_date != today:
-                continue
-            if not day and fixture_date >= today:
-                continue
+            coupon_date = _normalize_feed_date(row.get("coupon_date"))
+            # Elite's "day" flag identifies the coupon/feed date, not necessarily
+            # the fixture date. Some same-day coupons contain fixtures dated
+            # yesterday (or a future day). Filter the current feed by coupon date
+            # while retaining the real fixture date for display.
+            if day:
+                if coupon_date != today:
+                    continue
+            else:
+                # Historical view is bounded by actual fixture date; missing dates
+                # are excluded rather than surfaced as untrustworthy records.
+                if fixture_date is None or fixture_date >= today:
+                    continue
             selected.append(row)
         selected.sort(key=lambda row: (_normalize_feed_date(row.get("match_date") or row.get("coupon_date")) or date.min, str(row.get("match_time") or "")))
         fields = (
