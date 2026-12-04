@@ -36,7 +36,7 @@ function render(){
  $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
- if(!rows.length){const emptyMessage=state.source==="engine"?"No eligible upcoming fixtures or completed-score history for this category yet. Refresh the engine to rescan its inputs.":"Try another category or period, clear your search, or refresh the feed.";list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
+ if(!rows.length){const emptyMessage=state.source==="engine"?"No picks passed the engine’s historical-sample and 60% confidence checks. See the scan counts above; the engine will not invent predictions.":"Try another category or period, clear your search, or refresh the feed.";list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
  list.innerHTML=state.view==="list"?rows.map(renderListRow).join(""):state.view==="detail"?rows.map(renderDetail).join(""):rows.map(renderCard).join("");
 }
 const SUPABASE_URL="https://rtufztdnqehmttzrsded.supabase.co";
@@ -93,12 +93,13 @@ function normalizeFeedRow(row){
  if(["won","lost","void"].includes(String(row.status||"").toLowerCase()))result=String(row.status).toLowerCase();
  return {...row,display_date:row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
+function normalizeTeam(value){return String(value||"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
 function avg(values,def){return values.length?values.reduce((a,b)=>a+b,0)/values.length:def}
 function weighted(values,def,decay=.90){if(!values.length)return def;const weights=values.map((_,i)=>Math.pow(decay,i));return values.reduce((s,v,i)=>s+v*weights[i],0)/weights.reduce((a,b)=>a+b,0)}
 function modelMatch(history,home,away){
  const valid=history.filter(r=>Number.isFinite(Number(r.home_score))&&Number.isFinite(Number(r.away_score))&&r.home&&r.away).map(r=>({...r,home_score:Number(r.home_score),away_score:Number(r.away_score)})).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
  const leagueHome=Math.max(.2,avg(valid.map(m=>m.home_score),1.45)),leagueAway=Math.max(.2,avg(valid.map(m=>m.away_score),1.15));
- function teamRows(team,venue){return valid.filter(m=>venue==="home"?String(m.home).toLowerCase()===team.toLowerCase():String(m.away).toLowerCase()===team.toLowerCase()).slice(-12)}
+ function teamRows(team,venue){return valid.filter(m=>venue==="home"?normalizeTeam(m.home)===normalizeTeam(team):normalizeTeam(m.away)===normalizeTeam(team)).slice(-12)}
  function shrunk(rows,key,base){const sample=weighted(rows.map(m=>m[key]),base,.90),n=rows.length;return (sample*n+base*5)/(n+5)}
  const hr=teamRows(home,"home"),ar=teamRows(away,"away");
  const homeAttack=shrunk(hr,"home_score",leagueHome)/leagueHome,homeDefense=shrunk(hr,"away_score",leagueAway)/leagueAway;
@@ -136,26 +137,26 @@ async function loadPredictions(autoRefresh=false){
    for(const r of histRaw){
     const date=normalizeDate(r.match_date||r.coupon_date),hs=Number(r.home_score),as=Number(r.away_score);
     if(!date||date>=today||pendingStatus(r.status)||liveStatus(r.status)||r.home_score===null||r.home_score===""||r.away_score===null||r.away_score===""||!Number.isFinite(hs)||!Number.isFinite(as)||r.api_category==="Basketball Tips"||r.api_category==="Tennis Tips")continue;
-    const key=[String(r.league||"").toLowerCase(),String(r.home||"").toLowerCase(),String(r.away||"").toLowerCase(),date,String(r.home_score),String(r.away_score)].join("|");
+    const key=[normalizeTeam(r.league),normalizeTeam(r.home),normalizeTeam(r.away),date,String(r.home_score),String(r.away_score)].join("|");
     if(seenHistory.has(key))continue;seenHistory.add(key);history.push({home:r.home,away:r.away,league:r.league,home_score:hs,away_score:as,date})
    }
    const candidates=targets.filter(r=>isFutureFixture(r,today)&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)&&!liveStatus(r.status)).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
-   const predictions=[],seenTargets=new Set();
+   const predictions=[],seenTargets=new Set();let sampleQualified=0,confidenceQualified=0;
    for(const r of candidates){
     const date=normalizeDate(r.match_date||r.coupon_date);if(!date)continue;
-    const key=[String(r.home).toLowerCase(),String(r.away).toLowerCase(),date,String(r.match_time||"")].join("|");if(seenTargets.has(key))continue;seenTargets.add(key);
+    const key=[normalizeTeam(r.home),normalizeTeam(r.away),date,String(r.match_time||"")].join("|");if(seenTargets.has(key))continue;seenTargets.add(key);
     const league=String(r.league||"").trim().toLowerCase(),eligible=history.filter(h=>h.date<date&&(!league||String(h.league||"").trim().toLowerCase()===league));
     let model;try{model=modelMatch(eligible,String(r.home),String(r.away))}catch(e){continue}
     const best=model.top_probability_market;
-    if(best.confidence_percent<60||model.sample_quality!=="usable")continue;
+    if(model.sample_quality!=="usable")continue;sampleQualified++;if(best.confidence_percent<60)continue;confidenceQualified++;
     predictions.push({...r,display_date:r.match_date||r.coupon_date,selection:best.market+": "+best.selection,odds:String(best.fair_odds||"—"),status:"MODEL_ESTIMATE",result_status:"pending",result_label:"MODEL · "+best.confidence_percent.toFixed(1)+"%",score:null,is_stale:false,coupon_name:null,model_market:best.market,model_selection:best.selection,probability:best.probability,confidence_percent:best.confidence_percent,fair_odds:best.fair_odds,sample_quality:model.sample_quality,home_sample:model.home_sample,away_sample:model.away_sample,expected_home_goals:model.expected_home_goals,expected_away_goals:model.expected_away_goals,model:model.model,warning:model.warning})
    }
-   data={predictions,count:predictions.length,updated_at:targets.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:"Shadow mode only: showing model estimates at 60%+ probability with at least six home and away samples. Not validated for staking."}
+   data={predictions,count:predictions.length,updated_at:targets.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:`Shadow mode · ${candidates.length} upcoming fixtures scanned · ${history.length} deduplicated historical results · ${sampleQualified} passed the six-per-team sample gate · ${confidenceQualified} passed the 60% probability gate. ${predictions.length?"Model estimates shown;":"No qualifying model picks yet;"} no picks are fabricated. Not validated for staking.`}
   }
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
-  if(!state.rows.length&&autoRefresh&&state.day){await refreshFeed(false)}
+  if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   $("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
