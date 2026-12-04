@@ -28,6 +28,9 @@ class RemoteDatabase:
             raise RuntimeError(result["error"])
         return result
 
+    def health(self):
+        return self._call("health")
+
     def close(self):
         self.session.close()
 
