@@ -197,7 +197,7 @@ async function loadPredictions(autoRefresh=false){
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const predictions=dedupeFeedRows(selected).map(normalizeFeedRow);
-   data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day&&category==="Daily 10+ Odds"&&scoped.length?"Daily 10+ Odds feed returned "+scoped.length+" coupon entries, but none remain upcoming in Lagos time. Check the displayed coupon date and kickoff times; past selections are intentionally excluded.":""}
+   data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
   }else if(!day){
    data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
   }else{
@@ -261,13 +261,13 @@ async function refreshFeed(showToast=true){
   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
  }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText()}
 }
-document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;state.day=true;document.querySelectorAll(".mode-btn").forEach(item=>{const active=item.dataset.day==="true";item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(true);}));
+document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;state.day=true;document.querySelectorAll(".mode-btn").forEach(item=>{const active=item.dataset.day==="true";item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(false);}));
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
  document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
- state.category=button.dataset.category;$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
+ state.category=button.dataset.category;$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("searchInput").value="";loadPredictions(false);
 }));
 document.querySelectorAll(".mode-btn").forEach(button=>button.addEventListener("click",()=>{
- state.day=button.dataset.day==="true";document.querySelectorAll(".mode-btn").forEach(item=>{const active=(item.dataset.day==="true")===state.day;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});loadPredictions(true);
+ state.day=button.dataset.day==="true";document.querySelectorAll(".mode-btn").forEach(item=>{const active=(item.dataset.day==="true")===state.day;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});loadPredictions(false);
 }));
 document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("click",()=>{
  state.view=button.dataset.view;
