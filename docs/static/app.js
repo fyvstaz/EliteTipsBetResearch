@@ -141,9 +141,10 @@ async function loadPredictions(autoRefresh=false){
     const league=String(r.league||"").trim().toLowerCase(),eligible=history.filter(h=>h.date<date&&(!league||String(h.league||"").trim().toLowerCase()===league));
     let model;try{model=modelMatch(eligible,String(r.home),String(r.away))}catch(e){continue}
     const best=model.top_probability_market;
+    if(best.confidence_percent<60||model.sample_quality!=="usable")continue;
     predictions.push({...r,display_date:r.match_date||r.coupon_date,selection:best.market+": "+best.selection,odds:String(best.fair_odds||"—"),status:"MODEL_ESTIMATE",result_status:"pending",result_label:"MODEL · "+best.confidence_percent.toFixed(1)+"%",score:null,is_stale:false,coupon_name:null,model_market:best.market,model_selection:best.selection,probability:best.probability,confidence_percent:best.confidence_percent,fair_odds:best.fair_odds,sample_quality:model.sample_quality,home_sample:model.home_sample,away_sample:model.away_sample,expected_home_goals:model.expected_home_goals,expected_away_goals:model.expected_away_goals,model:model.model,warning:model.warning})
    }
-   data={predictions,count:predictions.length,updated_at:targets.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:"Experimental independent model. Fixture candidates come from Elite feed; outputs are estimates, not guarantees."}
+   data={predictions,count:predictions.length,updated_at:targets.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:"Shadow mode only: showing model estimates at 60%+ probability with at least six home and away samples. Not validated for staking."}
   }
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
