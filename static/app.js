@@ -48,7 +48,7 @@ function normalizeDate(value){
  const s=String(value||"").trim();if(!s)return "";
  const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(iso)return iso[1]+"-"+iso[2]+"-"+iso[3];
  let m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
- if(m){let d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]);if(d>12)return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
+ if(m){let first=Number(m[1]),second=Number(m[2]),y=Number(m[3]);const dayFirst=s.includes(".")||first>12;const d=dayFirst?first:second,mo=dayFirst?second:first;if(mo<1||mo>12||d<1||d>31)return "";return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
  const parsed=new Date(s);if(Number.isNaN(parsed.getTime()))return "";
  return parsed.getFullYear()+"-"+String(parsed.getMonth()+1).padStart(2,"0")+"-"+String(parsed.getDate()).padStart(2,"0")
 }
@@ -65,7 +65,8 @@ async function fetchRows(filters){
  }
  return rows
 }
-function pendingStatus(value){const s=String(value||"").toLowerCase();return s.includes("dca7ade1-99e5-4ac4-8e74-f4cffe2b387b")||["pending","upcoming","live","in progress","not settled"].some(x=>s.includes(x))}
+function liveStatus(value){const s=String(value||"").toLowerCase();return /\\b(live|in[-\\s]?play|in progress|half[-\\s]?time|halftime|extra time|penalt(?:y|ies)|first half|second half|1st half|2nd half)\\b/.test(s)||/\\/(?:live|inplay|in-play|playing)(?:[./?]|$)/.test(s)}
+function pendingStatus(value){const s=String(value||"").toLowerCase();return s.includes("dca7ade1-99e5-4ac4-8e74-f4cffe2b387b")||["pending","upcoming","not started","scheduled","not settled"].some(x=>s.includes(x))}
 function settlement(selection,hs0,as0){
  const hs=Number(hs0),as=Number(as0),m=String(selection||"").trim().toLowerCase();if(!m||!Number.isFinite(hs)||!Number.isFinite(as))return "unresolved";
  if(/cancel|postpone|void|refund/.test(m))return "void";
@@ -113,7 +114,7 @@ async function loadPredictions(autoRefresh=false){
   if(source==="elite"){
    const raw=await fetchRows({api_category:"eq."+category,api_day:"eq."+String(day)});
    const today=lagosToday();
-   const selected=raw.filter(row=>day?normalizeDate(row.coupon_date)===today:(normalizeDate(row.match_date||row.coupon_date)!==""&&normalizeDate(row.match_date||row.coupon_date)<today));
+   const selected=raw.filter(row=>{const matchDate=normalizeDate(row.match_date||row.coupon_date);return day?(normalizeDate(row.coupon_date)===today&&matchDate>=today&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today)});
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const predictions=selected.map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:""}
@@ -127,11 +128,11 @@ async function loadPredictions(autoRefresh=false){
    const history=[],seenHistory=new Set();
    for(const r of histRaw){
     const date=normalizeDate(r.match_date||r.coupon_date),hs=Number(r.home_score),as=Number(r.away_score);
-    if(!date||date>=today||pendingStatus(r.status)||r.home_score===null||r.home_score===""||r.away_score===null||r.away_score===""||!Number.isFinite(hs)||!Number.isFinite(as)||r.api_category==="Basketball Tips"||r.api_category==="Tennis Tips")continue;
+    if(!date||date>=today||pendingStatus(r.status)||liveStatus(r.status)||r.home_score===null||r.home_score===""||r.away_score===null||r.away_score===""||!Number.isFinite(hs)||!Number.isFinite(as)||r.api_category==="Basketball Tips"||r.api_category==="Tennis Tips")continue;
     const key=[String(r.league||"").toLowerCase(),String(r.home||"").toLowerCase(),String(r.away||"").toLowerCase(),date,String(r.home_score),String(r.away_score)].join("|");
     if(seenHistory.has(key))continue;seenHistory.add(key);history.push({home:r.home,away:r.away,league:r.league,home_score:hs,away_score:as,date})
    }
-   const candidates=targets.filter(r=>normalizeDate(r.match_date||r.coupon_date)>=today&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
+   const candidates=targets.filter(r=>normalizeDate(r.match_date||r.coupon_date)>=today&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)&&!liveStatus(r.status)).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const predictions=[],seenTargets=new Set();
    for(const r of candidates){
     const date=normalizeDate(r.match_date||r.coupon_date);if(!date)continue;
