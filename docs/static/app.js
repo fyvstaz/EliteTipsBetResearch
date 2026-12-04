@@ -1,3 +1,4 @@
+// Production build 20261204-25
 // Production build 20261204-24
 // Production build 20261204-23
 // Production build 20261204-22
@@ -47,7 +48,8 @@ function render(){
  $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
  $("visibleCount").textContent=rows.length+" PICKS";
  $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · "+state.category+(state.day?" · Today":" · Previous results"))+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
- $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
+ const winCount=state.rows.filter(row=>row.result_status==="won").length,lossCount=state.rows.filter(row=>row.result_status==="lost").length,voidCount=state.rows.filter(row=>row.result_status==="void").length,unresolvedCount=Math.max(0,state.rows.length-winCount-lossCount-voidCount);
+ $("feedHint").textContent=state.notice||(state.rows.length?(state.day?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:`VERIFIED RESULTS: ${winCount} WON · ${lossCount} LOST · ${voidCount} VOID · ${unresolvedCount} awaiting a verified final score`):"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
  if(!rows.length&&state.loading){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>Loading predictions</h3><p>'+escapeHtml(state.notice||"Fetching the selected feed…")+'</p></div>';return}
