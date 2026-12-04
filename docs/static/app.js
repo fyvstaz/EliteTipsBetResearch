@@ -1,0 +1,185 @@
+const state={category:"Low Risk Tips",day:true,rows:[],view:"card",source:"elite",notice:"",loadVersion:0};
+const $=id=>document.getElementById(id);
+const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
+function dateLabel(date,time){if(date===null||date===undefined||String(date).trim()==="")return "DATE UNAVAILABLE";const dateText=String(date).trim(),timeText=String(time||"").trim();const dateOnly=dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/),clock=timeText.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);let parsed;if(dateOnly&&(!timeText||clock)){parsed=new Date(Number(dateOnly[1]),Number(dateOnly[2])-1,Number(dateOnly[3]),clock?Number(clock[1]):0,clock?Number(clock[2]):0,clock&&clock[3]?Number(clock[3]):0)}else{parsed=new Date([dateText,timeText].filter(Boolean).join(" "))}if(Number.isNaN(parsed.getTime()))return [dateText,timeText].filter(Boolean).join(" · ");const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(timeText?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
+function outcomeMarkup(row){return '<span class="outcome-badge outcome-'+escapeHtml(row.result_status||"unresolved")+'">'+escapeHtml(row.result_label||"RESULT UNAVAILABLE")+'</span>'+(row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':"")}
+function renderCard(row){return `<article class="prediction-card">
+  <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
+  <div class="teams"><div class="team team-home">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team team-away">${escapeHtml(row.away||"Away team")}</div></div>
+  <div class="outcome-row">${outcomeMarkup(row)}</div>
+  <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div></div>
+  ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}
+  ${row.model?'<div class="coupon-line">Experimental · sample '+escapeHtml(row.sample_quality)+' · xG '+escapeHtml(row.expected_home_goals)+'–'+escapeHtml(row.expected_away_goals)+'</div>':""}
+ </article>`}
+function renderListRow(row){return `<article class="prediction-list-row">
+  <div class="list-match"><span class="list-teams"><span class="team-home">${escapeHtml(row.home||"Home team")}</span> <i>vs</i> <span class="team-away">${escapeHtml(row.away||"Away team")}</span></span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
+  <div class="list-pick"><span class="selection-label">PREDICTION</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong></div>
+  <div class="list-result">${outcomeMarkup(row)}${row.is_stale?'<span class="stale-chip">STALE</span>':""}</div>
+  <div class="list-odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>ODDS</small></div>
+ </article>`}
+function renderDetail(row,index){return `<article class="detail-card">
+  <div class="detail-heading"><span class="detail-index">MATCH ${String(index+1).padStart(2,"0")}</span><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
+  <div class="detail-teams"><div><span class="detail-team-label">HOME</span><strong class="team-home">${escapeHtml(row.home||"Home team")}</strong></div><span class="detail-versus">VS</span><div><span class="detail-team-label">AWAY</span><strong class="team-away">${escapeHtml(row.away||"Away team")}</strong></div></div>
+  <div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong></div><div><span class="selection-label">${row.model?"FAIR ODDS":"ODDS"}</span><strong>${escapeHtml(row.odds||"—")}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">${row.model?"EXPECTED GOALS (xG)":"FINAL SCORE"}</span><strong>${row.model?escapeHtml(row.expected_home_goals+" – "+row.expected_away_goals):escapeHtml(row.score||"Not available")}</strong></div></div>
+  <div class="detail-footer"><span>${row.coupon_name?'Coupon: '+escapeHtml(row.coupon_name):"Coupon information unavailable"}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':row.model?'<span class="current-chip">MODEL OUTPUT · EXPERIMENTAL</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
+ </article>`}
+function render(){
+ const query=$("searchInput").value.trim().toLowerCase();
+ const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name,row.display_date,row.match_date,row.coupon_date,row.result_label].some(v=>String(v??"").toLowerCase().includes(query)));
+ $("pickCount").textContent=state.rows.length.toLocaleString();
+ $("fixtureCount").textContent=new Set(state.rows.map(r=>r.match_id?"id:"+r.match_id:[r.home,r.away,r.display_date||r.match_date||r.coupon_date].join("|"))).size.toLocaleString();
+ $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
+ $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
+ $("visibleCount").textContent=rows.length+" PICKS";
+ $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · "):"Experimental model · "+(state.day?"Current fixtures · ":"Model archive · "))+state.category+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
+ $("feedHint").textContent=state.notice||(state.rows.length?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:"No saved predictions yet");
+ const list=$("predictionList");
+ list.className="prediction-list view-"+state.view;
+ if(!rows.length){const emptyMessage=state.source==="engine"?"No eligible upcoming fixtures or completed-score history for this category yet. Refresh the engine to rescan its inputs.":"Try another category or period, clear your search, or refresh the feed.";list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
+ list.innerHTML=state.view==="list"?rows.map(renderListRow).join(""):state.view==="detail"?rows.map(renderDetail).join(""):rows.map(renderCard).join("");
+}
+const SUPABASE_URL="https://rtufztdnqehmttzrsded.supabase.co";
+const SUPABASE_PUBLIC_KEY="sb_publishable_pJHkwxJZTkhm7CglOTPDwA_MSX_MRg0";
+const SUPABASE_ANON_JWT="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0ufztdnqehmttzrsdedIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzY5NzUsImV4cCI6MjExMTk1Mjk3NX0.qubmWKiq8ee0oimNty80F3kSqzPW1uYIOKpIdzkRY98";
+const PUBLIC_COLUMNS="id,category,api_category,coupon_id,coupon_name,coupon_date,match_id,home,away,league,match_date,match_time,selection,odds,status,home_score,away_score,api_page,api_day,retrieved_at,last_seen_at,is_stale";
+function apiHeaders(){return {apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_ANON_JWT,Accept:"application/json"}}
+function normalizeDate(value){
+ const s=String(value||"").trim();if(!s)return "";
+ const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(iso)return iso[1]+"-"+iso[2]+"-"+iso[3];
+ let m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+ if(m){let d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]);if(d>12)return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
+ const parsed=new Date(s);if(Number.isNaN(parsed.getTime()))return "";
+ return parsed.getFullYear()+"-"+String(parsed.getMonth()+1).padStart(2,"0")+"-"+String(parsed.getDate()).padStart(2,"0")
+}
+function lagosToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
+async function fetchRows(filters){
+ let rows=[],offset=0;
+ for(let page=0;page<10;page++){
+  const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",order:"match_date.asc"});
+  Object.entries(filters).forEach(([k,v])=>params.set(k,v));
+  const url=SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?"+params.toString();
+  const response=await fetch(url,{headers:{...apiHeaders(),Range:offset+"-"+(offset+999),"Range-Unit":"items"}});
+  if(!response.ok)throw new Error("Supabase data read failed ("+response.status+")");
+  const batch=await response.json();rows.push(...batch);if(batch.length<1000)break;offset+=1000;
+ }
+ return rows
+}
+function pendingStatus(value){const s=String(value||"").toLowerCase();return s.includes("dca7ade1-99e5-4ac4-8e74-f4cffe2b387b")||["pending","upcoming","live","in progress","not settled"].some(x=>s.includes(x))}
+function settlement(selection,hs0,as0){
+ const hs=Number(hs0),as=Number(as0),m=String(selection||"").trim().toLowerCase();if(!m||!Number.isFinite(hs)||!Number.isFinite(as))return "unresolved";
+ if(/cancel|postpone|void|refund/.test(m))return "void";
+ let x=m.match(/over\s*(\d+(?:\.\d+)?)/);if(x){const t=Number(x[1]),total=hs+as;if((t*2)%1)return "unresolved";if(total===t&&Number.isInteger(t))return "void";return total>t?"won":"lost"}
+ x=m.match(/under\s*(\d+(?:\.\d+)?)/);if(x){const t=Number(x[1]),total=hs+as;if((t*2)%1)return "unresolved";if(total===t&&Number.isInteger(t))return "void";return total<t?"won":"lost"}
+ if(m.includes("double chance")||["1x","x2","12"].includes(m)){if(m.includes("1x")||m.includes("home or draw"))return hs>=as?"won":"lost";if(m.includes("x2")||m.includes("draw or away"))return as>=hs?"won":"lost";if(m.includes("12")||m.includes("home or away"))return hs!==as?"won":"lost"}
+ if(m.includes("both team")||m.includes("btts")||m==="gg"||m==="ng"){const yes=hs>0&&as>0;const no=m==="ng"||/\b(no|not)\b/.test(m);return yes!==no?"won":"lost"}
+ if(m==="1"||m==="home"||m==="home win"||m.startsWith("1 ")||m.includes("home wins"))return hs>as?"won":"lost";
+ if(m==="2"||m==="away"||m==="away win"||m.startsWith("2 ")||m.includes("away wins")||m.includes("visitor wins"))return as>hs?"won":"lost";
+ if(m==="x"||m==="draw")return hs===as?"won":"lost";
+ x=m.match(/correct score.*?(\d+)\s*[-:]\s*(\d+)/);if(x)return hs===Number(x[1])&&as===Number(x[2])?"won":"lost";
+ return "unresolved"
+}
+function normalizeFeedRow(row){
+ const pending=pendingStatus(row.status),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
+ let result=pending?"pending":settlement(row.selection,row.home_score,row.away_score);
+ if(["won","lost","void"].includes(String(row.status||"").toLowerCase()))result=String(row.status).toLowerCase();
+ return {...row,display_date:row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
+}
+function avg(values,def){return values.length?values.reduce((a,b)=>a+b,0)/values.length:def}
+function weighted(values,def,decay=.90){if(!values.length)return def;const weights=values.map((_,i)=>Math.pow(decay,i));return values.reduce((s,v,i)=>s+v*weights[i],0)/weights.reduce((a,b)=>a+b,0)}
+function modelMatch(history,home,away){
+ const valid=history.filter(r=>Number.isFinite(Number(r.home_score))&&Number.isFinite(Number(r.away_score))&&r.home&&r.away).map(r=>({...r,home_score:Number(r.home_score),away_score:Number(r.away_score)})).sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+ const leagueHome=Math.max(.2,avg(valid.map(m=>m.home_score),1.45)),leagueAway=Math.max(.2,avg(valid.map(m=>m.away_score),1.15));
+ function teamRows(team,venue){return valid.filter(m=>venue==="home"?String(m.home).toLowerCase()===team.toLowerCase():String(m.away).toLowerCase()===team.toLowerCase()).slice(-12)}
+ function shrunk(rows,key,base){const sample=weighted(rows.map(m=>m[key]),base,.90),n=rows.length;return (sample*n+base*5)/(n+5)}
+ const hr=teamRows(home,"home"),ar=teamRows(away,"away");
+ const homeAttack=shrunk(hr,"home_score",leagueHome)/leagueHome,homeDefense=shrunk(hr,"away_score",leagueAway)/leagueAway;
+ const awayAttack=shrunk(ar,"away_score",leagueAway)/leagueAway,awayDefense=shrunk(ar,"home_score",leagueHome)/leagueHome;
+ const eh=Math.max(.05,Math.min(5,leagueHome*homeAttack*awayDefense)),ea=Math.max(.05,Math.min(5,leagueAway*awayAttack*homeDefense));
+ function poisson(lam){lam=Math.max(.01,Math.min(8,lam));let p=[Math.exp(-lam)];for(let k=1;k<=10;k++)p.push(p[k-1]*lam/k);p[10]+=Math.max(0,1-p.reduce((a,b)=>a+b,0));return p}
+ const ph=poisson(eh),pa=poisson(ea),grid=ph.map((h,i)=>pa.map((a,j)=>h*a));
+ let hw=0,draw=0,btts=0,over=0,best=[0,0,0];
+ for(let h=0;h<=10;h++)for(let a=0;a<=10;a++){const p=grid[h][a];if(h>a)hw+=p;else if(h===a)draw+=p;if(h>0&&a>0)btts+=p;if(h+a>=3)over+=p;if(p>best[0])best=[p,h,a]}
+ const aw=Math.max(0,1-hw-draw);
+ const markets=[["1X2","Home",hw],["1X2","Draw",draw],["1X2","Away",aw],["Double Chance","1X",hw+draw],["Double Chance","X2",aw+draw],["Double Chance","12",hw+aw],["Goals","Over 2.5",over],["Goals","Under 2.5",1-over],["BTTS","Yes",btts],["BTTS","No",1-btts],["Correct Score",best[1]+"-"+best[2],best[0]]].map(m=>({market:m[0],selection:m[1],probability:Math.max(0,Math.min(1,m[2])),fair_odds:m[2]>0?Math.round(1/m[2]*1000)/1000:null,confidence_percent:Math.round(m[2]*10000)/100})).sort((a,b)=>b.probability-a.probability);
+ const samples=Math.min(hr.length,ar.length),quality=samples<3?"insufficient":samples<6?"limited":"usable";
+ return {expected_home_goals:Math.round(eh*10000)/10000,expected_away_goals:Math.round(ea*10000)/10000,home_sample:hr.length,away_sample:ar.length,sample_quality:quality,markets,top_probability_market:markets[0],model:"venue-split weighted Poisson with league shrinkage",warning:"Model estimates are not guarantees; validate through time-ordered backtesting before staking."}
+}
+async function loadPredictions(autoRefresh=false){
+ const version=++state.loadVersion,category=state.category,day=state.day,source=state.source;
+ $("feedStatus").textContent="Loading";$("feedStatus").className="status-ready";
+ try{
+  let data;
+  if(source==="elite"){
+   const raw=await fetchRows({api_category:"eq."+category,api_day:"eq."+String(day)});
+   const today=lagosToday();
+   const selected=raw.filter(row=>day?normalizeDate(row.coupon_date)===today:(normalizeDate(row.match_date||row.coupon_date)!==""&&normalizeDate(row.match_date||row.coupon_date)<today));
+   selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
+   const predictions=selected.map(normalizeFeedRow);
+   data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:""}
+  }else if(!day){
+   data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
+  }else if(category==="Basketball Tips"||category==="Tennis Tips"){
+   data={predictions:[],count:0,updated_at:null,notice:"The independent model is currently football-only."}
+  }else{
+   const [targets,histRaw]=await Promise.all([fetchRows({api_category:"eq."+category,api_day:"eq.true"}),fetchRows({api_day:"eq.false"})]);
+   const today=lagosToday();
+   const history=[],seenHistory=new Set();
+   for(const r of histRaw){
+    const date=normalizeDate(r.match_date||r.coupon_date),hs=Number(r.home_score),as=Number(r.away_score);
+    if(!date||date>=today||pendingStatus(r.status)||r.home_score===null||r.home_score===""||r.away_score===null||r.away_score===""||!Number.isFinite(hs)||!Number.isFinite(as)||category==="Basketball Tips"||category==="Tennis Tips")continue;
+    const key=[String(r.league||"").toLowerCase(),String(r.home||"").toLowerCase(),String(r.away||"").toLowerCase(),date,String(r.home_score),String(r.away_score)].join("|");
+    if(seenHistory.has(key))continue;seenHistory.add(key);history.push({home:r.home,away:r.away,league:r.league,home_score:hs,away_score:as,date})
+   }
+   const candidates=targets.filter(r=>normalizeDate(r.match_date||r.coupon_date)>=today&&r.home&&r.away&&!r.is_stale&&pendingStatus(r.status)).sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
+   const predictions=[],seenTargets=new Set();
+   for(const r of candidates){
+    const date=normalizeDate(r.match_date||r.coupon_date);if(!date)continue;
+    const key=[String(r.home).toLowerCase(),String(r.away).toLowerCase(),date,String(r.match_time||"")].join("|");if(seenTargets.has(key))continue;seenTargets.add(key);
+    const league=String(r.league||"").trim().toLowerCase(),eligible=history.filter(h=>h.date<date&&(!league||String(h.league||"").trim().toLowerCase()===league));
+    let model;try{model=modelMatch(eligible,String(r.home),String(r.away))}catch(e){continue}
+    const best=model.top_probability_market;
+    predictions.push({...r,display_date:r.match_date||r.coupon_date,selection:best.market+": "+best.selection,odds:String(best.fair_odds||"—"),status:"MODEL_ESTIMATE",result_status:"pending",result_label:"MODEL · "+best.confidence_percent.toFixed(1)+"%",score:null,is_stale:false,coupon_name:null,model_market:best.market,model_selection:best.selection,probability:best.probability,confidence_percent:best.confidence_percent,fair_odds:best.fair_odds,sample_quality:model.sample_quality,home_sample:model.home_sample,away_sample:model.away_sample,expected_home_goals:model.expected_home_goals,expected_away_goals:model.expected_away_goals,model:model.model,warning:model.warning})
+   }
+   data={predictions,count:predictions.length,updated_at:targets.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:"Experimental independent model. Fixture candidates come from Elite feed; outputs are estimates, not guarantees."}
+  }
+  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
+  state.rows=data.predictions||[];state.notice=data.notice||"";$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
+  $("feedStatus").textContent=state.rows.length?"Saved data":"No data";render();
+  if(!state.rows.length&&autoRefresh&&state.day){await refreshFeed(false)}
+ }catch(error){
+  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
+  $("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
+ }
+}
+function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Refresh feed"}
+async function refreshFeed(showToast=true){
+ const button=$("refreshBtn");const category=state.category,day=state.day,source=state.source;
+ button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
+ try{
+  const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({category,day})});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Supabase refresh failed");
+  if(category!==state.category||day!==state.day)return;
+  await loadPredictions(false);
+  if(showToast)toast(source==="engine"?"Our Engine recalculated from Supabase-refreshed fixtures · "+(data.result.records||0)+" feed records synced":"Supabase feed refreshed · "+(data.result.records||0)+" records retrieved");
+ }catch(error){
+  if(category!==state.category||day!==state.day)return;
+  $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
+ }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText()}
+}
+document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(true);}));
+document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
+ document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
+ state.category=button.dataset.category;$("pageTitle").textContent=state.category;$("crumbCategory").textContent=state.category.toUpperCase();$("searchInput").value="";loadPredictions(true);
+}));
+document.querySelectorAll(".mode-btn").forEach(button=>button.addEventListener("click",()=>{
+ state.day=button.dataset.day==="true";document.querySelectorAll(".mode-btn").forEach(item=>{const active=(item.dataset.day==="true")===state.day;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});loadPredictions(true);
+}));
+document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("click",()=>{
+ state.view=button.dataset.view;
+ document.querySelectorAll(".view-btn").forEach(item=>{const active=item.dataset.view===state.view;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});
+ render();
+}));
+$("refreshBtn").addEventListener("click",()=>refreshFeed());
+$("searchInput").addEventListener("input",render);
+loadPredictions(true);
