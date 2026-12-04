@@ -1,3 +1,4 @@
+// Production build 20261204-27
 // Production build 20261204-25
 // Production build 20261204-24
 // Production build 20261204-23
@@ -354,7 +355,7 @@ async function loadPredictions(autoRefresh=false){
     const entries=evaluated.map(item=>{const picks=item.qualified.filter(p=>p.market!=="Double Chance"&&p.market!=="Correct Score"&&p.fair_odds>=1.25&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);return picks.length?{item,pick:picks[0]}:null}).filter(Boolean).sort((a,b)=>b.pick.confidence_percent-a.pick.confidence_percent);
     let product=1,chosen=[];for(const entry of entries){if(chosen.length>=10||product>=10)break;chosen.push(entry);product*=entry.pick.fair_odds}
     if(product>=10){for(const entry of chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="OUR ENGINE · MODEL FAIR-ODDS 10+";row.coupon_total_odds=Math.round(product*1000)/1000;predictions.push(row)}}
-    else categoryReason="Not enough independent fixtures currently pass the six-match and 60% gates to build a model fair-odds accumulator of 10+. No thresholds were relaxed.";
+    else categoryReason="Daily 10+ not published: "+chosen.length+" independent legs qualify and their combined model fair odds are "+product.toFixed(3)+" (minimum 10.000). "+(entries.length-chosen.length)+" additional qualifying legs were available after the accumulator limit. The six-match and 60% gates remain unchanged.";
    }else if(category==="Low Risk Tips"){
     for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Double Chance").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
     if(!predictions.length)categoryReason="No Double Chance selections currently meet the six-match and 60% gates.";
@@ -363,14 +364,14 @@ async function loadPredictions(autoRefresh=false){
     if(!predictions.length)categoryReason="No 1X2 or goals-market selections currently meet the six-match and 60% gates.";
    }else if(category==="Football VIP"){
     for(const item of evaluated){const picks=item.qualified.filter(p=>p.market==="BTTS"&&p.fair_odds>=1.30&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);if(picks[0])predictions.push(asPrediction(item,picks[0]))}
-    if(!predictions.length)categoryReason="No alternative 1X2 or BTTS selections currently meet the six-match and 60% gates.";
+    if(!predictions.length)categoryReason="No BTTS selection in the 1.30–1.6667 fair-odds range currently meets the six-match and 60% gates.";
    }else if(category==="Correct Score VIP"){
     for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Correct Score").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
-    if(!predictions.length)categoryReason="Correct-score probabilities did not reach the required 60% confidence threshold. The engine will not invent high-confidence scorelines.";
+    if(!predictions.length)categoryReason="No exact-score probability reached 60%. Exact-score outcomes are low-probability events under this model, so this section stays empty rather than publishing an unsupported confidence claim.";
    }else if(category==="Big Risk Big Money"){
-    categoryReason="High-risk selections require probabilities below 50% (fair odds above 2.00), which conflicts with the engine's mandatory 60% confidence floor. No picks are published until that policy is changed.";
+    categoryReason="No picks by design: odds above 2.00 imply probability below 50%, which conflicts with the non-negotiable 60% confidence floor. The engine will not weaken that gate to fill this section.";
    }else if(category==="Basketball Tips"||category==="Tennis Tips"){
-    categoryReason="The independent engine currently has an ESPN soccer pipeline only. This sport is not supported, so football picks are never copied into this category.";
+    categoryReason="No picks by design: the independent engine has a verified soccer data pipeline only. Basketball and tennis require separate sport-specific history and settlement pipelines; football predictions are never copied into this section.";
    }else{
     for(const item of evaluated){const pick=item.qualified.sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
     if(!predictions.length)categoryReason="No fixture passed the six-match and 60% confidence gates.";
