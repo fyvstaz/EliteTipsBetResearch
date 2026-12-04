@@ -53,6 +53,9 @@ def load_config():
 
 
 def get_db():
+    if os.environ.get("ELITE_STORAGE_BRIDGE_URL") and os.environ.get("ELITE_STORAGE_TOKEN"):
+        from remote_database import RemoteDatabase
+        return RemoteDatabase()
     return Database(ROOT / "data" / "database" / "research.sqlite")
 
 
