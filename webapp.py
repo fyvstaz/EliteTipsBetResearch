@@ -195,6 +195,35 @@ def create_app():
             })
         return jsonify({"source": "Our Engine", "category": category, "day": True, "count": len(clean), "updated_at": latest, "predictions": clean, "notice": "Experimental independent model. Fixture candidates come from the current feed; picks are estimates, not guarantees."})
 
+    @app.post("/api/refresh-scheduled")
+    def refresh_scheduled():
+        # Private scheduler endpoint: never expose the feed refresh token to the browser.
+        expected = os.environ.get("ELITE_REFRESH_TOKEN", "")
+        supplied = request.headers.get("X-Refresh-Token", "")
+        import hmac
+        if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            return jsonify({"error": "Unauthorized"}), 401
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "A JSON object is required"}), 400
+        category = payload.get("category")
+        day = payload.get("day")
+        if category not in config["categories"] or not isinstance(day, bool):
+            return jsonify({"error": "A configured category and boolean day are required"}), 400
+        db = get_db()
+        try:
+            extractor = Extractor(config, db, ROOT / "data" / "raw", ROOT / "logs")
+            # Scheduled full-feed collection gets a deeper page budget than a UI refresh.
+            result = extractor.extract_category(category, day, max_pages=min(int(config.get("scheduled_max_pages", 20)), 50))
+        except Exception as exc:
+            app.logger.exception("Scheduled prediction refresh failed")
+            return jsonify({"error": f"Refresh failed: {type(exc).__name__}: {exc}"}), 502
+        finally:
+            db.close()
+        if result.get("failed_pages") or not result.get("completed"):
+            return jsonify({"error": "Scheduled upstream refresh incomplete; no reconciliation performed.", "result": result}), 502
+        return jsonify({"message": "Scheduled refresh completed", "result": result})
+
     @app.post("/api/refresh")
     def refresh():
         payload = request.get_json(silent=True)
