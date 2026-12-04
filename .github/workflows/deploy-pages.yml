@@ -3,40 +3,47 @@ name: Deploy Elite Tips Supabase frontend to GitHub Pages
 on:
   push:
     branches:
-      - feature/supabase-migration
+      - main
     paths:
       - "docs/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: pages-staging
+  group: pages-production
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate frontend JavaScript and static files
+        run: |
+          node --check docs/static/app.js
+          test -s docs/index.html
+          test -s docs/static/styles.css
+          test -s docs/static/app.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Validate frontend JavaScript and static files
-        run: node --check docs/static/app.js && test -f docs/index.html && test -f docs/static/styles.css
       - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: docs
-      - name: Deploy
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
