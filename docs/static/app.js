@@ -1,3 +1,4 @@
+// Production build 20261204-31
 // Production build 20261204-30
 // Production build 20261204-29
 // Production build 20261204-28
@@ -29,7 +30,7 @@ function renderCard(row){return `<article class="prediction-card">
   <div class="outcome-row">${outcomeMarkup(row)}</div>
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>${row.model?"FAIR ODDS":"ODDS"}</small></div></div>
   ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}${row.coupon_total_odds?'<div class="coupon-line">Combined model fair odds: '+escapeHtml(row.coupon_total_odds)+' · Not bookmaker odds</div>':""}
-  ${row.model?'<div class="coupon-line">Experimental · H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample)+' samples · '+(row.league==="ATP Tour"||row.league==="WTA Tour"?"player-form history":(row.league==="NBA"||row.league==="WNBA"?"expected points ":"xG ")+escapeHtml(row.expected_home_goals)+"–"+escapeHtml(row.expected_away_goals))+' · ''+escapeHtml(row.history_source||"ESPN")+' history</div>':""}
+  ${row.model?'<div class="coupon-line">Experimental · H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample)+' samples · '+(row.league==="ATP Tour"||row.league==="WTA Tour"?"player-form history":(row.league==="NBA"||row.league==="WNBA"?"expected points ":"xG ")+escapeHtml(row.expected_home_goals)+"–"+escapeHtml(row.expected_away_goals))+' · '+escapeHtml(row.history_source||"ESPN")+' history</div>':""}
  </article>`}
 function renderListRow(row){return `<article class="prediction-list-row">
   <div class="list-match"><span class="list-teams"><span class="team-home">${escapeHtml(row.home||"Home team")}</span> <i>vs</i> <span class="team-away">${escapeHtml(row.away||"Away team")}</span></span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
