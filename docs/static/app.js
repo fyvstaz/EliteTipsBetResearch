@@ -128,6 +128,18 @@ function normalizeFeedRow(row){
  return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:({won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"})[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
 function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
+function dedupeFeedRows(rows){
+ const unique=new Map();
+ for(const row of rows){
+  const fixture=String(row.match_id||[normalizeTeam(row.home),normalizeTeam(row.away),normalizeDate(row.match_date||row.coupon_date)].join("|"));
+  const key=[fixture,normalizeTeam(row.selection),String(row.odds||"").trim()].join("::");
+  const previous=unique.get(key);
+  const freshness=row.is_stale?0:1,previousFreshness=previous?(previous.is_stale?0:1):-1;
+  const retrieved=Date.parse(row.retrieved_at||"")||0,previousRetrieved=previous?(Date.parse(previous.retrieved_at||"")||0):0;
+  if(!previous||freshness>previousFreshness||(freshness===previousFreshness&&retrieved>previousRetrieved))unique.set(key,row);
+ }
+ return [...unique.values()];
+}
 function avg(values,def){return values.length?values.reduce((a,b)=>a+b,0)/values.length:def}
 function weighted(values,def,decay=.90){if(!values.length)return def;const weights=values.map((_,i)=>Math.pow(decay,i));return values.reduce((s,v,i)=>s+v*weights[i],0)/weights.reduce((a,b)=>a+b,0)}
 function modelMatch(history,home,away){
@@ -179,7 +191,7 @@ async function loadPredictions(autoRefresh=false){
     return day?(matchDate===today&&isFutureFixture(row,today,matchDate)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today);
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
-   const predictions=selected.map(normalizeFeedRow);
+   const predictions=dedupeFeedRows(selected).map(normalizeFeedRow);
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day&&category==="Daily 10+ Odds"&&scoped.length?"Daily 10+ Odds feed returned "+scoped.length+" coupon entries, but none remain upcoming in Lagos time. Check the displayed coupon date and kickoff times; past selections are intentionally excluded.":""}
   }else if(!day){
    data={predictions:[],count:0,updated_at:null,notice:"Historical model predictions are not yet archived; no retroactive picks are generated."}
