@@ -1,4 +1,5 @@
 name: Deploy Elite Tips Supabase frontend to GitHub Pages
+# Re-trigger after repository Pages configuration was enabled.
 
 on:
   push:
