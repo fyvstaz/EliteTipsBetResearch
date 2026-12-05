@@ -362,7 +362,7 @@ async function buildTennisPredictions(dateOverride=lagosToday()){
 }
 function plusCalendarDays(date,n){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 async function loadPredictions(autoRefresh=false){
- const version=++state.loadVersion,category=state.category,day=state.day,source=state.source;
+ const version=++state.loadVersion,category=state.category,day=state.day,source=state.source,today=lagosToday();
  state.loading=true;state.rows=[];state.notice="Loading "+(source==="engine"?"independent engine":"Elite "+category)+" predictions…";
  $("feedStatus").textContent="Loading";$("feedStatus").className="status-ready";render();
  try{
