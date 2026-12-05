@@ -455,7 +455,8 @@ async function loadPredictions(autoRefresh=false){
    try{const saved=await fetchEngineArchive("save",category,data.predictions);data.notice+=" "+saved.saved+" selections saved for future result tracking."}
    catch(error){data.notice+=" Archive save warning: "+error.message}
   }
-  if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";\n  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
+  if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
+  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":"No data");render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
