@@ -54,12 +54,13 @@ function render(){
  $("fixtureCount").textContent=new Set(state.rows.map(r=>r.match_id?"id:"+r.match_id:[r.home,r.away,r.display_date||r.match_date||r.coupon_date].join("|"))).size.toLocaleString();
  $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
  $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
- const settledCount=winCount+lossCount;
- $("hitRateCount").textContent=settledCount?(winCount/settledCount*100).toFixed(1)+"%":"—";
- $("hitRateCount").parentElement.querySelector("small").textContent=settledCount?winCount+" wins / "+settledCount+" settled · void excluded":"No settled outcomes yet";
+
  $("visibleCount").textContent=rows.length+" PICKS";
  $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · "+state.category+(state.day?" · Today":" · Previous results"))+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  const winCount=state.rows.filter(row=>row.result_status==="won").length,lossCount=state.rows.filter(row=>row.result_status==="lost").length,voidCount=state.rows.filter(row=>row.result_status==="void").length,unresolvedCount=Math.max(0,state.rows.length-winCount-lossCount-voidCount);
+ const settledCount=winCount+lossCount;
+ $("hitRateCount").textContent=settledCount?(winCount/settledCount*100).toFixed(1)+"%":"—";
+ $("hitRateCount").parentElement.querySelector("small").textContent=settledCount?winCount+" wins / "+settledCount+" settled · void excluded":"No settled outcomes yet";
  $("feedHint").textContent=state.notice||(state.rows.length?(state.day?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:`VERIFIED RESULTS: ${winCount} WON · ${lossCount} LOST · ${voidCount} VOID · ${unresolvedCount} awaiting a verified final score`):"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
