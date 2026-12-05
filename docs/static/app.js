@@ -1,4 +1,4 @@
-// Production build 20261205-36
+// Production build 20261205-37
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -32,20 +32,20 @@ function renderCard(row){return `<article class="prediction-card">
   <div class="teams"><div class="team team-home">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team team-away">${escapeHtml(row.away||"Away team")}</div></div>
   <div class="outcome-row">${outcomeMarkup(row)}</div>
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>${row.model?"FAIR ODDS":"ODDS"}</small></div></div>
-  ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}${row.coupon_total_odds?'<div class="coupon-line">Combined model fair odds: '+escapeHtml(row.coupon_total_odds)+' · Not bookmaker odds</div>':""}
+  ${row.coupon_name?'<div class="coupon-line">Coupon: '+escapeHtml(row.coupon_name)+'</div>':""}${row.coupon_total_odds?'<div class="coupon-line">Combined model fair odds: '+escapeHtml(row.coupon_total_odds)+' · Not bookmaker odds</div>':""}${row.result_source?'<div class="coupon-line">Result source: '+escapeHtml(row.result_source)+'</div>':""}
   ${row.model?'<div class="coupon-line">Experimental · H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample)+' samples · '+(row.league==="ATP Tour"||row.league==="WTA Tour"?"player-form history":(row.league==="NBA"||row.league==="WNBA"?"expected points ":"xG ")+escapeHtml(row.expected_home_goals)+"–"+escapeHtml(row.expected_away_goals))+' · '+escapeHtml(row.history_source||"ESPN")+' history</div>':""}
  </article>`}
 function renderListRow(row){return `<article class="prediction-list-row">
   <div class="list-match"><span class="list-teams"><span class="team-home">${escapeHtml(row.home||"Home team")}</span> <i>vs</i> <span class="team-away">${escapeHtml(row.away||"Away team")}</span></span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
   <div class="list-pick"><span class="selection-label">PREDICTION</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong></div>
-  <div class="list-result">${outcomeMarkup(row)}${row.is_stale?'<span class="stale-chip">STALE</span>':""}</div>
+  <div class="list-result">${outcomeMarkup(row)}${row.is_stale?'<span class="stale-chip">STALE</span>':""}${row.result_source?'<span class="list-meta">Score source: '+escapeHtml(row.result_source)+'</span>':""}</div>
   <div class="list-odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>${row.model?"FAIR ODDS":"ODDS"}</small></div>
  </article>`}
 function renderDetail(row,index){return `<article class="detail-card">
   <div class="detail-heading"><span class="detail-index">MATCH ${String(index+1).padStart(2,"0")}</span><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
   <div class="detail-teams"><div><span class="detail-team-label">HOME</span><strong class="team-home">${escapeHtml(row.home||"Home team")}</strong></div><span class="detail-versus">VS</span><div><span class="detail-team-label">AWAY</span><strong class="team-away">${escapeHtml(row.away||"Away team")}</strong></div></div>
   <div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong></div><div><span class="selection-label">${row.model?"FAIR ODDS":"ODDS"}</span><strong>${escapeHtml(row.odds||"—")}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">${row.model?(row.league==="NBA"||row.league==="WNBA"?"EXPECTED POINTS":row.league==="ATP Tour"||row.league==="WTA Tour"?"PLAYER FORM":"EXPECTED GOALS (xG)"):"FINAL SCORE"}</span><strong>${row.model?(row.league==="ATP Tour"||row.league==="WTA Tour"?"H "+row.home_sample+" / A "+row.away_sample+" recent matches":escapeHtml(row.expected_home_goals+" – "+row.expected_away_goals)+(row.league==="NBA"||row.league==="WNBA"?" points":" goals")):escapeHtml(row.score||"Not available")}</strong></div></div>
-  <div class="detail-footer"><span>${row.model?'ESPN history · samples H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample):row.coupon_name?'Coupon: '+escapeHtml(row.coupon_name):"Coupon information unavailable"}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':row.model?'<span class="current-chip">MODEL OUTPUT · EXPERIMENTAL</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
+  <div class="detail-footer"><span>${row.model?'ESPN history · samples H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample):row.coupon_name?'Coupon: '+escapeHtml(row.coupon_name):"Coupon information unavailable"}${row.result_source?' · Result source: '+escapeHtml(row.result_source):""}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':row.model?'<span class="current-chip">MODEL OUTPUT · EXPERIMENTAL</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
  </article>`}
 function render(){
  const query=$("searchInput").value.trim().toLowerCase();
