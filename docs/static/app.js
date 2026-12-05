@@ -1,4 +1,4 @@
-// Production build 20261205-35
+// Production build 20261205-36
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -242,7 +242,7 @@ function settlement(selection,hs0,as0,homeName="",awayName=""){
  return "unresolved"
 }
 function normalizeFeedRow(row){
- const sourceStatus=String(row.status||"").toLowerCase(),pending=pendingStatus(row.status)&&!row.verified_score_source,matchDate=normalizeDate(row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
+ const sourceStatus=String(row.status||"").toLowerCase(),pending=pendingStatus(row.status)&&!row.verified_score_source,matchDate=normalizeDate(row.display_date||row.match_date||row.coupon_date),pastPending=!!(pending&&matchDate&&matchDate<lagosToday()),hasScore=row.home_score!==null&&row.home_score!==""&&row.away_score!==null&&row.away_score!=="";
  let result=pending?(pastPending?"unresolved":"pending"):settlement(row.selection,row.home_score,row.away_score,row.home,row.away);
  if(sourceStatus.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24"))result="won";
  else if(sourceStatus.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da"))result="lost";
@@ -367,7 +367,7 @@ async function loadPredictions(autoRefresh=false){
     return day?(matchDate===today&&isFutureFixture(row,today,matchDate)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today);
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
-   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,raw);const predictions=resultRows.map(normalizeFeedRow);
+   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,raw);const predictions=resultRows.map(row=>normalizeFeedRow({...row,display_date:row.display_date||fixtureFeedDate(row,today)}));
    data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
   }else if(!day){
    const archived=await fetchEngineArchive("list",category,[],lagosToday());
