@@ -1,4 +1,4 @@
-// Production build 20261205-37
+// Production build 20261205-38
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -60,7 +60,7 @@ function render(){
  const winCount=state.rows.filter(row=>row.result_status==="won").length,lossCount=state.rows.filter(row=>row.result_status==="lost").length,voidCount=state.rows.filter(row=>row.result_status==="void").length,unresolvedCount=Math.max(0,state.rows.length-winCount-lossCount-voidCount);
  const settledCount=winCount+lossCount;
  $("hitRateCount").textContent=settledCount?(winCount/settledCount*100).toFixed(1)+"%":"—";
- $("hitRateCount").parentElement.querySelector("small").textContent=settledCount?winCount+" wins / "+settledCount+" settled · void excluded":"No settled outcomes yet";
+ $("hitRateCount").parentElement.querySelector("small").textContent=settledCount?winCount+" wins / "+settledCount+" settled · void excluded · not ROI":"No settled outcomes yet";
  $("feedHint").textContent=state.notice||(state.rows.length?(state.day?`${state.rows.filter(row=>row.is_stale).length} stale · ${state.rows.length-state.rows.filter(row=>row.is_stale).length} current · freshness depends on last completed sync`:`VERIFIED RESULTS: ${winCount} WON · ${lossCount} LOST · ${voidCount} VOID · ${unresolvedCount} awaiting a verified final score`):"No saved predictions yet");
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
