@@ -1,4 +1,4 @@
-// Production build 20261205-38
+// Production build 20261205-40
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -374,7 +374,7 @@ async function loadPredictions(autoRefresh=false){
    const stored=archived.predictions||[];
    const resolved=await enrichHistoricalResults(stored,stored);
    const predictions=resolved.map(normalizeFeedRow);
-   data={predictions,count:predictions.length,updated_at:predictions.reduce((latest,row)=>String(row.created_at||"")>latest?String(row.created_at||""):latest,"")||null,notice:"Archived Our Engine predictions · "+predictions.length+" historical selections · "+predictions.filter(row=>row.result_status==="won").length+" wins · "+predictions.filter(row=>row.result_status==="lost").length+" losses · "+(archived.settlement?.settled||0)+" selections settled during this refresh · "+(archived.settlement?.lookupErrors||0)+" result-lookup errors · "+(archived.settlement?.unmatched||0)+" completed fixtures not matched to an archive selection. Unresolved rows remain marked AWAITING VERIFIED RESULT until ESPN confirms a final score."}
+   const qm=archived.quality_metrics||{},marketSummary=(qm.markets||[]).map(m=>m.market+": n="+m.sample_size+" · hit "+(m.hit_rate===null||m.hit_rate===undefined?"—":(m.hit_rate*100).toFixed(1)+"%")+" · mean p "+(m.mean_predicted_probability===null||m.mean_predicted_probability===undefined?"—":(m.mean_predicted_probability*100).toFixed(1)+"%")+" · Brier "+(m.brier_score===null||m.brier_score===undefined?"—":m.brier_score.toFixed(3))+" · bias "+(m.calibration_bias===null||m.calibration_bias===undefined?"—":(m.calibration_bias*100).toFixed(1)+"pp")+" · prices entry/close "+(m.entry_price_coverage_pct===null||m.entry_price_coverage_pct===undefined?"—":(m.entry_price_coverage_pct*100).toFixed(0)+"%")+"/"+(m.closing_price_coverage_pct===null||m.closing_price_coverage_pct===undefined?"—":(m.closing_price_coverage_pct*100).toFixed(0)+"%")+" · "+m.evidence_status).join(" || ");data={predictions,count:predictions.length,updated_at:predictions.reduce((latest,row)=>String(row.created_at||"")>latest?String(row.created_at||""):latest,"")||null,notice:"Archived Our Engine predictions · "+predictions.length+" historical selections · "+predictions.filter(row=>row.result_status==="won").length+" wins · "+predictions.filter(row=>row.result_status==="lost").length+" losses · "+(archived.settlement?.settled||0)+" selections settled during this refresh · "+(archived.settlement?.lookupErrors||0)+" result-lookup errors · "+(archived.settlement?.unmatched||0)+" completed fixtures not matched to an archive selection. CATEGORY QUALITY: "+(marketSummary||"No settled samples yet.")+" ROI and CLV only calculate from actual timestamped bookmaker snapshots. Unresolved rows remain marked AWAITING VERIFIED RESULT until ESPN confirms a final score."}
   }else if(category==="Basketball Tips"){
    data=await buildBasketballPredictions();
   }else if(category==="Tennis Tips"){
@@ -455,7 +455,7 @@ async function loadPredictions(autoRefresh=false){
    try{const saved=await fetchEngineArchive("save",category,data.predictions);data.notice+=" "+saved.saved+" selections saved for future result tracking."}
    catch(error){data.notice+=" Archive save warning: "+error.message}
   }
-  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
+  if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";\n  if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":"No data");render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
