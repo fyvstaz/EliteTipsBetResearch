@@ -28,8 +28,8 @@ function toast(message){const el=$("toast");el.textContent=message;el.classList.
 function dateLabel(date,time){if(date===null||date===undefined||String(date).trim()==="")return "DATE UNAVAILABLE";const dateText=String(date).trim(),timeText=String(time||"").trim();const dateOnly=dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/),clock=timeText.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);let parsed;if(dateOnly&&(!timeText||clock)){parsed=new Date(Number(dateOnly[1]),Number(dateOnly[2])-1,Number(dateOnly[3]),clock?Number(clock[1]):0,clock?Number(clock[2]):0,clock&&clock[3]?Number(clock[3]):0)}else{parsed=new Date([dateText,timeText].filter(Boolean).join(" "))}if(Number.isNaN(parsed.getTime()))return [dateText,timeText].filter(Boolean).join(" · ");const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(timeText?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
 function outcomeMarkup(row){return '<span class="outcome-badge outcome-'+escapeHtml(row.result_status||"unresolved")+'">'+escapeHtml(row.result_label||"RESULT UNAVAILABLE")+'</span>'+(row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':"")}
 function renderPriceCapture(row){
- if(state.source!=="engine"||!state.day||!row.model||row.result_status!=="pending")return "";
- return '<form class="odds-capture" data-match-id="'+escapeHtml(row.match_id)+'">'+
+ if(state.source!=="engine"||!state.day||!row.model||row.result_status!=="pending"||!row.prediction_version_id)return "";
+ return '<form class="odds-capture" data-match-id="'+escapeHtml(row.match_id)+'" data-version-id="'+escapeHtml(row.prediction_version_id)+'">'+
  '<strong>Capture actual bookmaker quote</strong>'+
  '<label>Snapshot type<select name="snapshot_type" required><option value="entry">Entry price (at pick publication)</option><option value="closing">Closing price (within 24h before kickoff)</option></select></label>'+
  '<label>Bookmaker<input name="bookmaker" type="text" placeholder="e.g. SportyBet" required maxlength="80"></label>'+
@@ -136,10 +136,10 @@ async function fetchEngineHistory(league,teams){
  if(!response.ok)throw new Error(data.error||"Independent ESPN history lookup failed ("+response.status+")");
  return data;
 }
-async function fetchEngineArchive(action,category,predictions=[],today=lagosToday()){
+async function fetchEngineArchive(action,category,predictions=[],today=lagosToday(),modelVersion="20261205-44"){
  const response=await fetch(SUPABASE_URL+"/functions/v1/engine-prediction-archive",{
   method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
-  body:JSON.stringify({action,category,predictions,today})
+  body:JSON.stringify({action,category,predictions,today,model_version:modelVersion})
  });
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.error||"Engine prediction archive failed ("+response.status+")");
@@ -409,7 +409,7 @@ async function loadPredictions(autoRefresh=false){
    const evaluated=[];let sampleQualified=0,confidenceQualified=0;
    for(const r of candidates){
     const date=normalizeDate(r.local_date||r.date);if(!date)continue;
-    const league=String(r.league||"").trim().toLowerCase(),eligible=history.filter(h=>normalizeDate(h.date)<date&&String(h.league||"").trim().toLowerCase()===league);
+    const league=String(r.league||"").trim().toLowerCase(),forecastCutoff=normalizeDate(today)||date,eligible=history.filter(h=>normalizeDate(h.date)<forecastCutoff&&String(h.league||"").trim().toLowerCase()===league);
     let model;try{model=modelMatch(eligible,String(r.home),String(r.away))}catch(e){continue}
     if(model.sample_quality!=="usable")continue;sampleQualified++;
     const qualified=model.markets.filter(m=>m.confidence_percent>=60&&m.fair_odds!==null);
@@ -464,7 +464,7 @@ async function loadPredictions(autoRefresh=false){
 
   }
   if(source==="engine"&&day&&(data.predictions||[]).length){
-   try{const saved=await fetchEngineArchive("save",category,data.predictions);data.notice+=" "+saved.saved+" selections saved for future result tracking."}
+   try{const saved=await fetchEngineArchive("save",category,data.predictions,today,"20261205-44");const versions=saved.prediction_versions||[];for(const prediction of data.predictions){const archiveId=category+"::"+String(prediction.match_id||""),v=versions.find(item=>item.archive_prediction_id===archiveId);if(v){prediction.prediction_version_id=v.id;prediction.prediction_timestamp=v.prediction_timestamp}}data.notice+=" "+saved.saved+" selections saved as immutable forecast versions for result and price tracking."}
    catch(error){data.notice+=" Archive save warning: "+error.message}
   }
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
@@ -512,7 +512,7 @@ $("predictionList").addEventListener("submit",async event=>{
  const button=form.querySelector('button[type="submit"]');if(button.disabled)return;
  const matchId=String(form.dataset.matchId||""),row=state.rows.find(r=>String(r.match_id)===matchId);
  if(!row){toast("Prediction row not found; refresh the engine feed.");return}
- const snapshot={archive_prediction_id:state.category+"::"+matchId,snapshot_type:form.elements.snapshot_type.value,bookmaker:form.elements.bookmaker.value.trim(),market:String(row.model_market||""),selection:form.elements.selection.value.trim(),decimal_odds:Number(form.elements.decimal_odds.value),odds_source:"Manual sportsbook quote entry",source_reference:form.elements.source_reference.value.trim()||null,price_timestamp:new Date().toISOString(),verification_status:"captured",notes:"Manually entered live pre-match quote from engine prediction card."};
+ const snapshot={archive_prediction_id:state.category+"::"+matchId,prediction_version_id:String(form.dataset.versionId||""),snapshot_type:form.elements.snapshot_type.value,bookmaker:form.elements.bookmaker.value.trim(),market:String(row.model_market||""),selection:form.elements.selection.value.trim(),decimal_odds:Number(form.elements.decimal_odds.value),odds_source:"Manual sportsbook quote entry",source_reference:form.elements.source_reference.value.trim()||null,price_timestamp:new Date().toISOString(),verification_status:"captured",notes:"Manually entered live pre-match quote from engine prediction card."};
  button.disabled=true;button.textContent="Saving quote…";
  try{
   const response=await fetch(SUPABASE_URL+"/functions/v1/engine-prediction-archive",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"odds_snapshot",category:state.category,snapshots:[snapshot]})});
