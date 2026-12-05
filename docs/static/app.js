@@ -1,4 +1,4 @@
-// Production build 20261205-40
+// Production build 20261205-46
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -136,7 +136,7 @@ async function fetchEngineHistory(league,teams){
  if(!response.ok)throw new Error(data.error||"Independent ESPN history lookup failed ("+response.status+")");
  return data;
 }
-async function fetchEngineArchive(action,category,predictions=[],today=lagosToday(),modelVersion="20261205-44"){
+async function fetchEngineArchive(action,category,predictions=[],today=lagosToday(),modelVersion="20261205-46"){
  const response=await fetch(SUPABASE_URL+"/functions/v1/engine-prediction-archive",{
   method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
   body:JSON.stringify({action,category,predictions,today,model_version:modelVersion})
@@ -464,7 +464,7 @@ async function loadPredictions(autoRefresh=false){
 
   }
   if(source==="engine"&&day&&(data.predictions||[]).length){
-   try{const saved=await fetchEngineArchive("save",category,data.predictions,today,"20261205-44");const versions=saved.prediction_versions||[];for(const prediction of data.predictions){const archiveId=category+"::"+String(prediction.match_id||""),v=versions.find(item=>item.archive_prediction_id===archiveId);if(v){prediction.prediction_version_id=v.id;prediction.prediction_timestamp=v.prediction_timestamp}}data.notice+=" "+saved.saved+" selections saved as immutable forecast versions for result and price tracking."}
+   try{const saved=await fetchEngineArchive("save",category,data.predictions,today,"20261205-46");const versions=saved.prediction_versions||[];for(const prediction of data.predictions){const archiveId=category+"::"+String(prediction.match_id||""),v=versions.find(item=>item.archive_prediction_id===archiveId);if(v){prediction.prediction_version_id=v.id;prediction.prediction_timestamp=v.prediction_timestamp}}data.notice+=" "+saved.saved+" selections saved as immutable forecast versions for result and price tracking."}
    catch(error){data.notice+=" Archive save warning: "+error.message}
   }
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
