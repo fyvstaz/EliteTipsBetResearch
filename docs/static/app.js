@@ -1,4 +1,4 @@
-// Production build 20261205-46
+// Production build 20261205-47
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -29,15 +29,17 @@ function dateLabel(date,time){if(date===null||date===undefined||String(date).tri
 function outcomeMarkup(row){return '<span class="outcome-badge outcome-'+escapeHtml(row.result_status||"unresolved")+'">'+escapeHtml(row.result_label||"RESULT UNAVAILABLE")+'</span>'+(row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':"")}
 function renderPriceCapture(row){
  if(state.source!=="engine"||!state.day||!row.model||row.result_status!=="pending"||!row.prediction_version_id)return "";
+ const chosenMarket=row.priceCaptureMarket||row.model_market||"",marketOptions=row.model_market==="Double Chance"?'<option value="Double Chance" '+(chosenMarket==="Double Chance"?"selected":"")+'>Direct Double Chance price</option><option value="1X2" '+(chosenMarket==="1X2"?"selected":"")+'>Underlying 1X2 outcomes (market baseline)</option>':'<option value="'+escapeHtml(row.model_market||"")+'" selected>'+escapeHtml(row.model_market||"")+'</option>',defaultSelection=row.model_market==="Double Chance"&&chosenMarket==="1X2"?"Home":String(row.model_selection||"");
  return '<form class="odds-capture" data-match-id="'+escapeHtml(row.match_id)+'" data-version-id="'+escapeHtml(row.prediction_version_id)+'">'+
  '<strong>Capture actual bookmaker quote</strong>'+
  '<label>Snapshot type<select name="snapshot_type" required><option value="entry">Entry price (at pick publication)</option><option value="closing">Closing price (within 24h before kickoff)</option></select></label>'+
  '<label>Bookmaker<input name="bookmaker" type="text" placeholder="e.g. SportyBet" required maxlength="80"></label>'+
- '<label>Market outcome<input name="selection" type="text" value="'+escapeHtml(row.model_selection||"")+'" required maxlength="80"></label>'+
+ '<label>Price market<select name="market" required>'+marketOptions+'</select></label>'+
+ '<label>Market outcome<input name="selection" type="text" value="'+escapeHtml(defaultSelection)+'" required maxlength="80"></label>'+
  '<label>Actual decimal price<input name="decimal_odds" type="number" min="1.01" max="999" step="0.001" placeholder="e.g. 1.85" required></label>'+
  '<label>Source reference (optional)<input name="source_reference" type="url" placeholder="URL to odds page"></label>'+
  '<button type="submit">Capture timestamped price</button>'+
- '<small>Manual entry records the quote with current timestamp. It must be pre-kickoff. This is not an automatic sportsbook feed.</small></form>';
+ '<small>Manual entry records the quote with current timestamp. It must be pre-kickoff. For a market baseline, capture every outcome for the same bookmaker within one short quote window. This is not an automatic sportsbook feed.</small></form>';
 }
 function renderCard(row){return `<article class="prediction-card">
   <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
@@ -507,12 +509,19 @@ document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("
  render();
 }));
 $("refreshBtn").addEventListener("click",()=>{if(state.source==="engine"){loadPredictions(false);toast("Refreshing independent ESPN fixtures and results…")}else refreshFeed()});
+$("predictionList").addEventListener("change",event=>{
+ const select=event.target.closest(".odds-capture select[name='market']");if(!select)return;
+ const form=select.closest(".odds-capture"),matchId=String(form.dataset.matchId||""),row=state.rows.find(r=>String(r.match_id)===matchId);if(!row)return;
+ row.priceCaptureMarket=select.value;
+ if(row.model_market==="Double Chance"&&select.value==="1X2")form.elements.selection.value="Home";
+ else form.elements.selection.value=String(row.model_selection||"");
+});
 $("predictionList").addEventListener("submit",async event=>{
  const form=event.target.closest(".odds-capture");if(!form)return;event.preventDefault();
  const button=form.querySelector('button[type="submit"]');if(button.disabled)return;
  const matchId=String(form.dataset.matchId||""),row=state.rows.find(r=>String(r.match_id)===matchId);
  if(!row){toast("Prediction row not found; refresh the engine feed.");return}
- const snapshot={archive_prediction_id:state.category+"::"+matchId,prediction_version_id:String(form.dataset.versionId||""),snapshot_type:form.elements.snapshot_type.value,bookmaker:form.elements.bookmaker.value.trim(),market:String(row.model_market||""),selection:form.elements.selection.value.trim(),decimal_odds:Number(form.elements.decimal_odds.value),odds_source:"Manual sportsbook quote entry",source_reference:form.elements.source_reference.value.trim()||null,price_timestamp:new Date().toISOString(),verification_status:"captured",notes:"Manually entered live pre-match quote from engine prediction card."};
+ const snapshotType=form.elements.snapshot_type.value,bookmaker=form.elements.bookmaker.value.trim(),sourceMarket=form.elements.market.value,quoteKey=[snapshotType,bookmaker,sourceMarket].join("::");if(!row.quoteGroupIds)row.quoteGroupIds={};if(!row.quoteGroupIds[quoteKey])row.quoteGroupIds[quoteKey]="qg-"+row.prediction_version_id+"-"+crypto.randomUUID();const snapshot={archive_prediction_id:state.category+"::"+matchId,prediction_version_id:String(form.dataset.versionId||""),quote_group_id:row.quoteGroupIds[quoteKey],snapshot_type:snapshotType,bookmaker,market:sourceMarket,selection:form.elements.selection.value.trim(),decimal_odds:Number(form.elements.decimal_odds.value),odds_source:"Manual sportsbook quote entry",source_reference:form.elements.source_reference.value.trim()||null,price_timestamp:new Date().toISOString(),verification_status:"captured",notes:"Manually entered live pre-match quote; market-outcome group enables no-vig baseline when complete."};
  button.disabled=true;button.textContent="Saving quote…";
  try{
   const response=await fetch(SUPABASE_URL+"/functions/v1/engine-prediction-archive",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"odds_snapshot",category:state.category,snapshots:[snapshot]})});
@@ -520,7 +529,7 @@ $("predictionList").addEventListener("submit",async event=>{
   if(!response.ok)throw new Error(result.error||"Odds snapshot capture failed");
   toast("Timestamped actual price captured · "+snapshot.bookmaker+" "+snapshot.decimal_odds);
   state.notice=(state.notice||"")+" Captured "+snapshot.snapshot_type+" quote for "+row.home+" vs "+row.away+" ("+snapshot.bookmaker+" "+snapshot.decimal_odds+").";
-  form.reset();form.elements.selection.value=String(row.model_selection||"");render();
+  form.reset();form.elements.market.value=String(row.priceCaptureMarket||row.model_market||"");form.elements.selection.value=row.model_market==="Double Chance"&&form.elements.market.value==="1X2"?"Home":String(row.model_selection||"");render();
  }catch(error){toast(error.message);button.disabled=false;button.textContent="Capture timestamped price"}
 });
 $("searchInput").addEventListener("input",render);
