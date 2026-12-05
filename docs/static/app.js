@@ -1,4 +1,4 @@
-// Production build 20261204-34
+// Production build 20261205-35
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -54,6 +54,9 @@ function render(){
  $("fixtureCount").textContent=new Set(state.rows.map(r=>r.match_id?"id:"+r.match_id:[r.home,r.away,r.display_date||r.match_date||r.coupon_date].join("|"))).size.toLocaleString();
  $("winsCount").textContent=state.rows.filter(row=>row.result_status==="won").length.toLocaleString();
  $("lossesCount").textContent=state.rows.filter(row=>row.result_status==="lost").length.toLocaleString();
+ const settledCount=winCount+lossCount;
+ $("hitRateCount").textContent=settledCount?(winCount/settledCount*100).toFixed(1)+"%":"—";
+ $("hitRateCount").parentElement.querySelector("small").textContent=settledCount?winCount+" wins / "+settledCount+" settled · void excluded":"No settled outcomes yet";
  $("visibleCount").textContent=rows.length+" PICKS";
  $("resultCaption").textContent=(state.source==="elite"?(state.day?"Current feed · ":"Historical feed · ")+state.category:"Independent engine · "+state.category+(state.day?" · Today":" · Previous results"))+" · "+({card:"Card view",list:"List view",detail:"Detailed view"}[state.view]);
  const winCount=state.rows.filter(row=>row.result_status==="won").length,lossCount=state.rows.filter(row=>row.result_status==="lost").length,voidCount=state.rows.filter(row=>row.result_status==="void").length,unresolvedCount=Math.max(0,state.rows.length-winCount-lossCount-voidCount);
@@ -243,7 +246,7 @@ function normalizeFeedRow(row){
  if(sourceStatus.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24"))result="won";
  else if(sourceStatus.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da"))result="lost";
  else if(["won","lost","void"].includes(sourceStatus))result=sourceStatus;
- const labels={won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"RESULT UNAVAILABLE"};
+ const labels={won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"AWAITING VERIFIED RESULT"};
  return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:labels[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
 function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
@@ -370,7 +373,7 @@ async function loadPredictions(autoRefresh=false){
    const stored=archived.predictions||[];
    const resolved=await enrichHistoricalResults(stored,stored);
    const predictions=resolved.map(normalizeFeedRow);
-   data={predictions,count:predictions.length,updated_at:predictions.reduce((latest,row)=>String(row.created_at||"")>latest?String(row.created_at||""):latest,"")||null,notice:"Archived Our Engine predictions · "+predictions.length+" historical selections · "+predictions.filter(row=>row.result_status==="won").length+" wins · "+predictions.filter(row=>row.result_status==="lost").length+" losses · unresolved results remain unlabelled until ESPN confirms a final score."}
+   data={predictions,count:predictions.length,updated_at:predictions.reduce((latest,row)=>String(row.created_at||"")>latest?String(row.created_at||""):latest,"")||null,notice:"Archived Our Engine predictions · "+predictions.length+" historical selections · "+predictions.filter(row=>row.result_status==="won").length+" wins · "+predictions.filter(row=>row.result_status==="lost").length+" losses · "+(archived.settlement?.settled||0)+" selections settled during this refresh · "+(archived.settlement?.lookupErrors||0)+" result-lookup errors · "+(archived.settlement?.unmatched||0)+" completed fixtures not matched to an archive selection. Unresolved rows remain marked AWAITING VERIFIED RESULT until ESPN confirms a final score."}
   }else if(category==="Basketball Tips"){
    data=await buildBasketballPredictions();
   }else if(category==="Tennis Tips"){
