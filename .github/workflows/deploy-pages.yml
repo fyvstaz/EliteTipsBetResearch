@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "docs/**"
+      - "tests/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
