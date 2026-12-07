@@ -96,9 +96,15 @@ function normalizeDate(value){
  let m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
  if(m){let first=Number(m[1]),second=Number(m[2]),y=Number(m[3]);const dayFirst=s.includes(".")||first>12;const d=dayFirst?first:second,mo=dayFirst?second:first;if(mo<1||mo>12||d<1||d>31)return "";return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
  const parsed=new Date(s);if(Number.isNaN(parsed.getTime()))return "";
- return parsed.getFullYear()+"-"+String(parsed.getMonth()+1).padStart(2,"0")+"-"+String(parsed.getDate()).padStart(2,"0")
+ const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(parsed);
+ const fields=Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,p.value]));
+ return fields.year+"-"+fields.month+"-"+fields.day
 }
-function lagosToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
+function lagosToday(now=new Date()){
+ const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+ const fields=Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,p.value]));
+ return fields.year+"-"+fields.month+"-"+fields.day
+}
 function previousCalendarDate(date){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)}
 function fixtureFeedDate(row,today=lagosToday()){
  const matchDate=normalizeDate(row.match_date||row.coupon_date),couponDate=normalizeDate(row.coupon_date);
