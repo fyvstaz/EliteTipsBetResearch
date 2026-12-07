@@ -504,7 +504,13 @@ async function refreshFeed(showToast=true){
   if(showToast)toast("Elite feed refreshed · "+(data.result.records||0)+" daily records · "+(data.result.all_feed_fallback?.records||0)+" all-feed records checked");
  }catch(error){
   if(category!==state.category||day!==state.day)return;
-  $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
+  if(/cooldown|429/i.test(String(error.message||""))){
+   $("feedStatus").textContent=state.rows.length?"Saved data":(day?"No upcoming picks":"No data");
+   $("feedHint").textContent=state.notice||"A scheduled feed sync is already running. Please wait about 12 seconds.";
+   if(showToast)toast("A feed sync is already running. Please wait about 12 seconds.");
+  }else{
+   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
+  }
  }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();if($("feedStatus").textContent==="Syncing"&&source==="elite"&&day&&!state.rows.length&&String(state.notice||"").includes("no verified upcoming selections"))$("feedStatus").textContent="No upcoming picks"}
 }
 document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;state.day=true;document.querySelectorAll(".mode-btn").forEach(item=>{const active=item.dataset.day==="true";item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(false);}));
