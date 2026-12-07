@@ -1,4 +1,4 @@
-// Production build 20261207-49
+// Production build 20261207-50
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -382,7 +382,7 @@ async function loadPredictions(autoRefresh=false){
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
    const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,raw);const predictions=resultRows.map(row=>normalizeFeedRow({...row,display_date:row.display_date||fixtureFeedDate(row,today)}));
-   data={predictions,count:predictions.length,updated_at:predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
+   data={predictions,count:predictions.length,updated_at:(predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||scoped.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,""))||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Latest cache sync: "+(scoped.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||"timestamp unavailable")+". Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
   }else if(!day){
    const archived=await fetchEngineArchive("list",category,[],lagosToday());
    const stored=archived.predictions||[];
@@ -472,7 +472,7 @@ async function loadPredictions(autoRefresh=false){
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
-  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":"No data");render();
+  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":(day&&String(data.notice||"").includes("cached entries")?"No upcoming picks":"No data"));render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
