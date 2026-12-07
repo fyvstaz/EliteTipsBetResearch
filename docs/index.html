@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a1020">
   <title>Prediction Research Platform</title>
-  <link rel="stylesheet" href="static/styles.css?v=20261207-60">
+  <link rel="stylesheet" href="static/styles.css?v=20261207-61">
 </head>
 <body>
   <div class="app-shell">
@@ -49,7 +49,8 @@
         <div class="toolbar-controls">
           <div class="mode-switch" role="group" aria-label="Prediction period">
             <button class="mode-btn active" data-day="true" aria-pressed="true">Today's tips</button>
-            <button class="mode-btn" data-day="false" aria-pressed="false">Previous tips</button>
+            <button class="mode-btn" data-day="false" aria-pressed="false">History</button>
+            <button class="mode-btn" data-day="false" data-results-only="true" aria-pressed="false">Previous Day Results</button>
           </div>
           <div class="view-switch" role="group" aria-label="Choose prediction layout" >
             <button class="view-btn" data-view="card" aria-pressed="false">▦ Card</button>
@@ -81,7 +82,7 @@
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="static/app.js?v=20261207-60" defer></script>
+  <script src="static/app.js?v=20261207-61" defer></script>
 </body>
 </html>
 
