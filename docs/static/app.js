@@ -1,4 +1,4 @@
-// Production build 20261207-56 · Balanced Value and Higher Odds shadow profiles
+// Production build 20261207-57 · Balanced Value and Higher Odds shadow profiles
 // Production build 20261207-50
 // Production build 20261204-33
 // Production build 20261204-32
@@ -63,7 +63,7 @@ function renderDetail(row,index){return `<article class="detail-card">
   <div class="detail-footer"><span>${row.model?'ESPN history · samples H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample):row.coupon_name?'Coupon: '+escapeHtml(row.coupon_name):"Coupon information unavailable"}${row.result_source?' · Result source: '+escapeHtml(row.result_source):""}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':row.model?'<span class="current-chip">MODEL OUTPUT · EXPERIMENTAL</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
  \${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}\${renderPriceCapture(row)} </article>`}
 function activeProfileLabel(){return ({standard:"Standard Engine","elite-low-risk":"Elite Low Risk Model — Double Chance","balanced-value":"Balanced Value","higher-odds":"Higher Odds · Quote Required"})[state.modelProfile]||"Standard Engine"}
-function updateModelProfileUI(){const wrap=$("modelProfileWrap");if(wrap)wrap.hidden=state.source!=="engine";const select=$("modelProfileSelect");if(select)select.value=state.modelProfile}
+function updateModelProfileUI(){const wrap=$("modelProfileWrap");if(wrap)wrap.hidden=state.source!=="engine";document.body.classList.toggle("engine-source",state.source==="engine");const select=$("modelProfileSelect");if(select)select.value=state.modelProfile}
 function render(){
  const query=$("searchInput").value.trim().toLowerCase();
  const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name,row.display_date,row.match_date,row.coupon_date,row.result_label].some(v=>String(v??"").toLowerCase().includes(query)));
