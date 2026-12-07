@@ -92,7 +92,8 @@ const PUBLIC_COLUMNS="id,category,api_category,coupon_id,coupon_name,coupon_date
 function apiHeaders(){return {apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_ANON_JWT,Accept:"application/json"}}
 function normalizeDate(value){
  const s=String(value||"").trim();if(!s)return "";
- const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(iso)return iso[1]+"-"+iso[2]+"-"+iso[3];
+ const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+ if(iso&&s.length===10){const dateOnly=iso[1]+"-"+iso[2]+"-"+iso[3],valid=new Date(dateOnly+"T00:00:00Z");if(Number.isNaN(valid.getTime())||valid.toISOString().slice(0,10)!==dateOnly)return "";return dateOnly}
  let m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
  if(m){let first=Number(m[1]),second=Number(m[2]),y=Number(m[3]);const dayFirst=s.includes(".")||first>12;const d=dayFirst?first:second,mo=dayFirst?second:first;if(mo<1||mo>12||d<1||d>31)return "";return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
  const parsed=new Date(s);if(Number.isNaN(parsed.getTime()))return "";
