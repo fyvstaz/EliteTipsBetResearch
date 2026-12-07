@@ -1,4 +1,4 @@
-// Production build 20261207-58 · Balanced Value and Higher Odds shadow profiles
+// Production build 20261207-60 · daily coupon date reconciliation and shadow profiles
 // Production build 20261207-50
 // Production build 20261204-33
 // Production build 20261204-32
@@ -102,10 +102,12 @@ function lagosToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/L
 function previousCalendarDate(date){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)}
 function fixtureFeedDate(row,today=lagosToday()){
  const matchDate=normalizeDate(row.match_date||row.coupon_date),couponDate=normalizeDate(row.coupon_date);
- // Elite's daily coupon can be dated in Lagos while its match-date field is
- // stored one calendar day earlier. Only correct this exact one-day mismatch
- // for a still-pending fixture in today's coupon; never shift older results.
- if(couponDate===today&&matchDate===previousCalendarDate(today)&&pendingStatus(row.status))return today;
+ // The source sometimes publishes today's pending fixtures in today's daily
+ // coupon while its match_date field is one or more days behind. For records
+ // explicitly tagged api_day=true, trust the exact current coupon date only
+ // while the source status is still pending. Historical, live and settled
+ // records continue to use their actual match_date and are never shifted.
+ if(row.api_day===true&&couponDate===today&&pendingStatus(row.status))return today;
  return matchDate;
 }
 function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row,today)){
