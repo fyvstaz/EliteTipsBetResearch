@@ -73,4 +73,6 @@
 
 
 /* Prediction model selector */
-.model-profile-control{display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--border,#263248);border-radius:10px;background:var(--panel,#111a2a);color:var(--muted,#9aa8bc);font-size:12px}.model-profile-control label{white-space:nowrap}.model-profile-control select{min-width:190px;max-width:260px;background:transparent;color:var(--text,#eef3fb);border:0;outline:0;font:inherit}.model-profile-control select option{background:#111a2a;color:#eef3fb}.model-profile-control[hidden]{display:none}@media(max-width:760px){.model-profile-control{width:100%;justify-content:space-between}.model-profile-control select{min-width:0;max-width:65%;}}
+.model-profile-control{display:none;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--border,#263248);border-radius:10px;background:var(--panel,#111a2a);color:var(--muted,#9aa8bc);font-size:12px}.model-profile-control label{white-space:nowrap}.model-profile-control select{min-width:190px;max-width:260px;background:transparent;color:var(--text,#eef3fb);border:0;outline:0;font:inherit}.model-profile-control select option{background:#111a2a;color:#eef3fb}.model-profile-control[hidden]{display:none}@media(max-width:760px){.model-profile-control{width:100%;justify-content:space-between}.model-profile-control select{min-width:0;max-width:65%;}}
+
+body.engine-source .model-profile-control{display:flex}
