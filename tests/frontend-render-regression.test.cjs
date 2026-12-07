@@ -63,3 +63,15 @@ test("deployed CSS and JS asset cache versions stay synchronized", () => {
   assert.equal(refs.length, 2, "expected one versioned JS and one versioned CSS asset");
   assert.equal(new Set(versions).size, 1, "asset cache versions must match");
 });
+
+test("date normalization is deterministic in the Africa/Lagos calendar", () => {
+  const start = source.indexOf("function normalizeDate(value){");
+  const end = source.indexOf("function previousCalendarDate(date)", start);
+  assert.notEqual(start, -1, "date normalizer must exist");
+  assert.notEqual(end, -1, "date helper boundary must exist");
+  const dateBlock = source.slice(start, end);
+  const helpers = new Function(dateBlock + "; return { normalizeDate, lagosToday };")();
+  assert.equal(helpers.normalizeDate("7.12.2026"), "2026-12-07");
+  assert.equal(helpers.normalizeDate("2026-12-06T23:30:00Z"), "2026-12-07");
+  assert.equal(helpers.lagosToday(new Date("2026-12-06T23:30:00Z")), "2026-12-07");
+});
