@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a1020">
-  <title>Elite Tips — Predictions</title>
-  <link rel="stylesheet" href="static/styles.css?v=20261205-48">
+  <title>Prediction Research Platform</title>
+  <link rel="stylesheet" href="static/styles.css?v=20261207-55">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="./">
         <span class="brand-mark">ET</span>
-        <span><strong>ELITE TIPS</strong><small>Predictions centre</small></span>
+        <span><strong>PREDICTION RESEARCH</strong><small>Sports signals centre</small></span>
       </a>
       <div class="nav-caption">PREDICTION CATEGORIES</div>
       <nav id="categoryNav" class="category-nav">
@@ -30,7 +30,7 @@
 
     <main class="main">
       <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark">ET</span><strong>ELITE TIPS</strong></div>
+        <div class="mobile-brand"><span class="brand-mark">PR</span><strong>PREDICTION RESEARCH</strong></div>
         <div class="topbar-meta"><span class="feed-indicator"></span> DATA FEED <b>API</b></div>
         <button id="refreshBtn" class="refresh-btn"><span class="refresh-icon">↻</span> Refresh feed</button>
       </header>
@@ -39,13 +39,14 @@
         <div>
           <div class="eyebrow">PREDICTION CENTRE <span> / </span> <span id="crumbCategory">LOW RISK TIPS</span></div>
           <h1 id="pageTitle">Low Risk Tips</h1>
-          <p>Match selections retrieved from the Elite Tips public feed.</p>
+          <p>Independent sports research, probability modelling and reference-feed comparisons.</p>
         </div>
         <div class="updated-block"><span class="updated-label">LAST UPDATED</span><strong id="updatedAt">Not yet synced</strong></div>
       </section>
 
       <section class="toolbar">
-        <div class="source-switch" role="group" aria-label="Prediction source"><button class="source-btn active" data-source="elite" aria-pressed="true">Elite Tips</button><button class="source-btn" data-source="engine" aria-pressed="false">Our Engine</button></div>
+        <div class="source-switch" role="group" aria-label="Prediction source"><button class="source-btn active" data-source="elite" aria-pressed="true">Reference Feed</button><button class="source-btn" data-source="engine" aria-pressed="false">Our Engine</button></div>
+        <div class="model-profile-control" id="modelProfileWrap" hidden><label for="modelProfileSelect">Prediction model</label><select id="modelProfileSelect"><option value="standard">Standard Engine</option><option value="elite-low-risk">Elite Low Risk Model — Double Chance</option><option value="balanced-value">Balanced Value</option><option value="higher-odds">Higher Odds — Quote Required</option></select></div>
         <div class="toolbar-controls">
           <div class="mode-switch" role="group" aria-label="Prediction period">
             <button class="mode-btn active" data-day="true" aria-pressed="true">Today's tips</button>
@@ -77,12 +78,12 @@
       <section id="predictionList" class="prediction-list">
         <div class="empty-state"><div class="empty-icon">⚽</div><h3>Loading prediction feed</h3><p>Connecting to the public data source…</p></div>
       </section>
-      <footer class="footer-note">Independent interface · Data supplied by the Elite Tips public API · Not affiliated with the original publisher</footer>
+      <footer class="footer-note">Prediction Research Platform · Reference data supplied by the Elite Tips public API · Independent model outputs are experimental and not affiliated with the reference publisher</footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="static/app.js?v=20261207-54" defer></script>
+  <script src="static/app.js?v=20261207-55" defer></script>
 </body>
 </html>
 
-<!-- GitHub Pages production deployment trigger: 2026-12-07-54 -->
+<!-- GitHub Pages production deployment trigger: 2026-12-07-55 -->
