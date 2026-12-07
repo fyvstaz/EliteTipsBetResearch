@@ -1,4 +1,4 @@
-// Production build 20261207-57 · Balanced Value and Higher Odds shadow profiles
+// Production build 20261207-58 · Balanced Value and Higher Odds shadow profiles
 // Production build 20261207-50
 // Production build 20261204-33
 // Production build 20261204-32
@@ -480,9 +480,6 @@ async function loadPredictions(autoRefresh=false){
    }else if(category==="Football VIP"){
     for(const item of evaluated){const picks=item.qualified.filter(p=>p.market==="BTTS"&&p.fair_odds>=1.30&&p.fair_odds<=1.6667).sort((a,b)=>b.confidence_percent-a.confidence_percent);if(picks[0])predictions.push(asPrediction(item,picks[0]))}
     if(!predictions.length)categoryReason="No BTTS selection in the 1.30–1.6667 fair-odds range currently meets the six-match and 60% gates.";
-   }else if(category==="Correct Score VIP"){
-    for(const item of evaluated){const pick=item.model.markets.filter(p=>p.market==="Correct Score"&&p.probability>=0.08&&p.fair_odds!==null).sort((a,b)=>b.probability-a.probability)[0];if(pick){const row=asPrediction(item,pick);row.result_label="MODEL SCORELINE · "+pick.confidence_percent.toFixed(1)+"%";row.warning="Exact-score probability uses a separate 8% minimum, not the 60% match-outcome gate. Experimental and uncalibrated.";predictions.push(row)}}
-    if(!predictions.length)categoryReason="No exact-scoreline probability reached the separate 8% publication floor. This market is not assessed against the 60% match-winner threshold; exact-score probabilities are displayed explicitly as scoreline probabilities.";else categoryReason="Correct-score selections use a separate 8% scoreline-probability floor, not the 60% match-winner gate. Scoreline probability is shown explicitly and remains experimental.";
    }else if(category==="Big Risk Big Money"){
     const entries=evaluated.map(item=>{const pick=item.qualified.filter(p=>!["Double Chance","Correct Score"].includes(p.market)&&p.fair_odds>=1.25&&p.fair_odds<=1.6667).sort((a,b)=>b.fair_odds-a.fair_odds)[0];return pick?{item,pick}:null}).filter(Boolean).sort((a,b)=>b.pick.fair_odds-a.pick.fair_odds);
     let product=1,chosen=[];for(const entry of entries){if(chosen.length>=4||product>=2)break;chosen.push(entry);product*=entry.pick.fair_odds}
