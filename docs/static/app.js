@@ -370,19 +370,31 @@ async function loadPredictions(autoRefresh=false){
  try{
   let data;
   if(source==="elite"){
-   const raw=await fetchRows(day?{api_category:"eq."+category,api_day:"eq.true"}:{});
+   const [dailyRows,allFeedRows]=day?await Promise.all([
+    fetchRows({api_category:"eq."+category,api_day:"eq.true"}),
+    fetchRows({api_category:"eq."+category,api_day:"eq.false"})
+   ]):[[],await fetchRows({})];
    const today=lagosToday();
-   // Enforce the selected category/period again in the client. This protects
-   // the UI from a stale or incorrectly scoped cache response.
-   const scoped=raw.filter(row=>String(row.api_category||"").trim()===category&&(day?row.api_day===true:true));
+   // The daily endpoint can lag behind the all-feed endpoint. Check both
+   // scopes, but only admit exact Lagos-today, future, pending fixtures from
+   // the same category. Never substitute another category or Our Engine picks.
+   const dailyScoped=dailyRows.filter(row=>String(row.api_category||"").trim()===category&&row.api_day===true);
+   const fallbackScoped=day?allFeedRows.filter(row=>String(row.api_category||"").trim()===category&&row.api_day===false):[];
+   const scoped=day?[...dailyScoped,...fallbackScoped]:allFeedRows.filter(row=>String(row.api_category||"").trim()===category);
    const selected=scoped.filter(row=>{
     if(day&&row.is_stale)return false;
     const matchDate=fixtureFeedDate(row,today);
     return day?(matchDate===today&&isFutureFixture(row,today,matchDate)&&pendingStatus(row.status)&&!liveStatus(row.status)):(matchDate!==""&&matchDate<today);
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
-   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,raw);const predictions=resultRows.map(row=>normalizeFeedRow({...row,display_date:row.display_date||fixtureFeedDate(row,today)}));
-   data={predictions,count:predictions.length,updated_at:(predictions.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||scoped.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,""))||null,notice:!predictions.length&&day?(scoped.length?category+" has "+scoped.length+" cached entries, but none qualify as upcoming in Lagos time. Latest cache sync: "+(scoped.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||"timestamp unavailable")+". Past and live selections are excluded.":category+" has no saved picks for today in the Elite feed. Picks from other categories are never substituted."): ""}
+   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,allFeedRows);const predictions=resultRows.map(row=>normalizeFeedRow({...row,display_date:row.display_date||fixtureFeedDate(row,today)}));
+   const latestSync=scoped.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||"timestamp unavailable";
+   const latestAvailableDate=scoped.map(r=>normalizeDate(r.match_date||r.coupon_date)).filter(Boolean).sort().pop()||"not available";
+   const fallbackCount=predictions.filter(row=>row.api_day===false).length;
+   const notice=!predictions.length&&day
+    ?category+" has no verified upcoming selections for "+today+" in the Elite source. Daily-feed rows: "+dailyScoped.length+"; all-feed fallback rows: "+fallbackScoped.length+". Latest date found in the category cache: "+latestAvailableDate+". Latest sync: "+latestSync+". Past/live rows are excluded; no Our Engine or other-category tips are substituted."
+    :(day&&fallbackCount?fallbackCount+" current-day selections recovered from the same-category all-feed fallback because the Elite daily endpoint was behind.":"");
+   data={predictions,count:predictions.length,updated_at:latestSync,notice}
   }else if(!day){
    const archived=await fetchEngineArchive("list",category,[],lagosToday());
    const stored=archived.predictions||[];
@@ -489,7 +501,7 @@ async function refreshFeed(showToast=true){
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Supabase refresh failed");
   if(category!==state.category||day!==state.day)return;
   await loadPredictions(false);
-  if(showToast)toast(source==="engine"?"Our Engine recalculated from Supabase-refreshed fixtures · "+(data.result.records||0)+" feed records synced":"Supabase feed refreshed · "+(data.result.records||0)+" records retrieved");
+  if(showToast)toast("Elite feed refreshed · "+(data.result.records||0)+" daily records · "+(data.result.all_feed_fallback?.records||0)+" all-feed records checked");
  }catch(error){
   if(category!==state.category||day!==state.day)return;
   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
