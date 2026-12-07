@@ -79,7 +79,7 @@ function render(){
  const list=$("predictionList");
  list.className="prediction-list view-"+state.view;
  if(!rows.length&&state.loading){list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>Loading predictions</h3><p>'+escapeHtml(state.notice||"Fetching the selected feed…")+'</p></div>';return}
- if(!rows.length){const emptyMessage=state.source==="engine"?(state.notice||"No picks passed this category’s model rules."):"Try another category or period, clear your search, or refresh the feed.";list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
+ if(!rows.length){const emptyMessage=state.notice||(state.source==="engine"?"No picks passed this category’s model rules.":"Try another category or period, clear your search, or refresh the feed.");list.innerHTML='<div class="empty-state"><div class="empty-icon">⚽</div><h3>No predictions found</h3><p>'+escapeHtml(emptyMessage)+'</p></div>';return}
  list.innerHTML=state.view==="list"?rows.map(renderListRow).join(""):state.view==="detail"?rows.map(renderDetail).join(""):rows.map(renderCard).join("");
 }
 const SUPABASE_URL="https://rtufztdnqehmttzrsded.supabase.co";
@@ -484,7 +484,7 @@ async function loadPredictions(autoRefresh=false){
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
-  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":(day&&String(data.notice||"").includes("cached entries")?"No upcoming picks":"No data"));render();
+  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||category!==state.category||day!==state.day||source!==state.source)return;
