@@ -505,7 +505,7 @@ async function refreshFeed(showToast=true){
  }catch(error){
   if(category!==state.category||day!==state.day)return;
   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
- }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText()}
+ }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();if($("feedStatus").textContent==="Syncing"&&source==="elite"&&day&&!state.rows.length&&String(state.notice||"").includes("no verified upcoming selections"))$("feedStatus").textContent="No upcoming picks"}
 }
 document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{state.source=button.dataset.source;state.day=true;document.querySelectorAll(".mode-btn").forEach(item=>{const active=item.dataset.day==="true";item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("pageTitle").textContent=state.source==="engine"?"Our Engine":state.category;$("crumbCategory").textContent=state.source==="engine"?"OUR ENGINE":state.category.toUpperCase();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(false);}));
 document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
