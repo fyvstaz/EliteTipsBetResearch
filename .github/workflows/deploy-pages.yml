@@ -21,9 +21,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate frontend JavaScript and static files
+      - name: Validate frontend JavaScript, render regressions, and static files
         run: |
           node --check docs/static/app.js
+          node --test tests/frontend-render-regression.test.cjs
           test -s docs/index.html
           test -s docs/static/styles.css
           test -s docs/static/app.js
