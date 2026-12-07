@@ -1,4 +1,4 @@
-// Production build 20261205-48
+// Production build 20261207-49
 // Production build 20261204-33
 // Production build 20261204-32
 // Production build 20261204-31
@@ -21,14 +21,14 @@
 // Production build 20261204-14
 // Production build 20261204-13
 // Production build 20261204-12
-const state={category:"Low Risk Tips",day:true,rows:[],view:"card",source:"elite",notice:"",loadVersion:0,loading:false};
+const state={category:"Low Risk Tips",day:true,rows:[],view:"list",source:"elite",notice:"",loadVersion:0,loading:false};
 const $=id=>document.getElementById(id);
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function dateLabel(date,time){if(date===null||date===undefined||String(date).trim()==="")return "DATE UNAVAILABLE";const dateText=String(date).trim(),timeText=String(time||"").trim();const dateOnly=dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/),clock=timeText.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);let parsed;if(dateOnly&&(!timeText||clock)){parsed=new Date(Number(dateOnly[1]),Number(dateOnly[2])-1,Number(dateOnly[3]),clock?Number(clock[1]):0,clock?Number(clock[2]):0,clock&&clock[3]?Number(clock[3]):0)}else{parsed=new Date([dateText,timeText].filter(Boolean).join(" "))}if(Number.isNaN(parsed.getTime()))return [dateText,timeText].filter(Boolean).join(" · ");const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(timeText?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
 function outcomeMarkup(row){return '<span class="outcome-badge outcome-'+escapeHtml(row.result_status||"unresolved")+'">'+escapeHtml(row.result_label||"RESULT UNAVAILABLE")+'</span>'+(row.score?'<span class="final-score">FINAL · '+escapeHtml(row.score)+'</span>':"")}
 function renderPriceCapture(row){
- if(state.source!=="engine"||!state.day||!row.model||row.result_status!=="pending"||!row.prediction_version_id)return "";
+ if(state.view==="list"||state.source!=="engine"||!state.day||!row.model||row.result_status!=="pending"||!row.prediction_version_id)return "";
  const chosenMarket=row.priceCaptureMarket||row.model_market||"",marketOptions=row.model_market==="Double Chance"?'<option value="Double Chance" '+(chosenMarket==="Double Chance"?"selected":"")+'>Direct Double Chance price</option><option value="1X2" '+(chosenMarket==="1X2"?"selected":"")+'>Underlying 1X2 outcomes (market baseline)</option>':'<option value="'+escapeHtml(row.model_market||"")+'" selected>'+escapeHtml(row.model_market||"")+'</option>',defaultSelection=row.model_market==="Double Chance"&&chosenMarket==="1X2"?"Home":String(row.model_selection||"");
  return '<form class="odds-capture" data-match-id="'+escapeHtml(row.match_id)+'" data-version-id="'+escapeHtml(row.prediction_version_id)+'">'+
  '<strong>Capture actual bookmaker quote</strong>'+
