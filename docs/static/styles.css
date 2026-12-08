@@ -173,3 +173,10 @@ body{
  .nav-item.active{background:#fff2d4;color:#81520a;box-shadow:inset 0 -2px #d99b27}
  .toolbar{background:#f2faff}
 }
+
+
+/* Stronger, unmistakable two-tone baby-blue / sky-blue page canvas. */
+body{background:linear-gradient(125deg,#b9e5ff 0%,#d8f2ff 38%,#c4eaff 68%,#b4e1ff 100%);background-attachment:fixed;color:#142f46}
+.main{background:transparent}
+.sidebar{background:linear-gradient(180deg,#b5e2ff 0%,#cceaff 55%,#bde5ff 100%)}
+@media(max-width:700px){.sidebar{background:linear-gradient(90deg,#b5e2ff 0%,#cceaff 55%,#bde5ff 100%)}}
