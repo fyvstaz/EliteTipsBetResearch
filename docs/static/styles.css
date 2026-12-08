@@ -176,7 +176,7 @@ body{
 
 
 /* Stronger, unmistakable two-tone baby-blue / sky-blue page canvas. */
-body{background:linear-gradient(125deg,#b9e5ff 0%,#d8f2ff 38%,#c4eaff 68%,#b4e1ff 100%);background-attachment:fixed;color:#142f46}
+body{background:linear-gradient(125deg,#9ed5f7 0%,#b9e3fb 38%,#a8dcf8 68%,#96cef2 100%);background-attachment:fixed;color:#142f46}
 .main{background:transparent}
-.sidebar{background:linear-gradient(180deg,#b5e2ff 0%,#cceaff 55%,#bde5ff 100%)}
+.sidebar{background:linear-gradient(180deg,#98d1f4 0%,#b3def7 55%,#9ed3f4 100%)}
 @media(max-width:700px){.sidebar{background:linear-gradient(90deg,#b5e2ff 0%,#cceaff 55%,#bde5ff 100%)}}
