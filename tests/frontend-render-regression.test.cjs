@@ -185,3 +185,13 @@ test("verified ESPN competitions are consistent across fixtures, history and arc
     assert.ok(archiveSource.includes(`"${display}"`), `${display} archive validation`);
   }
 });
+
+
+test("football forecast snapshots preserve the exact recent match inputs used by the model", () => {
+  assert.match(source, /home_recent_matches:hr\.map/);
+  assert.match(source, /away_recent_matches:ar\.map/);
+  assert.match(source, /model_inputs:m\.model_inputs/);
+  assert.match(archiveSource, /modelInputsSnapshot\(p\.model_inputs\)/);
+  assert.match(archiveSource, /slice\(-12\)\.map\(snapshotMatch\)/);
+  assert.match(archiveSource, /schema:"xkp-football-poisson-inputs-v1"/);
+});
