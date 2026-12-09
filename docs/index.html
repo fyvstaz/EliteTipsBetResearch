@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#bfe7ff">
   <title>Prediction Research Platform</title>
-  <link rel="stylesheet" href="static/styles.css?v=20261209-79">
+  <link rel="stylesheet" href="static/styles.css?v=20261209-80">
 </head>
 <body>
   <div class="app-shell">
@@ -16,21 +16,20 @@
       </a>
       <div class="nav-caption">PREDICTION CATEGORIES</div>
       <nav id="categoryNav" class="category-nav">
-                <button class="nav-item active" data-category="Low Risk Tips"><span class="nav-dot"></span><span>Low Risk Tips</span></button>
-        <button class="nav-item " data-category="Football"><span class="nav-dot"></span><span>Football</span></button>
-        <button class="nav-item " data-category="Football VIP"><span class="nav-dot"></span><span>Football VIP</span></button>
-        <button class="nav-item " data-category="Daily 10+ Odds"><span class="nav-dot"></span><span>Daily 10+ Odds</span></button>
-        <button class="nav-item " data-category="Big Risk Big Money"><span class="nav-dot"></span><span>Big Risk Big Money</span></button>
-        <button class="nav-item " data-category="Basketball Tips"><span class="nav-dot"></span><span>Basketball Tips</span></button>
-        <button class="nav-item " data-category="Tennis Tips"><span class="nav-dot"></span><span>Tennis Tips</span></button>
+        <button class="nav-item active" data-category="Low Risk Tips"><span class="nav-dot"></span><span>Low Risk Tips</span></button>
+        <button class="nav-item" data-category="Football"><span class="nav-dot"></span><span>Football</span></button>
+        <button class="nav-item" data-category="Football VIP"><span class="nav-dot"></span><span>Football VIP</span></button>
+        <button class="nav-item" data-category="Daily 10+ Odds"><span class="nav-dot"></span><span>Daily 10+ Odds</span></button>
+        <button class="nav-item" data-category="Big Risk Big Money"><span class="nav-dot"></span><span>Big Risk Big Money</span></button>
+        <button class="nav-item" data-category="Basketball Tips"><span class="nav-dot"></span><span>Basketball Tips</span></button>
+        <button class="nav-item" data-category="Tennis Tips"><span class="nav-dot"></span><span>Tennis Tips</span></button>
       </nav>
-      <div class="sidebar-foot"><span class="live-dot"></span> Supabase-backed live cache</div>
     </aside>
 
     <main class="main">
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">PR</span><strong>PREDICTION RESEARCH</strong></div>
-        <div class="topbar-meta"><span class="feed-indicator"></span> DATA FEED <b>API</b></div>
+        <div class="topbar-meta"><span class="feed-indicator"></span> LIVE PREDICTIONS</div>
         <button id="refreshBtn" class="refresh-btn"><span class="refresh-icon">↻</span> Refresh feed</button>
       </header>
 
@@ -38,21 +37,21 @@
         <div>
           <div class="eyebrow">PREDICTION CENTRE <span> / </span> <span id="crumbCategory">LOW RISK TIPS</span></div>
           <h1 id="pageTitle">Low Risk Tips</h1>
-          <p>Independent sports research, probability modelling and reference-feed comparisons.</p>
+          <p>Sports predictions and match insights.</p>
         </div>
         <div class="updated-block"><span class="updated-label">LAST UPDATED</span><strong id="updatedAt">Not yet synced</strong></div>
       </section>
 
       <section class="toolbar">
         <div class="source-switch" role="group" aria-label="Prediction source"><button class="source-btn active" data-source="elite" aria-pressed="true">Reference Feed</button><button class="source-btn" data-source="engine" aria-pressed="false">Our Engine</button></div>
-        <div class="model-profile-control" id="modelProfileWrap" hidden><label for="modelProfileSelect">Prediction model</label><select id="modelProfileSelect"><option value="standard">Standard Engine</option><option value="elite-low-risk">Validated Low Risk — Double Chance (30/32 settled sample)</option><option value="balanced-value">Balanced Value</option><option value="higher-odds">Higher Odds — Quote Required</option></select></div>
+        <div class="model-profile-control" id="modelProfileWrap" hidden><label for="modelProfileSelect">Prediction model</label><select id="modelProfileSelect"><option value="standard">Standard</option><option value="elite-low-risk">Low Risk — Double Chance</option><option value="balanced-value">Balanced Value</option><option value="higher-odds">Higher Odds</option></select></div>
         <div class="toolbar-controls">
           <div class="mode-switch" role="group" aria-label="Prediction period">
             <button class="mode-btn active" data-day="true" aria-pressed="true">Today's tips</button>
             <button class="mode-btn" data-day="false" aria-pressed="false">History</button>
             <button class="mode-btn" data-day="false" data-results-only="true" aria-pressed="false">Previous Day Results</button>
           </div>
-          <div class="view-switch" role="group" aria-label="Choose prediction layout" >
+          <div class="view-switch" role="group" aria-label="Choose prediction layout">
             <button class="view-btn" data-view="card" aria-pressed="false">▦ Card</button>
             <button class="view-btn active" data-view="list" aria-pressed="true">☷ List</button>
             <button class="view-btn" data-view="detail" aria-pressed="false">▤ Detailed</button>
@@ -76,14 +75,12 @@
       </section>
 
       <section id="predictionList" class="prediction-list">
-        <div class="empty-state"><div class="empty-icon">⚽</div><h3>Loading prediction feed</h3><p>Connecting to the public data source…</p></div>
+        <div class="empty-state"><div class="empty-icon">⚽</div><h3>Loading prediction feed</h3><p>Preparing predictions…</p></div>
       </section>
-      <footer class="footer-note">Prediction Research Platform · Reference data supplied by the Elite Tips public API · Independent model outputs are experimental and not affiliated with the reference publisher</footer>
+      <footer class="footer-note">For informational purposes only. Predictions are not guarantees; please make responsible decisions.</footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="static/app.js?v=20261209-79" defer></script>
+  <script src="static/app.js?v=20261209-80" defer></script>
 </body>
 </html>
-
-<!-- GitHub Pages production deployment trigger: 2026-12-07-57 -->
