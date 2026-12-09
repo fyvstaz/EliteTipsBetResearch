@@ -143,3 +143,10 @@ test("league-market watchlist marks selected relationships without touching mode
   assert.equal(helpers.leagueMarketPriority({league:"Turkey League",model_market:"Double Chance"}), "");
   assert.equal(helpers.leagueMarketPriority({league:"England Championship",model_market:"1X2"}), "");
 });
+
+
+test("forecast archive reports whether structured model-input snapshots are persisted", () => {
+  assert.match(source, /saved\.feature_snapshots_persisted/);
+  assert.match(source, /Structured feature snapshot pending database migration/);
+  assert.match(source, /immutable forecast versions for result and price tracking/);
+});
