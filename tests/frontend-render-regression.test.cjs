@@ -6,6 +6,8 @@ const path = require("node:path");
 const appPath = path.join(__dirname, "..", "docs", "static", "app.js");
 const htmlPath = path.join(__dirname, "..", "docs", "index.html");
 const source = fs.readFileSync(appPath, "utf8");
+const archivePath = path.join(__dirname, "..", "supabase", "functions", "engine-prediction-archive", "index.ts");
+const archiveSource = fs.readFileSync(archivePath, "utf8");
 const html = fs.readFileSync(htmlPath, "utf8");
 
 function makeRenderers(view) {
@@ -156,4 +158,13 @@ test("engine forecast rows preserve venue fallback and Dixon-Coles model context
   assert.match(source, /home_used_all_venues:m\.home_used_all_venues/);
   assert.match(source, /away_used_all_venues:m\.away_used_all_venues/);
   assert.match(source, /rho:m\.rho/);
+});
+
+
+test("archive Edge Function captures structured model inputs with a safe legacy fallback", () => {
+  assert.match(archiveSource, /const optionalNumber=\(value:any\)=>value===null\|\|value===undefined\|\|value===""\?null/);
+  assert.match(archiveSource, /feature_snapshot:featureSnapshot\(p\)/);
+  assert.match(archiveSource, /feature_snapshot_schema:"xkp-model-inputs-v1"/);
+  assert.match(archiveSource, /feature_snapshots_persisted:false/);
+  assert.match(archiveSource, /compatibleRows=versionRows\.map/);
 });
