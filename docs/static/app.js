@@ -200,6 +200,44 @@ async function fetchEngineHistory(league,teams){
  if(!response.ok)throw new Error(data.error||"Independent ESPN history lookup failed ("+response.status+")");
  return data;
 }
+function sportsResultLeague(row){
+ const league=String(row.league||"").trim(),category=String(row.category||"");
+ if(league==="NBA"||league==="WNBA")return league;
+ if(category==="Tennis Tips"){
+  if(/\bWTA\b/i.test(league))return "WTA Tour";
+  if(/\bATP\b|\bChallenger\b/i.test(league))return "ATP Tour";
+ }
+ return "";
+}
+async function fetchEngineSportsResults(rows){
+ const groups=new Map();
+ for(const row of rows){
+  if(settledImageOutcome(row))continue;
+  const league=sportsResultLeague(row);if(!league)continue;
+  if(!groups.has(league))groups.set(league,[]);
+  groups.get(league).push(row);
+ }
+ const resolved=new Map();
+ for(const [league,items] of groups){
+  for(let offset=0;offset<items.length;offset+=100){
+   const batch=items.slice(offset,offset+100);
+   try{
+    const response=await fetch(SUPABASE_URL+"/functions/v1/engine-sports-data",{
+     method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
+     body:JSON.stringify({action:"results",rows:batch.map(row=>({match_id:row.match_id,match_date:normalizeDate(row.match_date||row.coupon_date),league,home:row.home,away:row.away}))})
+    });
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok||!Array.isArray(payload.results))continue;
+    for(let i=0;i<batch.length;i++){
+     const result=payload.results[i],hs=Number(result?.home_score),as=Number(result?.away_score);
+     if(!result||result.completed!==true||!Number.isFinite(hs)||!Number.isFinite(as))continue;
+     resolved.set(String(batch[i].id),{home_score:hs,away_score:as,source:result.source||"ESPN"});
+    }
+   }catch(_error){}
+  }
+ }
+ return resolved;
+}
 async function fetchEngineArchive(action,category,predictions=[],today=lagosToday(),modelVersion="20261209-72"){
  const response=await fetch(SUPABASE_URL+"/functions/v1/engine-prediction-archive",{
   method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
@@ -224,8 +262,8 @@ function findEspnScore(row,scoreIndex){
 }
 function settledImageOutcome(row){
  const status=String(row.status||"").toLowerCase();
- if(status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24"))return "won";
- if(status.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da"))return "lost";
+ if(status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24")||status==="won")return "won";
+ if(status.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da")||status==="lost")return "lost";
  return null;
 }
 function fixtureTeamsKey(row){return [normalizeTeam(row.home),normalizeTeam(row.away)].join("|")}
@@ -269,10 +307,13 @@ async function enrichHistoricalResults(rows,allRows=rows){
    const key=[league,home,away].join("|");if(!scoreIndex.has(key))scoreIndex.set(key,[]);scoreIndex.get(key).push({date,home_score:hs,away_score:as});
   }
  }
+ const sportsScores=await fetchEngineSportsResults(rows);
  return rows.map(row=>{
   if(settledImageOutcome(row))return row;
   const cross=findCrossCategoryScore(row,scoreRows);
   if(cross)return {...row,home_score:String(cross.home_score),away_score:String(cross.away_score),verified_score_source:"Elite settled cross-category record",status:"COMPLETED_VERIFIED"};
+  const sports=sportsScores.get(String(row.id));
+  if(sports)return {...row,home_score:String(sports.home_score),away_score:String(sports.away_score),verified_score_source:sports.source,status:"COMPLETED_ESPN"};
   const score=findEspnScore(row,scoreIndex);if(!score)return row;
   return {...row,home_score:String(score.home_score),away_score:String(score.away_score),verified_score_source:score.source,status:"COMPLETED_ESPN"};
  });
