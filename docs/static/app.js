@@ -213,9 +213,9 @@ async function fetchEngineSportsResults(rows){
  const groups=new Map();
  for(const row of rows){
   if(settledImageOutcome(row))continue;
-  const league=sportsResultLeague(row);if(!league)continue;
+  const league=sportsResultLeague(row),matchDate=normalizeDate(row.match_date||row.coupon_date);if(!league||!matchDate)continue;
   if(!groups.has(league))groups.set(league,[]);
-  groups.get(league).push(row);
+  groups.get(league).push({...row,_result_lookup_date:matchDate});
  }
  const resolved=new Map();
  for(const [league,items] of groups){
@@ -224,7 +224,7 @@ async function fetchEngineSportsResults(rows){
    try{
     const response=await fetch(SUPABASE_URL+"/functions/v1/engine-sports-data",{
      method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
-     body:JSON.stringify({action:"results",rows:batch.map(row=>({match_id:row.match_id,match_date:normalizeDate(row.match_date||row.coupon_date),league,home:row.home,away:row.away}))})
+     body:JSON.stringify({action:"results",rows:batch.map(row=>({match_id:row.match_id,match_date:row._result_lookup_date,league,home:row.home,away:row.away}))})
     });
     const payload=await response.json().catch(()=>({}));
     if(!response.ok||!Array.isArray(payload.results))continue;
