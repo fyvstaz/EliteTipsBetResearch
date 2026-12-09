@@ -220,3 +220,11 @@ test("Our Engine opens on the validated low-risk Double Chance profile without c
   assert.match(source, /model\.sample_quality!==\"usable\"/);
   assert.match(source, /model\.markets\.filter\(m=>m\.confidence_percent>=60&&m\.fair_odds!==null\)/);
 });
+
+test("engine archive reconciles ESPN results when provider event IDs differ", () => {
+  assert.match(archiveSource, /const findMatch=\\(row:any\\)=>/);
+  assert.match(archiveSource, /const exact=byId\\.get\\(String\\(row\\.match_id\\)\\);if\\(exact\\)return exact/);
+  assert.match(archiveSource, /normTeamName\\(m\\.home\\)===home&&normTeamName\\(m\\.away\\)===away/);
+  assert.match(archiveSource, /if\\(scores\\.size===1\\)\\?closest\\[0\\]:null/);
+  assert.match(archiveSource, /if\\(!nearby\\.length\\)nearby=candidates\\.filter/);
+});
