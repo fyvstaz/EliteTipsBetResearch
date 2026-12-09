@@ -246,3 +246,16 @@ body{color:#102b40;background:linear-gradient(135deg,#9acced 0%,#b4dcf4 48%,#a3d
  .nav-item.active{background:#fff2d2;color:#684300;box-shadow:inset 0 -3px #a96c08}
  .toolbar{background:#eaf5fc}
 }
+
+
+/* Quality-gated accumulator summary and VIP criteria */
+.accumulator-summary{grid-column:1/-1;background:#f8fcff;border:1px solid #7faac5;border-left:5px solid #b77a16;border-radius:11px;padding:15px 17px;margin:0 0 5px;box-shadow:0 5px 16px #17476618}
+.accumulator-summary-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#102f49;font-size:12px;font-weight:800;letter-spacing:.35px}
+.accumulator-leg-count{background:#e3f1fa;border:1px solid #9bbbd1;border-radius:999px;padding:4px 9px;color:#294e68;font-size:10px;white-space:nowrap}
+.accumulator-total{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:12px 0 7px}
+.accumulator-total span{color:#38566d;font-size:10px;font-weight:800;letter-spacing:1px}
+.accumulator-total strong{color:#704700;font:700 27px 'Space Grotesk';font-variant-numeric:tabular-nums}
+.accumulator-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:#294e68;font-size:10px;font-weight:700}
+.accumulator-summary p{margin:9px 0 0;color:#425e73;font-size:10px;line-height:1.5}
+.vip-qualification{color:#65470e;font-weight:700;line-height:1.45}
+@media(max-width:700px){.accumulator-summary{padding:12px}.accumulator-total strong{font-size:23px}.accumulator-meta{display:grid;gap:5px}}
