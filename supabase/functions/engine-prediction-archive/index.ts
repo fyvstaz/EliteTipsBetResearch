@@ -318,14 +318,20 @@ Deno.serve(async(req:Request)=>{
      continue;
     }
     const teams=[...new Set(items.flatMap(row=>[row.home,row.away]).filter(Boolean))];
-    const response=await fetch(supabaseUrl+"/functions/v1/engine-team-history",{
-     method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
-     body:JSON.stringify({league,teams})
-    });
-    const history=await response.json().catch(()=>({}));
-    if(!response.ok||!Array.isArray(history.matches)){lookupErrors++;continue}
-    const byId=new Map(history.matches.map((m:any)=>[String(m.id),m]));
-    const historyMatches=history.matches;
+    const historyMatches:any[]=[];
+    // engine-team-history accepts at most 30 requested teams. Chunk larger
+    // leagues instead of silently abandoning the whole category's results.
+    for(let offset=0;offset<teams.length;offset+=30){
+     const teamBatch=teams.slice(offset,offset+30);
+     const response=await fetch(supabaseUrl+"/functions/v1/engine-team-history",{
+      method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
+      body:JSON.stringify({league,teams:teamBatch})
+     });
+     const history=await response.json().catch(()=>({}));
+     if(!response.ok||!Array.isArray(history.matches)){lookupErrors++;continue}
+     historyMatches.push(...history.matches);
+    }
+    const byId=new Map(historyMatches.map((m:any)=>[String(m.id),m]));
     const normTeamName=(value:any)=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     const findMatch=(row:any)=>{
      const exact=byId.get(String(row.match_id));if(exact)return exact;
