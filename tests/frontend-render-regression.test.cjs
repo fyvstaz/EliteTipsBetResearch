@@ -195,3 +195,13 @@ test("football forecast snapshots preserve the exact recent match inputs used by
   assert.match(archiveSource, /slice\(-12\)\.map\(snapshotMatch\)/);
   assert.match(archiveSource, /schema:"xkp-football-poisson-inputs-v1"/);
 });
+
+
+test("basketball and tennis model inputs are included in structured forecast snapshots", () => {
+  assert.match(source, /schema:"xkp-basketball-form-v1"/);
+  assert.match(source, /recent_matches:home\.recent_matches/);
+  assert.match(source, /schema:"xkp-tennis-win-rate-v1"/);
+  assert.match(source, /recent_results:a\.recent_results/);
+  assert.match(archiveSource, /xkp-basketball-form-v1/);
+  assert.match(archiveSource, /xkp-tennis-win-rate-v1/);
+});
