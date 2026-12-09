@@ -124,3 +124,22 @@ test("VIP selector is stricter than the standard 60% engine floor", () => {
   assert.match(source, /p\.probability>=0\.75&&p\.fair_odds>=1\.25&&p\.fair_odds<=1\.40&&item\.model\.home_sample>=8&&item\.model\.away_sample>=8/);
   assert.match(source, /VIP standard: BTTS only; at least 75% model probability/);
 });
+
+test("league-market watchlist marks selected relationships without touching model probability", () => {
+  const renderers = makeRenderers("card");
+  const priorityOutput = renderers.renderCard(fixture);
+  assert.match(priorityOutput, /VALIDATION PRIORITY · England Premier League · Match Winner \/ Handicap/);
+  const noPriority = renderers.renderCard({...fixture, model_market:"BTTS", selection:"BTTS Yes"});
+  assert.doesNotMatch(noPriority, /VALIDATION PRIORITY/);
+  const start = source.indexOf("function canonicalWatchlistLeague(value){");
+  const end = source.indexOf("function renderLeagueMarketPriority(row){", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const helpers = new Function(source.slice(start, end) + "; return { canonicalWatchlistLeague, leagueMarketPriority };")();
+  assert.equal(helpers.canonicalWatchlistLeague("UEFA NATIONEL"), "UEFA Nations League");
+  assert.equal(helpers.canonicalWatchlistLeague("Serie A"), "Italy League");
+  assert.equal(helpers.leagueMarketPriority({league:"Turkey League",selection:"Correct Score 2-1"}), "Turkey League · Correct Score");
+  assert.equal(helpers.leagueMarketPriority({league:"Italy League",model_market:"BTTS"}), "");
+  assert.equal(helpers.leagueMarketPriority({league:"Turkey League",model_market:"Double Chance"}), "");
+  assert.equal(helpers.leagueMarketPriority({league:"England Championship",model_market:"1X2"}), "");
+});
