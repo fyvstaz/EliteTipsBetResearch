@@ -150,3 +150,10 @@ test("forecast archive reports whether structured model-input snapshots are pers
   assert.match(source, /Structured feature snapshot pending database migration/);
   assert.match(source, /immutable forecast versions for result and price tracking/);
 });
+
+
+test("engine forecast rows preserve venue fallback and Dixon-Coles model context", () => {
+  assert.match(source, /home_used_all_venues:m\.home_used_all_venues/);
+  assert.match(source, /away_used_all_venues:m\.away_used_all_venues/);
+  assert.match(source, /rho:m\.rho/);
+});
