@@ -11,12 +11,12 @@
 
 ## Work completed in this implementation
 
-1. Deployed `engine-prediction-archive` Edge Function version **26** (version 25 was superseded after null-safe snapshot handling was added).
-2. Synchronized the exact deployed version 26 source into `supabase/functions/engine-prediction-archive/index.ts` so the live function is version-controlled alongside the app..
+1. Deployed `engine-prediction-archive` Edge Function version **26**. Version 25 was superseded after null-safe snapshot handling was added.
+2. Synchronized the exact deployed version 26 source into `supabase/functions/engine-prediction-archive/index.ts` so the live function is version-controlled alongside the app.
 3. Version 26 builds a structured `xkp-model-inputs-v1` snapshot from fields the model currently provides: sport, model identifier, history source, sample counts, venue sample counts, all-venue fallback flags, expected goals, Dixon–Coles rho when supplied, selected market/outcome, probability and fair odds.
-3. Version 25 attempts to save that object into `engine_prediction_versions.feature_snapshot` and records the schema identifier in `feature_snapshot_schema`.
-5. For backward compatibility, if those two database columns are not installed, version 25 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice instead of silently pretending the structured snapshot was saved.
-6. Updated the app's save notice and passed the engine's venue-fallback flags and Dixon–Coles rho into the snapshot payload. to tell the user whether structured feature snapshots were actually persisted.
+4. Version 26 attempts to save that object into `engine_prediction_versions.feature_snapshot` and records the schema identifier in `feature_snapshot_schema`.
+5. For backward compatibility, if those two database columns are not installed, version 26 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice instead of silently pretending the structured snapshot was saved.
+6. Updated the app's save notice to tell the user whether structured feature snapshots were actually persisted, and passed the engine's venue-fallback flags and Dixon–Coles rho into the snapshot payload.
 7. Added frontend regression tests for snapshot-status messaging and model feature-context propagation.
 8. Added the additive SQL patch at `ops/supabase-production-remediation-2026-12-09.sql`.
 
