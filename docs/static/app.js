@@ -1,3 +1,4 @@
+// Production build 20261209-72 · stricter VIP and quality-gated accumulators
 // Production build 20261207-61 · durable daily-date ingestion, History, and previous-day results
 // Production build 20261207-50
 // Production build 20261204-33
