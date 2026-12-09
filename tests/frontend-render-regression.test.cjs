@@ -227,4 +227,6 @@ test("engine archive reconciles ESPN results when provider event IDs differ", ()
   assert.match(archiveSource, /normTeamName\(m\.home\)===home&&normTeamName\(m\.away\)===away/);
   assert.match(archiveSource, /return scores\.size===1\?closest\[0\]:null/);
   assert.match(archiveSource, /if\(!nearby\.length\)nearby=candidates\.filter/);
+  assert.match(archiveSource, /for\(let offset=0;offset<teams\.length;offset\+=30\)/);
+  assert.match(archiveSource, /teams:teamBatch/);
 });
