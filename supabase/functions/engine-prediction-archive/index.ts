@@ -301,7 +301,7 @@ Deno.serve(async(req:Request)=>{
    const patchHeaders:Record<string,string>={apikey:adminKey,"Content-Type":"application/json",Prefer:"return=minimal"};if(adminKey.startsWith("eyJ"))patchHeaders.Authorization="Bearer "+adminKey;
    for(const [league,items] of groups){
     if(["NBA","WNBA","ATP Tour","WTA Tour"].includes(league)){
-     const response=await fetch(supabaseUrl+"/functions/v1/engine-sports-data",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({action:"results",rows:items.map(row=>({match_id:row.match_id,match_date:row.match_date,league}))})});
+     const response=await fetch(supabaseUrl+"/functions/v1/engine-sports-data",{method:"POST",headers:{apikey:apiKey,Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({action:"results",rows:items.map(row=>({match_id:row.match_id,match_date:row.match_date,league,home:row.home,away:row.away}))})});
      const payload=await response.json().catch(()=>({}));
      if(!response.ok||!Array.isArray(payload.results)){lookupErrors++;continue}
      for(let i=0;i<items.length;i++){
