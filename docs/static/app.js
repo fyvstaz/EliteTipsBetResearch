@@ -1,4 +1,4 @@
-// Production build 20261209-72 · stricter VIP and quality-gated accumulators
+// Production build 20261209-73 · stricter VIP and quality-gated accumulators
 // Production build 20261207-61 · durable daily-date ingestion, History, and previous-day results
 // Production build 20261207-50
 // Production build 20261204-33
@@ -50,17 +50,56 @@ function renderCouponSummary(row,legCount){
  const probabilityLabel=Number.isFinite(probability)?(probability*100).toFixed(2)+"%":"not calculated";
  return '<section class="accumulator-summary"><div class="accumulator-summary-head"><strong>'+escapeHtml(row.coupon_name)+'</strong><span class="accumulator-leg-count">'+Number(legCount||0)+' legs</span></div><div class="accumulator-total"><span>COMBINED MODEL FAIR ODDS</span><strong>'+escapeHtml(oddsLabel)+'×</strong></div><div class="accumulator-meta"><span>Naive combined probability: '+escapeHtml(probabilityLabel)+'</span><span>Model estimate only · NOT bookmaker odds</span></div><p>Combined probability multiplies each selected model probability assuming independence. It is not independently calibrated; accumulator remains shadow research.</p></section>';
 }
+// League-market watchlist: research/validation priority only. Never alters probabilities or selection.
+function canonicalWatchlistLeague(value){
+ const key=String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+ const aliases={
+  "turkey league":"Turkey League","turkish league":"Turkey League","turkey super lig":"Turkey League","turkish super lig":"Turkey League","super lig":"Turkey League",
+  "champions league":"Champions League","uefa champions league":"Champions League",
+  "uefa nations":"UEFA Nations League","uefa nationel":"UEFA Nations League","uefa nations league":"UEFA Nations League","nations league":"UEFA Nations League",
+  "spain league":"Spain League","la liga":"Spain League","spanish la liga":"Spain League",
+  "italy league":"Italy League","serie a":"Italy League","italian serie a":"Italy League",
+  "england premier league":"England Premier League","english premier league":"England Premier League","premier league":"England Premier League",
+  "uefa league":"UEFA League","uefa europa league":"UEFA League","europa league":"UEFA League"
+ };
+ return aliases[key]||"";
+}
+function watchlistMarketGroup(row){
+ const market=String(row.model_market||row.market||row.market_group||row.selection||"").toLowerCase();
+ if(/correct\\s*score/.test(market))return "Correct Score";
+ if(/\\b1x2\\b|match\\s*winner|full\\s*time\\s*result|moneyline|handicap/.test(market))return "Match Winner / Handicap";
+ return "";
+}
+function leagueMarketPriority(row){
+ const league=canonicalWatchlistLeague(row.league),market=watchlistMarketGroup(row);
+ if(!league||!market)return "";
+ const priorities={
+  "Turkey League":["Match Winner / Handicap","Correct Score"],
+  "Champions League":["Match Winner / Handicap"],
+  "UEFA Nations League":["Match Winner / Handicap"],
+  "Spain League":["Match Winner / Handicap"],
+  "Italy League":["Match Winner / Handicap","Correct Score"],
+  "England Premier League":["Match Winner / Handicap"],
+  "UEFA League":["Match Winner / Handicap","Correct Score"]
+ };
+ return (priorities[league]||[]).includes(market)?league+" · "+market:"";
+}
+function renderLeagueMarketPriority(row){
+ if(state.source!=="engine")return "";
+ const priority=leagueMarketPriority(row);
+ return priority?'<span class="research-priority" title="Reference-feed relationship selected for additional validation only; no probability boost or selection override is applied.">VALIDATION PRIORITY · '+escapeHtml(priority)+'</span>':"";
+}
 function renderCard(row){return `<article class="prediction-card">
   <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
   <div class="teams"><div class="team team-home">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team team-away">${escapeHtml(row.away||"Away team")}</div></div>
-  <div class="outcome-row">${outcomeMarkup(row)}</div>
+  <div class="outcome-row">${outcomeMarkup(row)}</div>${renderLeagueMarketPriority(row)}
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>${row.model?"FAIR ODDS":"ODDS"}</small></div></div>
   ${row.result_source?'<div class="coupon-line">Result source: '+escapeHtml(row.result_source)+'</div>':""}
   ${row.model?'<div class="coupon-line">Experimental · H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample)+' samples · '+(row.league==="ATP Tour"||row.league==="WTA Tour"?"player-form history":(row.league==="NBA"||row.league==="WNBA"?"expected points ":"xG ")+escapeHtml(row.expected_home_goals)+"–"+escapeHtml(row.expected_away_goals))+' · '+escapeHtml(row.history_source||"ESPN")+' history</div>':""}
  ${row.vip_qualification?'<div class="coupon-line vip-qualification">VIP STANDARD · '+escapeHtml(row.vip_qualification)+'</div>':""}${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} </article>`}
 function renderListRow(row){return `<article class="prediction-list-row">
   <div class="list-match"><span class="list-teams"><span class="team-home">${escapeHtml(row.home||"Home team")}</span> <i>vs</i> <span class="team-away">${escapeHtml(row.away||"Away team")}</span></span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
-  <div class="list-pick"><span class="selection-label">PREDICTION</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${row.vip_qualification?'<small class="coupon-line vip-qualification">VIP · '+escapeHtml(row.vip_qualification)+'</small>':""}</div>
+  <div class="list-pick"><span class="selection-label">PREDICTION</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderLeagueMarketPriority(row)}${row.vip_qualification?'<small class="coupon-line vip-qualification">VIP · '+escapeHtml(row.vip_qualification)+'</small>':""}</div>
   <div class="list-result">${outcomeMarkup(row)}${row.is_stale?'<span class="stale-chip">STALE</span>':""}${row.result_source?'<span class="list-meta">Score source: '+escapeHtml(row.result_source)+'</span>':""}</div>
   <div class="list-odds"><strong>${escapeHtml(row.odds||"—")}</strong><small>${row.model?"FAIR ODDS":"ODDS"}</small></div>
 ${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} </article>`}
