@@ -576,7 +576,7 @@ async function loadPredictions(autoRefresh=false){
 
   }
   if(source==="engine"&&day&&(data.predictions||[]).length){
-   try{const saved=await fetchEngineArchive("save",category,data.predictions,today,"20261209-72");const versions=saved.prediction_versions||[];for(const prediction of data.predictions){const archiveId=category+"::"+String(prediction.match_id||""),v=versions.find(item=>item.archive_prediction_id===archiveId);if(v){prediction.prediction_version_id=v.id;prediction.prediction_timestamp=v.prediction_timestamp}}data.notice+=" "+saved.saved+" selections saved as immutable forecast versions for result and price tracking."}
+   try{const saved=await fetchEngineArchive("save",category,data.predictions,today,"20261209-72");const versions=saved.prediction_versions||[];for(const prediction of data.predictions){const archiveId=category+"::"+String(prediction.match_id||""),v=versions.find(item=>item.archive_prediction_id===archiveId);if(v){prediction.prediction_version_id=v.id;prediction.prediction_timestamp=v.prediction_timestamp}}const snapshotStatus=saved.feature_snapshots_persisted?"Structured model-input snapshot saved.":(saved.feature_snapshot_notice||"Structured feature snapshot pending database migration.");data.notice+=" "+saved.saved+" selections saved as immutable forecast versions for result and price tracking. "+snapshotStatus}
    catch(error){data.notice+=" Archive save warning: "+error.message}
   }
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
