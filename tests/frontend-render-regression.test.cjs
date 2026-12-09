@@ -83,10 +83,10 @@ test("date normalization is deterministic in the Africa/Lagos calendar", () => {
 
 
 test("historical score lookup widens date matching only when the one-day match misses", () => {
-  assert.match(source, /if\\(!candidates\\.length\\)candidates=indexed\\.filter\\(x=>Math\\.abs\\(Date\\.parse\\(x\\.date\\+\\\"T00:00:00Z\\\"\\)-base\\)<=259200000\\)/);
-  assert.match(source, /Legacy feed dates can drift by two calendar days/);
-  assert.match(source, /As above, allow a narrow fallback for known legacy date drift only if the normal one-day match misses/);
-  assert.match(source, /const closest=candidates\\.filter\\(x=>Math\\.abs\\(Date\\.parse\\(x\\.date\\+\\\"T00:00:00Z\\\"\\)-base\\)===nearest\\)/);
+  assert.ok(source.includes('if(!candidates.length)candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=259200000);'));
+  assert.ok(source.includes("Legacy feed dates can drift by two calendar days"));
+  assert.ok(source.includes("As above, allow a narrow fallback for known legacy date drift only if the normal one-day match misses"));
+  assert.ok(source.includes('const closest=candidates.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)===nearest);'));
 });
 
 test("accumulator summary displays combined model fair odds, not bookmaker odds", () => {
