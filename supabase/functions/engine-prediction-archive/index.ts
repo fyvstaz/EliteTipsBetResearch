@@ -326,7 +326,7 @@ Deno.serve(async(req:Request)=>{
     if(!response.ok||!Array.isArray(history.matches)){lookupErrors++;continue}
     const byId=new Map(history.matches.map((m:any)=>[String(m.id),m]));
     const historyMatches=history.matches;
-    const normTeamName=(value:any)=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+    const normTeamName=(value:any)=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
     const findMatch=(row:any)=>{
      const exact=byId.get(String(row.match_id));if(exact)return exact;
      const home=normTeamName(row.home),away=normTeamName(row.away),target=Date.parse(String(row.match_date)+"T12:00:00Z");
