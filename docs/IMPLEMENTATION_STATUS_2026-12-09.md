@@ -11,15 +11,15 @@
 
 ## Work completed in this implementation
 
-1. Deployed `engine-prediction-archive` Edge Function version **26**. Version 25 was superseded after null-safe snapshot handling was added.
-2. Synchronized the exact deployed version 26 source into `supabase/functions/engine-prediction-archive/index.ts` so the live function is version-controlled alongside the app.
-3. Version 26 builds a structured `xkp-model-inputs-v1` snapshot from fields the model currently provides: sport, model identifier, history source, sample counts, venue sample counts, all-venue fallback flags, expected goals, Dixon–Coles rho when supplied, selected market/outcome, probability and fair odds.
-4. Version 26 attempts to save that object into `engine_prediction_versions.feature_snapshot` and records the schema identifier in `feature_snapshot_schema`.
-5. For backward compatibility, if those two database columns are not installed, version 26 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice instead of silently pretending the structured snapshot was saved.
+1. Deployed `engine-prediction-archive` Edge Function version **27**. Version 26 added the structured snapshot writer and null-safe value handling; version 27 also adds the verified competition allowlist.
+2. Synchronized the exact deployed version 27 source into `supabase/functions/engine-prediction-archive/index.ts` so the live function is version-controlled alongside the app.
+3. Version 27 builds a structured `xkp-model-inputs-v1` snapshot from fields the model currently provides: sport, model identifier, history source, sample counts, venue sample counts, all-venue fallback flags, expected goals, Dixon–Coles rho when supplied, selected market/outcome, probability and fair odds.
+4. Version 27 attempts to save that object into `engine_prediction_versions.feature_snapshot` and records the schema identifier in `feature_snapshot_schema`.
+5. For backward compatibility, if those two database columns are not installed, version 27 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice instead of silently pretending the structured snapshot was saved.
 6. Updated the app's save notice to tell the user whether structured feature snapshots were actually persisted, and passed the engine's venue-fallback flags and Dixon–Coles rho into the snapshot payload.
 7. Added frontend regression tests for snapshot-status messaging and model feature-context propagation.
 8. Added the additive SQL patch at `ops/supabase-production-remediation-2026-12-09.sql`.
-9. Expanded the live ESPN fixture feed, team-history lookup, and archive league validation with four verified competitions: Argentina League (`arg.1`), Argentina B League (`arg.2`), Portugal Cup (`por.taca.portugal`), and USA League / MLS (`usa.1`). The matching Edge Functions are now version 5 / 5 / 27 and their sources are tracked in the repository.
+9. Expanded the live ESPN fixture feed, team-history lookup, and archive league validation with four verified competitions: Argentina League (`arg.1`), Argentina B League (`arg.2`), Portugal Cup (`por.taca.portugal`), and USA League / MLS (`usa.1`). The matching Edge Functions are now version **5 / 5 / 27** and their sources are tracked in the repository.
 10. Verified ESPN league slugs, team directories, and completed team-schedule history before enabling those four competitions. Added regression checks that all three server functions share the same mapping.
 
 No prediction probabilities, category thresholds, feed records, or historical archive rows were changed by this work.
