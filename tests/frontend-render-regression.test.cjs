@@ -10,6 +10,7 @@ const archivePath = path.join(__dirname, "..", "supabase", "functions", "engine-
 const archiveSource = fs.readFileSync(archivePath, "utf8");
 const fixturesSource = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-fixtures", "index.ts"), "utf8");
 const historySource = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-team-history", "index.ts"), "utf8");
+const sportsSource = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-sports-data", "index.ts"), "utf8");
 const html = fs.readFileSync(htmlPath, "utf8");
 
 function makeRenderers(view) {
@@ -231,4 +232,30 @@ test("engine archive reconciles ESPN results when provider event IDs differ", ()
   assert.match(archiveSource, /teams:teamBatch/);
   assert.ok(archiveSource.includes(`const pendingParams=new URLSearchParams({select:"*",status:"eq.MODEL_ESTIMATE",match_date:"lt."+today`));
   assert.match(archiveSource, /Reconcile every overdue category in one history refresh/);
+});
+
+
+test("historical reference feed resolves supported basketball and tennis results through ESPN", () => {
+  assert.match(source, /async function fetchEngineSportsResults\(rows\)/);
+  assert.match(source, /functions\/v1\/engine-sports-data/);
+  assert.match(source, /category==="Tennis Tips"/);
+  assert.match(source, /const sportsScores=await fetchEngineSportsResults\(rows\)/);
+  assert.match(sportsSource, /const resolve=\(row:any\)=>/);
+  assert.match(sportsSource, /return orient\(closest\[0\],row\)/);
+  assert.match(sportsSource, /winner_side:match\.winner_side/);
+});
+
+test("engine archive passes fixture names to sports-result matching fallback", () => {
+  assert.match(archiveSource, /rows:items\.map\(row=>\(\{match_id:row\.match_id,match_date:row\.match_date,league,home:row\.home,away:row\.away\}\)\)/);
+});
+
+test("settled engine text statuses are reusable as verified historical score sources", () => {
+  const start = source.indexOf("function settledImageOutcome(row){");
+  const end = source.indexOf("function fixtureTeamsKey", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const helper = new Function(source.slice(start, end) + "; return settledImageOutcome;")();
+  assert.equal(helper({status:"WON"}), "won");
+  assert.equal(helper({status:"LOST"}), "lost");
+  assert.equal(helper({status:"MODEL_ESTIMATE"}), null);
 });
