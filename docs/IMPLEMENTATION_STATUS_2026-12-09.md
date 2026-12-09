@@ -4,7 +4,7 @@
 
 - GitHub repository: `fyvstaz/EliteTipsBetResearch`
 - Production site: https://fyvstaz.github.io/EliteTipsBetResearch/
-- Release build at initial verification: `20261209-73`; forecast-snapshot UI release: `20261209-74`; full recent-match input snapshot release: `20261209-75` (deployment verification pending).
+- Release build at initial verification: `20261209-73`; forecast-snapshot UI release: `20261209-74`; full recent-match input snapshot release: `20261209-75` — **deployed and verified live**. GitHub Actions run `48253062177` completed successfully on commit `1d2a066f38ffcb126059d6e06f087e9742392066`; live HTML and JavaScript asset references were checked.
 - Confirmed deployed commit before this report: `b4f235e7409b475d1c80b49d8e3ac5bc7e24b593`
 - GitHub Actions run `48247481366`: **success**. Both the frontend validation/build job and Pages deployment job completed successfully.
 - The follow-up commits in this implementation trigger another Pages workflow; verify the latest run before treating those follow-up documentation/UI changes as live.
