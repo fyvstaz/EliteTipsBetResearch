@@ -531,6 +531,7 @@ async function loadPredictions(autoRefresh=false){
       probability:pick.probability,confidence_percent:pick.confidence_percent,fair_odds:pick.fair_odds,
       sample_quality:m.sample_quality,home_sample:m.home_sample,away_sample:m.away_sample,
       home_venue_sample:m.home_venue_sample,away_venue_sample:m.away_venue_sample,
+      home_used_all_venues:m.home_used_all_venues,away_used_all_venues:m.away_used_all_venues,rho:m.rho,
       expected_home_goals:m.expected_home_goals,expected_away_goals:m.expected_away_goals,
       model:m.model,history_source:"ESPN",warning:m.warning};
    }
