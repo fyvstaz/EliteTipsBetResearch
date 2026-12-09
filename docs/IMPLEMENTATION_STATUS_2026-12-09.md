@@ -1,0 +1,85 @@
+# XKP Forecast Validation & Implementation Status — 9 December 2026
+
+## Release verification
+
+- GitHub repository: `fyvstaz/EliteTipsBetResearch`
+- Production site: https://fyvstaz.github.io/EliteTipsBetResearch/
+- Release build: `20261209-73`
+- Confirmed deployed commit before this report: `b4f235e7409b475d1c80b49d8e3ac5bc7e24b593`
+- GitHub Actions run `48247481366`: **success**. Both the frontend validation/build job and Pages deployment job completed successfully.
+- The follow-up commits in this implementation trigger another Pages workflow; verify the latest run before treating those follow-up documentation/UI changes as live.
+
+## Work completed in this implementation
+
+1. Deployed `engine-prediction-archive` Edge Function version **25**.
+2. Version 25 builds a structured `xkp-model-inputs-v1` snapshot from fields the model currently provides: sport, model identifier, history source, sample counts, venue sample counts, all-venue fallback flags, expected goals, Dixon–Coles rho when supplied, selected market/outcome, probability and fair odds.
+3. Version 25 attempts to save that object into `engine_prediction_versions.feature_snapshot` and records the schema identifier in `feature_snapshot_schema`.
+4. For backward compatibility, if those two database columns are not installed, version 25 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice instead of silently pretending the structured snapshot was saved.
+5. Updated the app's save notice to tell the user whether structured feature snapshots were actually persisted.
+6. Added a frontend regression test for that notice.
+7. Added the additive SQL patch at `ops/supabase-production-remediation-2026-12-09.sql`.
+
+No prediction probabilities, category thresholds, feed records, or historical archive rows were changed by this work.
+
+## Current database security blocker
+
+The live project query confirmed:
+
+- `public.engine_validation_lead_time_metrics`: RLS **disabled**.
+- Broad table grants exist for both `anon` and `authenticated`, including SELECT/INSERT/UPDATE/DELETE and other privileges.
+- `engine_validation_category_metrics` and `engine_validation_runs`: RLS enabled.
+
+The intended remediation is included in the SQL patch: enable RLS, revoke all privileges from PUBLIC/anon/authenticated, and grant the required table operations to `service_role`.
+
+**The database change is not yet applied.** Both the direct SQL route and the migration route returned PostgreSQL error `25006: cannot execute ALTER TABLE in a read-only transaction`. The Supabase connector can read this project's schema but its current SQL execution context refuses DDL. The patch is ready, but do not report the table as secured until it is run through a writable Supabase SQL Editor/migration session and verified.
+
+The same patch adds the two structured snapshot columns. Until that is applied, Edge Function v25 safely falls back to the existing version schema.
+
+## Forecast archive evidence
+
+The live archive currently contains server-recorded production versions from earlier engine releases:
+
+| Model version | Forecast versions | Pre-kickoff timestamp records | Notes |
+|---|---:|---:|---|
+| `20261207-55` | 88 | 88 | Most recent recorded engine cohort |
+| `20261205-46` | 867 | 866 | Larger earlier cohort |
+| Legacy estimated versions | 152 | 148 | Excluded from precise price/CLV validation |
+
+No `20261209-72` forecast versions had been written at the time of this database check. Build `20261209-73` is the website release/cache version; `20261209-72` remains the model-version label passed by the current frontend because the watchlist-only build did not change the prediction algorithm.
+
+### Recent model version 55, settled archive outcomes
+
+| Category / market | Settled | Wins | Hit rate | Mean model probability |
+|---|---:|---:|---:|---:|
+| Low Risk Tips — Double Chance | 32 | 30 | 93.8% | 76.7% |
+| Football — 1X2 | 5 | 5 | 100.0% | 64.7% |
+| Football — Goals | 16 | 6 | 37.5% | 63.6% |
+| Higher Odds — Goals | 0 | 0 | — | 61.9% |
+| Balanced Value — Goals | 0 | 0 | — | 61.9% |
+| Basketball Tips — Moneyline | 0 | 0 | — | 69.0% |
+| Daily 10+ Odds — 1X2 / BTTS / Goals | 0 | 0 | — | 64–68% |
+
+These are small, immature cohorts, not a claim of profitability. The 5/5 1X2 result is too small to establish performance. The 6/16 Football Goals result is a warning that this market needs scrutiny, but it is not enough on its own to justify a permanent model rewrite.
+
+The larger earlier version 46 cohort also shows mixed results: Low Risk Double Chance 519/690 (75.2%) against 79.2% mean predicted probability; Football VIP BTTS 18/33 (54.5%) against 66.1%; Football 1X2 4/9 (44.4%) against 70.5%; and Football Goals 23/33 (69.7%) against 70.7%. The samples are still not sufficient for strong league-level conclusions.
+
+## What cannot honestly be called complete yet
+
+- **Historical chronological replay:** older archive rows do not preserve the full model feature matrix as it existed at each forecast time. A retrospective replay using today's features would introduce look-ahead bias. Do not present it as a valid backtest.
+- **Structured feature snapshots:** the Edge Function support is deployed, but persistence of the new JSONB snapshot remains disabled until the SQL patch is applied.
+- **RLS remediation:** prepared but not applied because the connected SQL execution context is read-only.
+- **ROI and CLV:** no adequate verified bookmaker entry/closing quote coverage exists. Model fair odds are not bookmaker prices; do not infer ROI or CLV from them.
+- **New competition coverage:** no new leagues or external provider IDs should be enabled until fixture/history identity and settlement mapping are verified.
+
+## Verification gate before model changes
+
+1. Apply the SQL patch and verify RLS is enabled, public/authenticated grants are absent, and the snapshot columns exist.
+2. Load the live app and refresh Our Own Engine; verify the UI says structured model-input snapshots were saved.
+3. Confirm a new version row contains a non-empty `feature_snapshot`, a `feature_snapshot_schema` of `xkp-model-inputs-v1`, a server timestamp, and a kickoff later than the timestamp.
+4. Collect a meaningful chronological settled sample by market and league; report Brier score, log loss, calibration, hit rate and confidence intervals.
+5. Capture actual pre-match bookmaker entry and closing prices before reporting ROI/CLV.
+6. Change model weights or category gates only when the time-ordered evidence supports the change.
+
+## Preservation
+
+Existing feeds, categories, archive records, model probability calculations and prediction thresholds were preserved. No historical data was deleted, no category was removed, and no bookmaker price was fabricated.
