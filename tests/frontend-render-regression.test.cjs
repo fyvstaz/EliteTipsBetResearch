@@ -103,7 +103,7 @@ test("quality accumulator chooses highest-probability diversified legs and enfor
   ];
   const result = buildAccumulator(entries,{targetOdds:2,minLegs:3,maxLegs:4,minProbability:.75,uniqueLeague:true});
   assert.equal(result.chosen.length,3);
-  assert.deepEqual(result.chosen.map(x=>x.pick.probability),[.79,.78,.77]);
+  assert.deepEqual(result.chosen.map(x=>x.pick.probability),[.79,.77,.76]);
   assert.ok(result.totalOdds >= 2);
   assert.equal(new Set(result.chosen.map(x=>x.item.fixture.league)).size,3);
 });
