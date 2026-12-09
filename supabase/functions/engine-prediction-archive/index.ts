@@ -379,11 +379,15 @@ Deno.serve(async(req:Request)=>{
    const today=String(body?.today??"");if(!validDate(today))return reply(req,{error:"A local YYYY-MM-DD date is required"},400);
    const params=new URLSearchParams({select:"*",category:"eq."+category,match_date:"lt."+today,order:"match_date.desc,kickoff.desc",limit:"1000"});
    const readHeaders:Record<string,string>={apikey:adminKey,Accept:"application/json"};if(adminKey.startsWith("eyJ"))readHeaders.Authorization="Bearer "+adminKey;
-   const response=await fetch(supabaseUrl+"/rest/v1/engine_prediction_archive?"+params.toString(),{headers:readHeaders});
-   const data=await response.json().catch(()=>[]);
-   if(!response.ok)throw new Error("Archive read failed ("+response.status+"): "+JSON.stringify(data).slice(0,500));
-   const rows=Array.isArray(data)?data:[];
-   const settlement=await settleStored(rows.filter((row:any)=>row.status==="MODEL_ESTIMATE"),today,apiKey);
+   // Reconcile every overdue category in one history refresh, not only the
+   // category currently selected in the UI. This keeps the dashboard's
+   // historical result backlog moving without requiring category-by-category visits.
+   const pendingParams=new URLSearchParams({select:"*",status:"eq.MODEL_ESTIMATE",match_date:"lt."+today,order:"match_date.desc,kickoff.desc",limit:"1000"});
+   const pendingResponse=await fetch(supabaseUrl+"/rest/v1/engine_prediction_archive?"+pendingParams.toString(),{headers:readHeaders});
+   const pendingData=await pendingResponse.json().catch(()=>[]);
+   if(!pendingResponse.ok)throw new Error("Pending archive lookup failed ("+pendingResponse.status+"): "+JSON.stringify(pendingData).slice(0,500));
+   const pendingRows=Array.isArray(pendingData)?pendingData:[];
+   const settlement=await settleStored(pendingRows,today,apiKey);
    const refreshed=await fetch(supabaseUrl+"/rest/v1/engine_prediction_archive?"+params.toString(),{headers:readHeaders});
    const finalRows=await refreshed.json().catch(()=>rows);
    if(!refreshed.ok)throw new Error("Archive refresh after settlement failed ("+refreshed.status+")");
