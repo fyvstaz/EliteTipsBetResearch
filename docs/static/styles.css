@@ -259,3 +259,7 @@ body{color:#102b40;background:linear-gradient(135deg,#9acced 0%,#b4dcf4 48%,#a3d
 .accumulator-summary p{margin:9px 0 0;color:#425e73;font-size:10px;line-height:1.5}
 .vip-qualification{color:#65470e;font-weight:700;line-height:1.45}
 @media(max-width:700px){.accumulator-summary{padding:12px}.accumulator-total strong{font-size:23px}.accumulator-meta{display:grid;gap:5px}}
+
+/* Reference league × market watchlist: validation metadata only */
+.research-priority{display:inline-flex;align-items:center;max-width:100%;margin:7px 0;padding:4px 8px;border:1px solid #b6a06b;border-radius:6px;background:#fff8e7;color:#65470e;font-size:9px;font-weight:800;letter-spacing:.35px;line-height:1.4}
+.prediction-list.view-list .research-priority{margin:3px 0}
