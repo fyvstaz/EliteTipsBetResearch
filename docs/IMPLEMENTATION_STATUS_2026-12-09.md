@@ -54,7 +54,7 @@ No `20261209-72` forecast versions had been written at the time of this database
 
 | Category / market | Settled | Wins | Hit rate | Mean model probability |
 |---|---:|---:|---:|---:|
-| Low Risk Tips — Double Chance | 32 | 30 | 93.8% | 76.7% |
+| Low Risk Tips — Double Chance | 32 | 30 | 93.8% | 76.4% |
 | Football — 1X2 | 5 | 5 | 100.0% | 64.7% |
 | Football — Goals | 16 | 6 | 37.5% | 63.6% |
 | Higher Odds — Goals | 0 | 0 | — | 61.9% |
@@ -65,6 +65,25 @@ No `20261209-72` forecast versions had been written at the time of this database
 These are small, immature cohorts, not a claim of profitability. The 5/5 1X2 result is too small to establish performance. The 6/16 Football Goals result is a warning that this market needs scrutiny, but it is not enough on its own to justify a permanent model rewrite.
 
 The larger earlier version 46 cohort also shows mixed results: Low Risk Double Chance 519/690 (75.2%) against 79.2% mean predicted probability; Football VIP BTTS 18/33 (54.5%) against 66.1%; Football 1X2 4/9 (44.4%) against 70.5%; and Football Goals 23/33 (69.7%) against 70.7%. The samples are still not sufficient for strong league-level conclusions.
+
+### Proper scoring and calibration diagnostics
+
+The following were computed from immutable production-save versions joined to settled outcomes. Lower Brier score and log loss are better; they are diagnostics, not standalone profitability measures.
+
+| Model version | Category / market | n | Brier | Log loss | Mean predicted | Observed |
+|---|---|---:|---:|---:|---:|---:|
+| 20261207-55 | Low Risk — Double Chance | 32 | 0.0909 | 0.3452 | 76.4% | 93.8% |
+| 20261207-55 | Football — Goals | 16 | 0.3019 | 0.7998 | 63.6% | 37.5% |
+| 20261207-55 | Football — 1X2 | 5 | 0.1249 | 0.4359 | 64.7% | 100.0% |
+| 20261205-46 | Low Risk — Double Chance | 690 | 0.1873 | 0.5653 | 79.2% | 75.2% |
+| 20261205-46 | Football — Goals | 33 | 0.2145 | 0.6226 | 70.7% | 69.7% |
+| 20261205-46 | Football VIP — BTTS | 33 | 0.2597 | 0.7140 | 66.1% | 54.5% |
+| 20261205-46 | Football — 1X2 | 9 | 0.3138 | 0.8366 | 70.5% | 44.4% |
+| 20261205-46 | Daily 10+ — Goals | 9 | 0.2832 | 0.7715 | 76.2% | 55.6% |
+
+Calibration bands show the recent version 55 cohort is uneven: its 60–69% band was 19 picks at 47.4% observed, while its 70–79% band was 30 picks at 93.3% observed. The 80–89% band had only four picks. Version 46's 70–79% band was 468 picks at 71.4% observed, and its 90–100% band was 24 picks at 75.0% observed. This reinforces the need to calibrate by model version, market and probability band rather than apply one blanket correction.
+
+The read-only SQL used to reproduce these diagnostics is tracked at `ops/forecast-validation-metrics.sql`.
 
 ## What cannot honestly be called complete yet
 
