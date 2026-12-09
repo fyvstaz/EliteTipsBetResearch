@@ -180,3 +180,69 @@ body{background:linear-gradient(125deg,#9ed5f7 0%,#b9e3fb 38%,#a8dcf8 68%,#96cef
 .main{background:transparent}
 .sidebar{background:linear-gradient(180deg,#98d1f4 0%,#b3def7 55%,#9ed3f4 100%)}
 @media(max-width:700px){.sidebar{background:linear-gradient(90deg,#b5e2ff 0%,#cceaff 55%,#bde5ff 100%)}}
+
+
+/* Contrast repair v70: one coherent light-sky palette, with deep ink on every surface. */
+:root{
+ color-scheme:light;
+ --bg:#a9d8f4;--panel:#f7fbff;--panel2:#e8f4fc;--line:#9bbbd1;
+ --muted:#425e73;--text:#102b40;--accent:#9a6508;--green:#087653;--loss:#b4233b;
+}
+body{color:#102b40;background:linear-gradient(135deg,#9acced 0%,#b4dcf4 48%,#a3d2ef 100%) fixed}
+.sidebar{background:linear-gradient(180deg,#8fc5e8 0%,#a8d5f0 55%,#94c9eb 100%);border-right:1px solid #7daecb}
+.brand,.brand strong{color:#102f49}.brand small{color:#294e68}
+.nav-caption{color:#294e68}.nav-item{color:#183e59;font-weight:700}
+.nav-item:hover{background:#d9effd;color:#102f49}
+.nav-item.active{background:#fff2d2;color:#684300;box-shadow:inset 3px 0 #a96c08}
+.sidebar-foot{color:#294e68;border-top-color:#7daecb}
+.topbar{border-bottom-color:#86b5d2}.topbar-meta,.eyebrow,.page-heading p,.section-head p{color:#294e68}
+.topbar-meta b,.updated-block strong{color:#173d58}.updated-label{color:#355a72}
+.page-heading h1,.section-head h2,.empty-state h3{color:#102f49}
+.toolbar{background:#eaf5fc;border-color:#91b8d2}
+.mode-btn,.view-btn,.source-btn{color:#244a64;font-weight:700}
+.mode-btn.active,.source-btn.active{background:#d2eafa;color:#163a54;box-shadow:inset 0 0 0 1px #82afcb}
+.view-switch,.source-switch,.search-box{background:#f8fcff;border-color:#8eafc6}
+.view-btn.active{background:#f0bd55;color:#183247;box-shadow:inset 0 0 0 1px #a87518}
+.view-btn:hover:not(.active),.mode-btn:hover,.source-btn:hover{background:#dceefa;color:#102f49}
+.search-box{color:#294e68}.search-box input{color:#102f49}.search-box input::placeholder{color:#526e82;opacity:1}
+.model-profile-control{background:#f7fbff;border-color:#91b8d2;color:#294e68}
+.model-profile-control select{color:#102f49}.model-profile-control select option{background:#f7fbff;color:#102f49}
+.stat-card,.prediction-card,.detail-card{background:#f9fcff;border:1px solid #9bbbd1;box-shadow:0 5px 16px #17476616}
+.stat-card>span,.stat-card small{color:#425e73}.stat-card strong{color:#102f49}
+.stat-card.stat-wins>span,.stat-card.stat-wins strong{color:#087653}
+.stat-card.stat-losses>span,.stat-card.stat-losses strong{color:#b4233b}
+.league,.list-meta,.final-score{color:#38566d}
+.date-chip,.count-pill{background:#ffefc7;color:#684300;border:1px solid #e1bd6b}
+.team-home,.list-teams .team-home,.detail-teams .team-home{color:#075f91;text-shadow:none}
+.team-away,.list-teams .team-away,.detail-teams .team-away{color:#59418f;text-shadow:none}
+.versus,.detail-versus{color:#526b7d}
+.card-bottom,.detail-heading{border-color:#c3d8e6}
+.selection-label,.detail-team-label{color:#38566d;font-weight:800}
+.selection,.market-value,.list-pick>strong,.odds strong,.list-odds strong{color:#704700}
+.odds small,.list-odds small,.coupon-line,.footer-note{color:#4b6579}
+.prediction-list.view-list .prediction-list-row{background:#f8fcff;border-color:#a3c1d5}
+.detail-grid{background:#eaf4fb;border-color:#b2cadb}
+.detail-grid .detail-team-label,.detail-grid .selection-label{color:#38566d}
+.detail-grid>div>strong{color:#102f49}
+.empty-state{background:#f8fcff;border-color:#91b8d2;color:#38566d}
+.toast{background:#102f49;border-color:#244d68;color:#fff}
+.odds-capture{background:#eaf4fb;border-color:#9bbbd1}
+.odds-capture>strong{color:#684300}
+.odds-capture label,.odds-capture small{color:#294e68}
+.odds-capture input,.odds-capture select{background:#fff;color:#102f49;border-color:#8eafc6}
+.odds-capture input::placeholder{color:#526e82;opacity:1}
+.odds-capture button,.refresh-btn{background:#e9b64f;color:#172f43;border:1px solid #a87518;font-weight:800}
+.outcome-won{color:#075c43;background:#d8f3e9;border-color:#63b596}
+.outcome-lost{color:#9e1d34;background:#ffe2e7;border-color:#d88b9a}
+.outcome-void{color:#513b82;background:#eee8fa;border-color:#b5a4d9}
+.outcome-pending{color:#704b05;background:#fff0c8;border-color:#d9b85f}
+.outcome-unresolved{color:#344f63;background:#e4edf3;border-color:#a8bdcc}
+.stale-chip{background:#ffead8;color:#843d08;border:1px solid #e5b28a}
+.current-chip{color:#087653}
+.nav-item:focus-visible,.mode-btn:focus-visible,.view-btn:focus-visible,.source-btn:focus-visible,.refresh-btn:focus-visible{outline:3px solid #075f91;outline-offset:2px}
+@media(max-width:700px){
+ .sidebar{background:linear-gradient(90deg,#8fc5e8 0%,#a8d5f0 55%,#94c9eb 100%);border-bottom-color:#7daecb}
+ .nav-item{background:#eaf5fc;color:#183e59}
+ .nav-item.active{background:#fff2d2;color:#684300;box-shadow:inset 0 -3px #a96c08}
+ .toolbar{background:#eaf5fc}
+}
