@@ -325,8 +325,26 @@ Deno.serve(async(req:Request)=>{
     const history=await response.json().catch(()=>({}));
     if(!response.ok||!Array.isArray(history.matches)){lookupErrors++;continue}
     const byId=new Map(history.matches.map((m:any)=>[String(m.id),m]));
+    const historyMatches=history.matches;
+    const normTeamName=(value:any)=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+    const findMatch=(row:any)=>{
+     const exact=byId.get(String(row.match_id));if(exact)return exact;
+     const home=normTeamName(row.home),away=normTeamName(row.away),target=Date.parse(String(row.match_date)+"T12:00:00Z");
+     if(!home||!away||!Number.isFinite(target))return null;
+     const candidates=historyMatches.filter((m:any)=>{
+      const date=Date.parse(String(m.date??"")+"T12:00:00Z");
+      return m.completed===true&&normTeamName(m.home)===home&&normTeamName(m.away)===away&&Number.isFinite(date)&&Number.isInteger(Number(m.home_score))&&Number.isInteger(Number(m.away_score));
+     });
+     let nearby=candidates.filter((m:any)=>Math.abs(Date.parse(String(m.date)+"T12:00:00Z")-target)<=86400000);
+     if(!nearby.length)nearby=candidates.filter((m:any)=>Math.abs(Date.parse(String(m.date)+"T12:00:00Z")-target)<=259200000);
+     if(!nearby.length)return null;
+     const nearest=Math.min(...nearby.map((m:any)=>Math.abs(Date.parse(String(m.date)+"T12:00:00Z")-target)));
+     const closest=nearby.filter((m:any)=>Math.abs(Date.parse(String(m.date)+"T12:00:00Z")-target)===nearest);
+     const scores=new Set(closest.map((m:any)=>String(m.home_score)+"-"+String(m.away_score)));
+     return scores.size===1?closest[0]:null;
+    };
     for(const row of items){
-     const match=byId.get(String(row.match_id));
+     const match=findMatch(row);
      if(!match||match.completed!==true||match.home_score===null||match.away_score===null)continue;
      const hs=Number(match.home_score),as=Number(match.away_score);
      if(!Number.isInteger(hs)||!Number.isInteger(as))continue;
