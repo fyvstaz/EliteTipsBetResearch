@@ -4,23 +4,24 @@
 
 - GitHub repository: `fyvstaz/EliteTipsBetResearch`
 - Production site: https://fyvstaz.github.io/EliteTipsBetResearch/
-- Release build at initial verification: `20261209-73`; forecast-snapshot UI release: `20261209-74`; full recent-match input snapshot release: `20261209-75` — **deployed and verified live**. GitHub Actions run `48253062177` completed successfully on commit `1d2a066f38ffcb126059d6e06f087e9742392066`; live HTML and JavaScript asset references were checked.
+- Release build at initial verification: `20261209-73`; forecast-snapshot UI release: `20261209-74`; full multi-sport input snapshot release: `20261209-76` — **deployed and verified live**. GitHub Actions run `48253062177` completed successfully on commit `1d2a066f38ffcb126059d6e06f087e9742392066`; live HTML and JavaScript asset references were checked.
 - Confirmed deployed commit before this report: `b4f235e7409b475d1c80b49d8e3ac5bc7e24b593`
 - GitHub Actions run `48247481366`: **success**. Both the frontend validation/build job and Pages deployment job completed successfully.
 - The follow-up commits in this implementation trigger another Pages workflow; verify the latest run before treating those follow-up documentation/UI changes as live.
 
 ## Work completed in this implementation
 
-1. Deployed `engine-prediction-archive` Edge Function version **28**. Version 26 added the structured snapshot writer and null-safe value handling; version 27 also adds the verified competition allowlist.
-2. Synchronized the exact deployed version 28 source into `supabase/functions/engine-prediction-archive/index.ts` so the live function is version-controlled alongside the app.
-3. Version 28 builds a structured `xkp-model-inputs-v1` snapshot from fields the model currently provides: sport, model identifier, history source, sample counts, venue sample counts, all-venue fallback flags, expected goals, Dixon–Coles rho when supplied, selected market/outcome, probability and fair odds. For football, the nested snapshot also stores up to the 12 recent home-team and away-team match rows used by the model, league scoring baselines, venue/sample parameters, and derived attack/defence features.
-4. Version 28 attempts to save that object into `engine_prediction_versions.feature_snapshot` and records the schema identifier in `feature_snapshot_schema`.
-5. For backward compatibility, if those two database columns are not installed, version 28 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice instead of silently pretending the structured snapshot was saved.
-6. Updated the app's save notice to tell the user whether structured feature snapshots were actually persisted, and passed the engine's venue-fallback flags and Dixon–Coles rho into the snapshot payload.
-7. Added frontend regression tests for snapshot-status messaging and model feature-context propagation.
-8. Added the additive SQL patch at `ops/supabase-production-remediation-2026-12-09.sql`.
-9. Expanded the live ESPN fixture feed, team-history lookup, and archive league validation with four verified competitions: Argentina League (`arg.1`), Argentina B League (`arg.2`), Portugal Cup (`por.taca.portugal`), and USA League / MLS (`usa.1`). The matching Edge Functions are now version **5 / 5 / 28** and their sources are tracked in the repository.
-10. Verified ESPN league slugs, team directories, and completed team-schedule history before enabling those four competitions. Added regression checks that all three server functions share the same mapping.
+1. Deployed `engine-prediction-archive` Edge Function version **29**. Version 26 introduced the structured snapshot writer and null-safe values; version 27 added verified league allowlisting; version 28 added bounded recent-match inputs for football; version 29 added corresponding input snapshots for basketball and tennis.
+2. Synchronized the exact deployed version 29 source into `supabase/functions/engine-prediction-archive/index.ts` so the live function is version-controlled alongside the app.
+3. The forecast payload now includes the recent match/result rows actually used by the football, basketball and tennis models, not just the final probability.
+4. The structured snapshot records football's recent team matches, league scoring baselines, venue fallback, model parameters and derived attack/defence features; basketball's recent team game rows, points-for/against and margin features; and tennis's recent player win/loss results, weighted win rates and Bayesian/logistic parameters.
+5. Version 29 sanitizes and bounds each history array to 12 rows per side/player. It attempts to save the structured object into `engine_prediction_versions.feature_snapshot`; the schema marker is `xkp-model-inputs-v1`.
+6. For backward compatibility, if the two new database columns are not installed, version 29 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice rather than silently pretending the structured snapshot was saved.
+7. Updated the app's save notice to tell the user whether structured feature snapshots were actually persisted. No prediction probabilities or model parameters were changed by snapshot instrumentation.
+8. Added regression tests for snapshot-status messaging, football/basketball/tennis input propagation, sanitizer coverage, and verified league mappings.
+9. Added the additive SQL patch at `ops/supabase-production-remediation-2026-12-09.sql` and reproducible Brier/log-loss/calibration queries at `ops/forecast-validation-metrics.sql`.
+10. Expanded the live ESPN fixture feed, team-history lookup, and archive league validation with four verified competitions: Argentina League (`arg.1`), Argentina B League (`arg.2`), Portugal Cup (`por.taca.portugal`), and USA League / MLS (`usa.1`). The matching Edge Functions are now version **5 / 5 / 29** and their sources are tracked in the repository.
+11. Verified ESPN league slugs, team directories, and completed team-schedule history before enabling those four competitions. Added regression checks that all three server functions share the same mapping.
 
 No prediction probabilities, category thresholds, feed records, or historical archive rows were changed by this work.
 
