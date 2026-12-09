@@ -19,7 +19,7 @@ function makeRenderers(view) {
   })[char]);
   const state = { view, source: "engine", day: true };
   const factory = new Function("state", "escapeHtml", "dateLabel", "outcomeMarkup",
-    rendererBlock + "; return { renderCard, renderListRow, renderDetail };");
+    rendererBlock + "; return { renderCard, renderListRow, renderDetail, renderCouponSummary };");
   return factory(state, escapeHtml, () => "07 Dec 2026", () => "<span>WON</span>");
 }
 
@@ -29,7 +29,8 @@ const fixture = {
   selection: "1X2: Home", odds: "1.52", result_status: "pending", model: true,
   model_market: "1X2", model_selection: "Home", price_requirement: "Real entry quote required",
   prediction_version_id: "version-test-1", match_id: "fixture-test-1",
-  home_sample: 8, away_sample: 8, expected_home_goals: 1.5, expected_away_goals: 0.8
+  home_sample: 8, away_sample: 8, expected_home_goals: 1.5, expected_away_goals: 0.8,
+  coupon_name: "DAILY 10+ · TEST", coupon_total_odds: 10.5, coupon_probability: 0.08
 };
 
 test("renderer evaluates price gate and capture markup, never leaks template source", () => {
@@ -74,4 +75,52 @@ test("date normalization is deterministic in the Africa/Lagos calendar", () => {
   assert.equal(helpers.normalizeDate("7.12.2026"), "2026-12-07");
   assert.equal(helpers.normalizeDate("2026-12-06T23:30:00Z"), "2026-12-07");
   assert.equal(helpers.lagosToday(new Date("2026-12-06T23:30:00Z")), "2026-12-07");
+});
+
+
+test("accumulator summary displays combined model fair odds, not bookmaker odds", () => {
+  const renderers = makeRenderers("list");
+  const output = renderers.renderCouponSummary(fixture, 7);
+  assert.match(output, /COMBINED MODEL FAIR ODDS/);
+  assert.match(output, /10\.500×/);
+  assert.match(output, /NOT bookmaker odds/);
+  assert.match(output, /7 legs/);
+});
+
+test("quality accumulator chooses highest-probability diversified legs and enforces target odds", () => {
+  const start = source.indexOf("function buildAccumulator(");
+  const end = source.indexOf("async function loadPredictions", start);
+  assert.notEqual(start, -1, "accumulator builder must exist");
+  assert.notEqual(end, -1, "accumulator helper boundary must exist");
+  const helper = source.slice(start, end);
+  const buildAccumulator = new Function(helper + "; return buildAccumulator;")();
+  const entries = [
+    {item:{fixture:{id:"m1",league:"L1"}},pick:{probability:.78,fair_odds:1.28}},
+    {item:{fixture:{id:"m2",league:"L2"}},pick:{probability:.77,fair_odds:1.30}},
+    {item:{fixture:{id:"m3",league:"L3"}},pick:{probability:.76,fair_odds:1.32}},
+    {item:{fixture:{id:"m4",league:"L4"}},pick:{probability:.74,fair_odds:1.35}},
+    {item:{fixture:{id:"m5",league:"L1"}},pick:{probability:.79,fair_odds:1.26}}
+  ];
+  const result = buildAccumulator(entries,{targetOdds:2,minLegs:3,maxLegs:4,minProbability:.75,uniqueLeague:true});
+  assert.equal(result.chosen.length,3);
+  assert.deepEqual(result.chosen.map(x=>x.pick.probability),[.79,.78,.77]);
+  assert.ok(result.totalOdds >= 2);
+  assert.equal(new Set(result.chosen.map(x=>x.item.fixture.league)).size,3);
+});
+
+test("Daily 10+ requires at least seven quality legs and a genuine 10.000+ model total", () => {
+  const start = source.indexOf("function buildAccumulator(");
+  const end = source.indexOf("async function loadPredictions", start);
+  const buildAccumulator = new Function(source.slice(start,end) + "; return buildAccumulator;")();
+  const entries = Array.from({length:10},(_,i)=>({item:{fixture:{id:"d"+i,league:"League "+i}},pick:{probability:.714,fair_odds:1.40}}));
+  const result = buildAccumulator(entries,{targetOdds:10,minLegs:7,maxLegs:10,minProbability:.70,uniqueLeague:true});
+  assert.equal(result.chosen.length,7);
+  assert.ok(result.totalOdds >= 10);
+  const short = buildAccumulator(entries.slice(0,6),{targetOdds:10,minLegs:7,maxLegs:10,minProbability:.70,uniqueLeague:true});
+  assert.equal(short.chosen.length,0);
+});
+
+test("VIP selector is stricter than the standard 60% engine floor", () => {
+  assert.match(source, /p\.probability>=0\.75&&p\.fair_odds>=1\.25&&p\.fair_odds<=1\.40&&item\.model\.home_sample>=8&&item\.model\.away_sample>=8/);
+  assert.match(source, /VIP standard: BTTS only; at least 75% model probability/);
 });
