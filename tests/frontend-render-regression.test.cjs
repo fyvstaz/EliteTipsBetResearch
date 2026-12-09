@@ -8,6 +8,8 @@ const htmlPath = path.join(__dirname, "..", "docs", "index.html");
 const source = fs.readFileSync(appPath, "utf8");
 const archivePath = path.join(__dirname, "..", "supabase", "functions", "engine-prediction-archive", "index.ts");
 const archiveSource = fs.readFileSync(archivePath, "utf8");
+const fixturesSource = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-fixtures", "index.ts"), "utf8");
+const historySource = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-team-history", "index.ts"), "utf8");
 const html = fs.readFileSync(htmlPath, "utf8");
 
 function makeRenderers(view) {
@@ -167,4 +169,19 @@ test("archive Edge Function captures structured model inputs with a safe legacy 
   assert.match(archiveSource, /feature_snapshot_schema:"xkp-model-inputs-v1"/);
   assert.match(archiveSource, /featureSnapshotsPersisted=false/);
   assert.match(archiveSource, /compatibleRows=versionRows\.map/);
+});
+
+
+test("verified ESPN competitions are consistent across fixtures, history and archive validation", () => {
+  const mappings = [
+    ["Argentina League", "arg.1", "argentina league"],
+    ["Argentina B League", "arg.2", "argentina b league"],
+    ["Portugal Cup", "por.taca.portugal", "portugal cup"],
+    ["USA League", "usa.1", "usa league"]
+  ];
+  for (const [display, slug, historyKey] of mappings) {
+    assert.ok(fixturesSource.includes(`"${display}":["${slug}"]`), `${display} fixture mapping`);
+    assert.ok(historySource.includes(`"${historyKey}":["${slug}"]`), `${display} history mapping`);
+    assert.ok(archiveSource.includes(`"${display}"`), `${display} archive validation`);
+  }
 });
