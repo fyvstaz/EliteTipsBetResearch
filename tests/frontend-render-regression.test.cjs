@@ -165,6 +165,6 @@ test("archive Edge Function captures structured model inputs with a safe legacy 
   assert.match(archiveSource, /const optionalNumber=\(value:any\)=>value===null\|\|value===undefined\|\|value===""\?null/);
   assert.match(archiveSource, /feature_snapshot:featureSnapshot\(p\)/);
   assert.match(archiveSource, /feature_snapshot_schema:"xkp-model-inputs-v1"/);
-  assert.match(archiveSource, /feature_snapshots_persisted:false/);
+  assert.match(archiveSource, /featureSnapshotsPersisted=false/);
   assert.match(archiveSource, /compatibleRows=versionRows\.map/);
 });
