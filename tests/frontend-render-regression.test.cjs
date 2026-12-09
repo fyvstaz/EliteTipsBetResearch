@@ -193,7 +193,7 @@ test("football forecast snapshots preserve the exact recent match inputs used by
   assert.match(source, /model_inputs:m\.model_inputs/);
   assert.match(archiveSource, /modelInputsSnapshot\(p\.model_inputs\)/);
   assert.match(archiveSource, /slice\(-12\)\.map\(snapshotMatch\)/);
-  assert.match(archiveSource, /schema:"xkp-football-poisson-inputs-v1"/);
+  assert.match(archiveSource, /schema==="xkp-football-poisson-inputs-v1"/);
 });
 
 
