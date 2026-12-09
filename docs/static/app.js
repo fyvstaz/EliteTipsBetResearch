@@ -1,4 +1,5 @@
-// Production build 20261209-78 · verified historical score lookup with guarded 72h date fallback\n// Production build 20261209-73 · stricter VIP and quality-gated accumulators
+// Production build 20261209-78 · verified historical score lookup with guarded 72h date fallback
+// Production build 20261209-73 · stricter VIP and quality-gated accumulators
 // Production build 20261207-61 · durable daily-date ingestion, History, and previous-day results
 // Production build 20261207-50
 // Production build 20261204-33
@@ -211,7 +212,9 @@ async function fetchEngineArchive(action,category,predictions=[],today=lagosToda
 function findEspnScore(row,scoreIndex){
  const date=normalizeDate(row.match_date||row.coupon_date);if(!date)return null;
  const key=[String(row.league||"").toLowerCase(),normalizeTeam(row.home),normalizeTeam(row.away)].join("|");
- const base=Date.parse(date+"T00:00:00Z"),indexed=scoreIndex.get(key)||[];let candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=86400000);\n // Legacy feed dates can drift by two calendar days. Only widen to 72 hours when no exact/adjacent-day completed result exists; uniqueness checks below still prevent ambiguous settlement.\n if(!candidates.length)candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=259200000);
+ const base=Date.parse(date+"T00:00:00Z"),indexed=scoreIndex.get(key)||[];let candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=86400000);
+ // Legacy feed dates can drift by two calendar days. Only widen to 72 hours when no exact/adjacent-day completed result exists; uniqueness checks below still prevent ambiguous settlement.
+ if(!candidates.length)candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=259200000);
  if(!candidates.length)return null;
  const nearest=Math.min(...candidates.map(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)));
  const closest=candidates.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)===nearest);
@@ -228,7 +231,9 @@ function settledImageOutcome(row){
 function fixtureTeamsKey(row){return [normalizeTeam(row.home),normalizeTeam(row.away)].join("|")}
 function findCrossCategoryScore(row,scoreRows){
  const date=normalizeDate(row.match_date||row.coupon_date);if(!date)return null;
- const base=Date.parse(date+"T00:00:00Z"),key=fixtureTeamsKey(row),indexed=scoreRows.get(key)||[];let candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=86400000);\n // As above, allow a narrow fallback for known legacy date drift only if the normal one-day match misses.\n if(!candidates.length)candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=259200000);
+ const base=Date.parse(date+"T00:00:00Z"),key=fixtureTeamsKey(row),indexed=scoreRows.get(key)||[];let candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=86400000);
+ // As above, allow a narrow fallback for known legacy date drift only if the normal one-day match misses.
+ if(!candidates.length)candidates=indexed.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)<=259200000);
  if(!candidates.length)return null;
  const nearest=Math.min(...candidates.map(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)));
  const closest=candidates.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)===nearest);
