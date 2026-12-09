@@ -52,7 +52,7 @@ function renderCouponSummary(row,legCount){
 }
 // League-market watchlist: research/validation priority only. Never alters probabilities or selection.
 function canonicalWatchlistLeague(value){
- const key=String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\\s+/g," ");
+ const key=String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
  const aliases={
   "turkey league":"Turkey League","turkish league":"Turkey League","turkey super lig":"Turkey League","turkish super lig":"Turkey League","super lig":"Turkey League",
   "champions league":"Champions League","uefa champions league":"Champions League",
@@ -66,8 +66,8 @@ function canonicalWatchlistLeague(value){
 }
 function watchlistMarketGroup(row){
  const market=String(row.model_market||row.market||row.market_group||row.selection||"").toLowerCase();
- if(/correct\\s*score/.test(market))return "Correct Score";
- if(/\\b1x2\\b|match\\s*winner|full\\s*time\\s*result|moneyline|handicap/.test(market))return "Match Winner / Handicap";
+ if(/correct\s*score/.test(market))return "Correct Score";
+ if(/\b1x2\b|match\s*winner|full\s*time\s*result|moneyline|handicap/.test(market))return "Match Winner / Handicap";
  return "";
 }
 function leagueMarketPriority(row){
