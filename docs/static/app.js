@@ -238,7 +238,7 @@ async function fetchEngineSportsResults(rows){
  }
  return resolved;
 }
-async function fetchEngineArchive(action,category,predictions=[],today=lagosToday(),modelVersion="20261209-72"){
+async function fetchEngineArchive(action,category,predictions=[],today=lagosToday(),modelVersion="20261209-79"){
  const response=await fetch(SUPABASE_URL+"/functions/v1/engine-prediction-archive",{
   method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
   body:JSON.stringify({action,category,predictions,today,model_version:modelVersion})
