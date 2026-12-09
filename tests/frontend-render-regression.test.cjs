@@ -205,3 +205,11 @@ test("basketball and tennis model inputs are included in structured forecast sna
   assert.match(archiveSource, /xkp-basketball-form-v1/);
   assert.match(archiveSource, /xkp-tennis-win-rate-v1/);
 });
+
+
+test("Our Engine opens on the validated low-risk Double Chance profile without changing its gates", () => {
+  assert.match(source, /previousSource===\"elite\"&&state\.modelProfile===\"standard\"\)state\.modelProfile=\"elite-low-risk\"/);
+  assert.match(source, /No Double Chance selections currently meet the six-match and 60% gates/);
+  assert.match(source, /model\.sample_quality!==\"usable\"/);
+  assert.match(source, /model\.markets\.filter\(m=>m\.confidence_percent>=60&&m\.fair_odds!==null\)/);
+});
