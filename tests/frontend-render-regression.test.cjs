@@ -82,7 +82,14 @@ test("date normalization is deterministic in the Africa/Lagos calendar", () => {
 });
 
 
-test("historical score lookup widens date matching only when the one-day match misses", () => {\n  assert.match(source, /if\\(!candidates\\.length\\)candidates=indexed\\.filter\\(x=>Math\\.abs\\(Date\\.parse\\(x\\.date\\+\\\"T00:00:00Z\\\"\\)-base\\)<=259200000\\)/);\n  assert.match(source, /Legacy feed dates can drift by two calendar days/);\n  assert.match(source, /As above, allow a narrow fallback for known legacy date drift only if the normal one-day match misses/);\n  assert.match(source, /const closest=candidates\\.filter\\(x=>Math\\.abs\\(Date\\.parse\\(x\\.date\\+\\\"T00:00:00Z\\\"\\)-base\\)===nearest\\)/);\n});\n\ntest("accumulator summary displays combined model fair odds, not bookmaker odds", () => {
+test("historical score lookup widens date matching only when the one-day match misses", () => {
+  assert.match(source, /if\\(!candidates\\.length\\)candidates=indexed\\.filter\\(x=>Math\\.abs\\(Date\\.parse\\(x\\.date\\+\\\"T00:00:00Z\\\"\\)-base\\)<=259200000\\)/);
+  assert.match(source, /Legacy feed dates can drift by two calendar days/);
+  assert.match(source, /As above, allow a narrow fallback for known legacy date drift only if the normal one-day match misses/);
+  assert.match(source, /const closest=candidates\\.filter\\(x=>Math\\.abs\\(Date\\.parse\\(x\\.date\\+\\\"T00:00:00Z\\\"\\)-base\\)===nearest\\)/);
+});
+
+test("accumulator summary displays combined model fair odds, not bookmaker odds", () => {
   const renderers = makeRenderers("list");
   const output = renderers.renderCouponSummary(fixture, 7);
   assert.match(output, /COMBINED MODEL FAIR ODDS/);
