@@ -1,4 +1,4 @@
-// Synchronized from Supabase production Edge Function version 27 on 2026-12-09.
+// Synchronized from Supabase production Edge Function version 28 on 2026-12-09.
 const ALLOWED_ORIGINS=new Set(["https://fyvstaz.github.io"]);
 const CATEGORIES=new Set(["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Balanced Value","Higher Odds"]);
 const LEAGUES=new Set(["Turkey League","England Premier League","Italy League","Spain League","Germany League","France League","Portugal League","Netherlands League","Scotland League","Denmark League","Switzerland League","Belgium League","Greece League","Champions League","Uefa League","Uefa Nationel","Champions League Women","Germany Cup","England EFL Cup","England League Cup","England FA Cup","England 1 League","England Championship","Germany 2 League","France 2 League","Italy B League","Italy Cup","Spain 2 League","Spain Cup","Netherland 2 League","Netherland Cup","Brazil League","Mexico League","Norway League","Sweden League","Austria League","Argentina League","Argentina B League","Portugal Cup","USA League","NBA","WNBA","ATP Tour","WTA Tour"]);
@@ -240,6 +240,21 @@ Deno.serve(async(req:Request)=>{
    if(!response.ok)throw new Error("Archive write failed ("+response.status+"): "+JSON.stringify(result).slice(0,500));
    const predictionTimestamp=new Date().toISOString(),modelVersion=String(body?.model_version??"unknown");
    const optionalNumber=(value:any)=>value===null||value===undefined||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
+   const snapshotMatch=(m:any)=>({id:String(m?.id??"").slice(0,48),date:String(m?.date??"").slice(0,10),home:String(m?.home??"").slice(0,80),away:String(m?.away??"").slice(0,80),home_score:optionalNumber(m?.home_score),away_score:optionalNumber(m?.away_score),is_home:typeof m?.is_home==="boolean"?m.is_home:null,goals_for:optionalNumber(m?.goals_for),goals_against:optionalNumber(m?.goals_against)});
+   const modelInputsSnapshot=(value:any)=>{
+    if(!value||typeof value!=="object")return null;
+    const d=value.derived&&typeof value.derived==="object"?value.derived:{},p=value.parameters&&typeof value.parameters==="object"?value.parameters:{};
+    return {
+     schema:"xkp-football-poisson-inputs-v1",
+     league_home_mean:optionalNumber(value.league_home_mean),
+     league_away_mean:optionalNumber(value.league_away_mean),
+     league_sample_count:optionalNumber(value.league_sample_count),
+     home_recent_matches:Array.isArray(value.home_recent_matches)?value.home_recent_matches.slice(-12).map(snapshotMatch):[],
+     away_recent_matches:Array.isArray(value.away_recent_matches)?value.away_recent_matches.slice(-12).map(snapshotMatch):[],
+     parameters:{weight_decay:optionalNumber(p.weight_decay),prior_strength:optionalNumber(p.prior_strength),venue_sample_minimum:optionalNumber(p.venue_sample_minimum),team_history_limit:optionalNumber(p.team_history_limit),dixon_coles:p.dixon_coles===true},
+     derived:{home_attack_base:optionalNumber(d.home_attack_base),home_defense_base:optionalNumber(d.home_defense_base),away_attack_base:optionalNumber(d.away_attack_base),away_defense_base:optionalNumber(d.away_defense_base),home_attack:optionalNumber(d.home_attack),home_defense:optionalNumber(d.home_defense),away_attack:optionalNumber(d.away_attack),away_defense:optionalNumber(d.away_defense)}
+    };
+   };
    const featureSnapshot=(p:any)=>({
     schema:"xkp-model-inputs-v1",
     sport:p.sport??"football",
@@ -255,6 +270,7 @@ Deno.serve(async(req:Request)=>{
     expected_home_goals:optionalNumber(p.expected_home_goals),
     expected_away_goals:optionalNumber(p.expected_away_goals),
     rho:optionalNumber(p.rho),
+    model_inputs:modelInputsSnapshot(p.model_inputs),
     model_market:String(p.model_market??""),
     model_selection:String(p.model_selection??""),
     probability:optionalNumber(p.probability),
