@@ -65,7 +65,7 @@ Deno.serve(async(req:Request)=>{
      const dates=items.map(r=>String(r.match_date)).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));if(!dates.length)continue;
      const from=plusDays(dates.sort()[0],-1),to=plusDays(dates.sort().at(-1)!,1);
      const matches=await tennisRange(league,from,to);
-     for(const m of matches)if(m.completed&&m.home_winner!==m.away_winner&&!/(\\bw\\/o\\b|\\bwalkover\\b|\\bret\\.?\\b)/i.test((m.round||"")+" "+(m.note||""))){const hs=m.home_score===null||m.home_score===undefined?(m.home_winner?1:0):Number(m.home_score),as=m.away_score===null||m.away_score===undefined?(m.away_winner?1:0):Number(m.away_score);if(!Number.isFinite(hs)||!Number.isFinite(as))continue;found.set(m.id,{id:m.id,league,date:m.date,home:m.home,away:m.away,home_score:hs,away_score:as,winner_side:m.home_winner?"home":"away",completed:true,source:"ESPN"})}
+     for(const m of matches)if(m.completed&&m.home_winner!==m.away_winner&&!/(\bw\/o\b|\bwalkover\b|\bret\.?\b)/i.test((m.round||"")+" "+(m.note||""))){const hs=m.home_score===null||m.home_score===undefined?(m.home_winner?1:0):Number(m.home_score),as=m.away_score===null||m.away_score===undefined?(m.away_winner?1:0):Number(m.away_score);if(!Number.isFinite(hs)||!Number.isFinite(as))continue;found.set(m.id,{id:m.id,league,date:m.date,home:m.home,away:m.away,home_score:hs,away_score:as,winner_side:m.home_winner?"home":"away",completed:true,source:"ESPN"})}
     }
    }
    const normTeam=(value:any)=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
