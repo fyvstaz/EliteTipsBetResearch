@@ -629,7 +629,7 @@ async function loadPredictions(autoRefresh=false){
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
   if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
-  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Saved data"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));render();
+  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Data loaded"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));$("feedHint").hidden=true;render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
@@ -650,11 +650,11 @@ async function refreshFeed(showToast=true){
  }catch(error){
   if(category!==state.category||day!==state.day)return;
   if(/cooldown|429/i.test(String(error.message||""))){
-   $("feedStatus").textContent=state.rows.length?"Saved data":(day?"No upcoming picks":"No data");
-   $("feedHint").textContent=state.notice||"A scheduled feed sync is already running. Please wait about 12 seconds.";
+   $("feedStatus").textContent=state.rows.length?"Cached data · refresh delayed":(day?"No upcoming picks":"No data");
+   $("feedHint").hidden=false;$("feedHint").textContent=state.notice||"A scheduled feed sync is already running. Please wait about 12 seconds.";
    if(showToast)toast("A feed sync is already running. Please wait about 12 seconds.");
   }else{
-   $("feedStatus").textContent="Error";$("feedHint").textContent=error.message;if(showToast)toast(error.message)
+   $("feedStatus").textContent=state.rows.length?"Cached data · refresh failed":"Unavailable";$("feedHint").hidden=false;$("feedHint").textContent=error.message;if(showToast)toast(error.message)
   }
  }finally{button.disabled=false;button.innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();if($("feedStatus").textContent==="Syncing"&&source==="elite"&&day&&!state.rows.length&&String(state.notice||"").includes("no verified upcoming selections"))$("feedStatus").textContent="No upcoming picks"}
 }
