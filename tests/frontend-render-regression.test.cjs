@@ -229,4 +229,6 @@ test("engine archive reconciles ESPN results when provider event IDs differ", ()
   assert.match(archiveSource, /if\(!nearby\.length\)nearby=candidates\.filter/);
   assert.match(archiveSource, /for\(let offset=0;offset<teams\.length;offset\+=30\)/);
   assert.match(archiveSource, /teams:teamBatch/);
+  assert.match(archiveSource, /pendingParams=new URLSearchParams\(\{select:"\\*",status:"eq\.MODEL_ESTIMATE",match_date:"lt\.\+today/);
+  assert.match(archiveSource, /Reconcile every overdue category in one history refresh/);
 });
