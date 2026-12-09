@@ -4,19 +4,19 @@
 
 - GitHub repository: `fyvstaz/EliteTipsBetResearch`
 - Production site: https://fyvstaz.github.io/EliteTipsBetResearch/
-- Release build: `20261209-73`
+- Release build at initial verification: `20261209-73`; follow-up forecast-snapshot UI release: `20261209-74` (deployment verification pending).
 - Confirmed deployed commit before this report: `b4f235e7409b475d1c80b49d8e3ac5bc7e24b593`
 - GitHub Actions run `48247481366`: **success**. Both the frontend validation/build job and Pages deployment job completed successfully.
 - The follow-up commits in this implementation trigger another Pages workflow; verify the latest run before treating those follow-up documentation/UI changes as live.
 
 ## Work completed in this implementation
 
-1. Deployed `engine-prediction-archive` Edge Function version **25**.
-2. Version 25 builds a structured `xkp-model-inputs-v1` snapshot from fields the model currently provides: sport, model identifier, history source, sample counts, venue sample counts, all-venue fallback flags, expected goals, Dixon–Coles rho when supplied, selected market/outcome, probability and fair odds.
+1. Deployed `engine-prediction-archive` Edge Function version **26** (version 25 was superseded after null-safe snapshot handling was added)..
+2. Version 26 builds a structured `xkp-model-inputs-v1` snapshot from fields the model currently provides: sport, model identifier, history source, sample counts, venue sample counts, all-venue fallback flags, expected goals, Dixon–Coles rho when supplied, selected market/outcome, probability and fair odds.
 3. Version 25 attempts to save that object into `engine_prediction_versions.feature_snapshot` and records the schema identifier in `feature_snapshot_schema`.
 4. For backward compatibility, if those two database columns are not installed, version 25 retries the existing immutable version write without the new fields. Existing prediction archiving therefore continues; the function returns `feature_snapshots_persisted=false` and a clear migration notice instead of silently pretending the structured snapshot was saved.
-5. Updated the app's save notice to tell the user whether structured feature snapshots were actually persisted.
-6. Added a frontend regression test for that notice.
+5. Updated the app's save notice and passed the engine's venue-fallback flags and Dixon–Coles rho into the snapshot payload. to tell the user whether structured feature snapshots were actually persisted.
+6. Added frontend regression tests for snapshot-status messaging and model feature-context propagation.
 7. Added the additive SQL patch at `ops/supabase-production-remediation-2026-12-09.sql`.
 
 No prediction probabilities, category thresholds, feed records, or historical archive rows were changed by this work.
