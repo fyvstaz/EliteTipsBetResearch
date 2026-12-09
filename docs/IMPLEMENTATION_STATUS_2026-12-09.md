@@ -19,6 +19,8 @@
 6. Updated the app's save notice to tell the user whether structured feature snapshots were actually persisted, and passed the engine's venue-fallback flags and Dixon–Coles rho into the snapshot payload.
 7. Added frontend regression tests for snapshot-status messaging and model feature-context propagation.
 8. Added the additive SQL patch at `ops/supabase-production-remediation-2026-12-09.sql`.
+9. Expanded the live ESPN fixture feed, team-history lookup, and archive league validation with four verified competitions: Argentina League (`arg.1`), Argentina B League (`arg.2`), Portugal Cup (`por.taca.portugal`), and USA League / MLS (`usa.1`). The matching Edge Functions are now version 5 / 5 / 27 and their sources are tracked in the repository.
+10. Verified ESPN league slugs, team directories, and completed team-schedule history before enabling those four competitions. Added regression checks that all three server functions share the same mapping.
 
 No prediction probabilities, category thresholds, feed records, or historical archive rows were changed by this work.
 
@@ -70,7 +72,7 @@ The larger earlier version 46 cohort also shows mixed results: Low Risk Double C
 - **Structured feature snapshots:** the Edge Function support is deployed, but persistence of the new JSONB snapshot remains disabled until the SQL patch is applied.
 - **RLS remediation:** prepared but not applied because the connected SQL execution context is read-only.
 - **ROI and CLV:** no adequate verified bookmaker entry/closing quote coverage exists. Model fair odds are not bookmaker prices; do not infer ROI or CLV from them.
-- **New competition coverage:** no new leagues or external provider IDs should be enabled until fixture/history identity and settlement mapping are verified.
+- **Remaining competition requests:** Turkey 2 League, Denmark Cup, Romania League, Algeria League, and Croatia League remain withheld because the current ESPN league catalogue did not expose verified slugs for those requested competitions. Denmark's top division (`den.1`) is not Denmark Cup. Do not map them to a different competition just to increase fixture counts.
 
 ## Verification gate before model changes
 
