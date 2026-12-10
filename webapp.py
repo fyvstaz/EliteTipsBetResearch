@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
@@ -8,6 +9,10 @@ from extractor import Extractor
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("ELITE_CONFIG", ROOT / "config.json"))
+DATA_DIR = Path(os.environ.get("ELITE_DATA_DIR", ROOT / "data")).expanduser()
+if not DATA_DIR.is_absolute():
+    DATA_DIR = ROOT / DATA_DIR
+REFRESH_LOCK = threading.Lock()
 
 
 def load_config():
@@ -24,12 +29,18 @@ def load_config():
 
 
 def get_db():
-    return Database(ROOT / "data" / "database" / "research.sqlite")
+    return Database(DATA_DIR / "database" / "research.sqlite")
 
 
 def create_app():
     app = Flask(__name__)
     config = load_config()
+
+    @app.after_request
+    def disable_api_caching(response):
+        if request.path in ("/api/predictions", "/api/refresh"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/")
     def home():
@@ -51,6 +62,7 @@ def create_app():
         db = get_db()
         try:
             rows = db.rows("predictions")
+            raw_rows = db.rows("raw_responses")
         finally:
             db.close()
         selected = [
@@ -60,31 +72,60 @@ def create_app():
         selected.sort(key=lambda row: (str(row.get("match_date") or ""), str(row.get("match_time") or "")))
         fields = (
             "category", "api_category", "coupon_id", "coupon_name", "coupon_date",
+            "coupon_information",
             "match_id", "home", "away", "league", "match_date", "match_time",
             "selection", "odds", "status", "home_score", "away_score", "retrieved_at"
         )
         clean = [{key: row.get(key) for key in fields} for row in selected]
-        latest = max((str(row.get("retrieved_at") or "") for row in selected), default=None)
+        successful_retrievals = [
+            str(row.get("retrieved_at") or "")
+            for row in raw_rows
+            if row.get("category") == category
+            and bool(row.get("day")) == day
+            and 200 <= int(row.get("http_status") or 0) < 300
+            and not row.get("error")
+        ]
+        latest = max(successful_retrievals, default=None)
+        if latest is None:
+            latest = max((str(row.get("retrieved_at") or "") for row in selected), default=None)
         return jsonify({"category": category, "day": day, "count": len(clean), "updated_at": latest, "predictions": clean})
 
     @app.post("/api/refresh")
     def refresh():
-        payload = request.get_json(silent=True) or {}
+        payload = request.get_json(silent=True)
+        if payload is None:
+            payload = {}
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Refresh request must be a JSON object"}), 400
         category = payload.get("category", config["categories"][0])
         day_value = payload.get("day", True)
-        day = day_value if isinstance(day_value, bool) else str(day_value).lower() == "true"
+        if isinstance(day_value, bool):
+            day = day_value
+        elif isinstance(day_value, str) and day_value.lower() in ("true", "false"):
+            day = day_value.lower() == "true"
+        else:
+            return jsonify({"error": "day must be true or false"}), 400
         if category not in config["categories"]:
             return jsonify({"error": "Unknown category"}), 400
-        db = get_db()
+        if not REFRESH_LOCK.acquire(blocking=False):
+            return jsonify({"error": "A feed refresh is already in progress"}), 409
+        db = None
         try:
-            extractor = Extractor(config, db, ROOT / "data" / "raw", ROOT / "logs")
+            db = get_db()
+            extractor = Extractor(config, db, DATA_DIR / "raw", DATA_DIR / "logs")
             result = extractor.extract_category(category, day, max_pages=min(int(config.get("web_max_pages", 3)), 5))
+            if not result.get("success", True):
+                return jsonify({"error": result.get("error") or "Feed refresh failed", "result": result}), 502
+            return jsonify({"message": "Refresh completed", "result": result})
         except Exception as exc:
             app.logger.exception("Prediction refresh failed")
-            return jsonify({"error": f"Refresh failed: {type(exc).__name__}: {exc}"}), 502
+            return jsonify({"error": "Refresh failed due to a server error"}), 502
         finally:
-            db.close()
-        return jsonify({"message": "Refresh completed", "result": result})
+            try:
+                if db is not None:
+                    db.close()
+            finally:
+                REFRESH_LOCK.release()
 
     @app.get("/health")
     def health():

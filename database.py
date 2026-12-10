@@ -76,7 +76,9 @@ class Database:
                ON CONFLICT(category,day,page) DO UPDATE SET
                retrieved_at=excluded.retrieved_at,http_status=excluded.http_status,
                response_time_ms=excluded.response_time_ms,sha256=excluded.sha256,
-               json_text=excluded.json_text,error=excluded.error""",
+               json_text=excluded.json_text,error=excluded.error
+               WHERE COALESCE(raw_responses.error,'') != ''
+                  OR COALESCE(excluded.error,'') = ''""",
             (category, int(day), page, retrieved_at, http_status, response_time_ms,
              sha256, json_text, error)
         )
@@ -103,8 +105,14 @@ class Database:
                     home_score,away_score,api_page,api_day,raw_ref,original_json,retrieved_at)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                    ON CONFLICT(api_category,api_day,api_page,coupon_id,match_id) DO UPDATE SET
-                   status=excluded.status,home_score=excluded.home_score,
-                   away_score=excluded.away_score,retrieved_at=excluded.retrieved_at,
+                   category=excluded.category,coupon_name=excluded.coupon_name,
+                   coupon_date=excluded.coupon_date,
+                   coupon_information=excluded.coupon_information,
+                   home=excluded.home,away=excluded.away,league=excluded.league,
+                   match_date=excluded.match_date,match_time=excluded.match_time,
+                   selection=excluded.selection,odds=excluded.odds,status=excluded.status,
+                   home_score=excluded.home_score,away_score=excluded.away_score,
+                   raw_ref=excluded.raw_ref,retrieved_at=excluded.retrieved_at,
                    original_json=excluded.original_json""",
                 values
             )

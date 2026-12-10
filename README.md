@@ -14,28 +14,77 @@ python webapp.py
 
 Open **http://127.0.0.1:5000**. The dashboard loads saved records first and automatically requests the selected category/period if its local cache is empty. Use **Refresh feed** to retrieve it again. The first load may take a little time because it contacts the upstream API.
 
+The navigation includes the eight existing reference categories plus ten
+verified APK categories: Combo Tips, Over-Under, Popular Bets, Single Game,
+Elite VIP, Special VIP, Fixed VIP, HT-FT VIP, Daily 50+Odds VIP and
+All Sports VIP. Category names and decrypted live API IDs are registered in
+`config.json`; the app sends the exact source name as `cat` and never maps one
+feed to another category.
+
 To populate all categories and both periods before opening the dashboard, run:
 
 ```powershell
 python main.py --max-pages 3
 ```
 
-The dashboard refreshes the selected category and period only, with a maximum of five pages per click. Historical and current data are kept distinct in the interface.
+The dashboard refreshes the selected category and period only, with a maximum
+of five pages per click. Historical and current data are kept distinct in the
+interface. The extractor respects the API's `HasNextPage` flag and detects
+repeated pages. A successful retrieval time means when this server last fetched
+the upstream data; the API does not provide a separate publication timestamp.
+The source may return the same fixtures after a refresh.
 
 ## Existing extractor / tests
 
 ```powershell
 python main.py --category Football --day true --max-pages 3
-python -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 ## Configuration
 
-The local app reads `config.json` when present. For deployment, the app can read `ELITE_API_BASE_URL` and `ELITE_APP_ID` environment variables; otherwise it uses the public API values in `config.example.json`. Do not expose credentials or decryption material in frontend code.
+The app reads `config.json` when present. Otherwise, `ELITE_API_BASE_URL` and
+`ELITE_APP_ID` override the public defaults in `config.example.json`.
+`ELITE_CONFIG` selects a different JSON config file, and `ELITE_DATA_DIR`
+selects the directory for the SQLite database, raw responses and logs. Use an
+absolute persistent path for hosted deployment. `HOST` and `PORT` are used by
+the local development server.
 
 ## Deployment
 
-The app is a standard Flask WSGI service (`gunicorn webapp:app`, see `Procfile`). It can be deployed to a Python host that supports persistent storage. **Important:** the SQLite database and raw-response directories must be on persistent storage, or cached predictions will disappear when an instance restarts/redeploys. Some free hosting tiers sleep or provide ephemeral disks; test those limitations before relying on them. Do not deploy a public refresh endpoint without adding rate limiting or access control if the upstream service's usage rules require it.
+The production WSGI command is in `Procfile`. It binds to the provider's
+`PORT`, runs a single Gunicorn process with request threads, and allows time for
+the bounded upstream refresh. The single process is intentional: it makes the
+in-process refresh lock effective across all web requests.
+
+The database and raw files must live on persistent storage. Render's free
+services use ephemeral local storage and do not support persistent disks; its
+free Postgres also expires after 30 days, so neither is a durable drop-in for
+the existing SQLite database. PythonAnywhere's free account has restricted
+outbound internet access; the public allowlist currently includes only selected
+Azure Websites hosts, not `bettingtips-api.azurewebsites.net`. It would require
+PythonAnywhere to approve that host before automatic feed refresh can work.
+
+Oracle documents Always Free compute and storage resources, but its account
+signup includes a 30-day promotional credit, requires payment-card verification,
+and Always Free capacity depends on region. That is a possible VM host only if
+you explicitly accept those account terms and provision Always Free resources
+only. This project has not been deployed or connected to any hosting account.
+Do not upgrade the account or select paid resources.
+
+Provider references checked:
+
+- [PythonAnywhere pricing and free-account limits](https://www.pythonanywhere.com/pricing/)
+- [PythonAnywhere free-account outbound allowlist](https://www.pythonanywhere.com/whitelist/)
+- [Render free-service limitations](https://render.com/docs/free)
+- [Render persistent disks](https://render.com/docs/disks)
+- [Oracle Always Free and Free Tier terms](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm)
+
+Before any public release, confirm that you accept the provider's account
+requirements, mount persistent storage and set `ELITE_DATA_DIR`, then upload or
+restore the existing SQLite database and raw data yourself. Keep refresh
+requests bounded; the server rejects concurrent refreshes but does not provide
+authentication for public visitors.
 
 ## Data storage and privacy
 

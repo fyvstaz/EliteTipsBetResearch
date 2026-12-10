@@ -61,6 +61,51 @@ based, or ambiguous status values remain unresolved.
 - SQLite: `data/database/research.sqlite`
 - Raw responses: `data/raw/`
 - CSV/JSON: `reports/`
-- Automated tests: 8 passing
+- Automated tests: 27 passing
 
 Raw and generated data are intentionally excluded by `.gitignore`.
+
+## Static APK verification
+
+- The APK identity is `com.elitetips.bet`, version `1.3.0`, and the SHA-256 digest
+  is `75468AED4504C13B8339AEC993D85A99F355D2C10115023A183F415BBC3946A1`.
+- The manifest launchable activity is `com.hiba.supertipsbet.SplashActivity`,
+  confirming that `com.hiba.supertipsbet` is the app implementation package
+  embedded in the `com.elitetips.bet` install identity.
+- JADX decompilation completed with 2422 source units processed. Ten non-source
+  decompiler diagnostics were reported, but the relevant app, entity, API and
+  decryption classes were present.
+- The app uses `https://bettingtips-api.azurewebsites.net/` and
+  `/Mobile/WithPage?id=16A4C3A1-9EBC-4D31-8555-9B16C106CA27`
+  with `cat`, `day`, and `page` parameters.
+- The APK menu-name register in `entity/MenuItem.java` proves that category
+  navigation sends exact display names to the API rather than menu indexes.
+- AES verification uses AES-128/CBC/PKCS5Padding. The 16-byte key and IV are
+  the first 16 UTF-8 bytes of
+  `1BBE0E5E-4DAE-4B83-BF9A-C4029077B0BE`.
+
+## Verified category register
+
+| Category | Verified live API ID | Exact APK/API name | Live page 0 status |
+|---|---:|---|---|
+| Elite VIP | 647 | Elite VIP | VERIFIED |
+| Special VIP | 648 | Special VIP | VERIFIED |
+| Fixed VIP | 874 | Fixed VIP | VERIFIED |
+| HT-FT VIP | 653 | HT-FT VIP | VERIFIED |
+| Daily 50 Odds | 654 | Daily 50+Odds VIP | VERIFIED |
+| All Sports VIP | 649 | All Sports VIP | VERIFIED |
+| Combo Tips | 872 | Combo Tips | VERIFIED |
+| Over-Under | 660 | Over-Under | VERIFIED |
+| Popular Bets | 659 | Popular Bets | VERIFIED; no current picks on verification date |
+| Single Game | 871 | Single Game | VERIFIED |
+| Football VIP | 875 | Football VIP | VERIFIED |
+| Daily 10+ Odds | 661 | Daily 10+ Odds | VERIFIED |
+| Low Risk Tips | 657 | Low Risk Tips | VERIFIED |
+| Basketball Tips | 655 | Basketball Tips | VERIFIED |
+| Tennis Tips | 662 | Tennis Tips | VERIFIED |
+| Big Risk Big Money | 656 | Big Risk Big Money | VERIFIED |
+| Correct Score VIP | 652 | Correct Score VIP | VERIFIED |
+| Football / Just Football | 658 | Just Football | VERIFIED |
+
+The exact names `Daily 50 Odds` and `Over Under` returned `Undefined Category`
+when tested. The exact APK/live names above are therefore used.

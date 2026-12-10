@@ -17,12 +17,12 @@
       <div class="nav-caption">PREDICTION CATEGORIES</div>
       <nav id="categoryNav" class="category-nav">
         {% for category in categories %}
-        <button class="nav-item {% if loop.first %}active{% endif %}" data-category="{{ category }}">
+        <button class="nav-item {% if loop.first %}active{% endif %}" data-category="{{ category }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
           <span class="nav-dot"></span><span>{{ category }}</span>
         </button>
         {% endfor %}
       </nav>
-      <div class="sidebar-foot"><span class="live-dot"></span> Connected to prediction feed</div>
+      <div class="sidebar-foot">Public prediction feed</div>
     </aside>
 
     <main class="main">
@@ -38,13 +38,13 @@
           <h1 id="pageTitle">Low Risk Tips</h1>
           <p>Match selections retrieved from the Elite Tips public feed.</p>
         </div>
-        <div class="updated-block"><span class="updated-label">LAST UPDATED</span><strong id="updatedAt">Not yet synced</strong></div>
+        <div class="updated-block"><span class="updated-label">LAST RETRIEVED</span><strong id="updatedAt">Not yet synced</strong></div>
       </section>
 
       <section class="toolbar">
         <div class="mode-switch" role="group" aria-label="Prediction period">
-          <button class="mode-btn active" data-day="true">Today's tips</button>
-          <button class="mode-btn" data-day="false">Previous tips</button>
+          <button class="mode-btn active" data-day="true" aria-pressed="true">Today's tips</button>
+          <button class="mode-btn" data-day="false" aria-pressed="false">Previous tips</button>
         </div>
         <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search teams, league or selection"></label>
       </section>
