@@ -46,10 +46,15 @@ function renderPriceCapture(row){
 }
 function renderCouponSummary(row,legCount){
  if(!row||!row.coupon_name)return "";
+ const legs=Number(legCount||0);
  const total=Number(row.coupon_total_odds),probability=Number(row.coupon_probability);
- const oddsLabel=Number.isFinite(total)?total.toFixed(3):"NOT AVAILABLE";
  const probabilityLabel=Number.isFinite(probability)?(probability*100).toFixed(2)+"%":"not calculated";
- return '<section class="accumulator-summary"><div class="accumulator-summary-head"><strong>'+escapeHtml(row.coupon_name)+'</strong><span class="accumulator-leg-count">'+Number(legCount||0)+' legs</span></div><div class="accumulator-total"><span>COMBINED MODEL FAIR ODDS</span><strong>'+escapeHtml(oddsLabel)+'×</strong></div><div class="accumulator-meta"><span>Naive combined probability: '+escapeHtml(probabilityLabel)+'</span><span>Model estimate only · NOT bookmaker odds</span></div><p>Combined probability multiplies each selected model probability assuming independence. It is not independently calibrated; accumulator remains shadow research.</p></section>';
+ if(legs<2){
+  const needed=Math.max(0,2-legs);
+  return '<section class="accumulator-summary accumulator-incomplete"><div class="accumulator-summary-head"><strong>'+escapeHtml(row.coupon_name)+'</strong><span class="accumulator-leg-count">'+legs+' '+(legs===1?'leg':'legs')+'</span></div><div class="accumulator-total"><span>ACCUMULATOR STATUS</span><strong>NOT FORMED</strong></div><div class="accumulator-meta"><span>'+legs+' qualifying '+(legs===1?'pick':'picks')+' found</span><span>'+needed+' more '+(needed===1?'pick':'picks')+' needed (minimum 2)</span></div><p>Individual match predictions are available below. This card summarizes a multi-pick accumulator; combined fair odds and probability are withheld until at least two eligible picks qualify.</p></section>';
+ }
+ const oddsLabel=Number.isFinite(total)?total.toFixed(3):"NOT CALCULATED";
+ return '<section class="accumulator-summary"><div class="accumulator-summary-head"><strong>'+escapeHtml(row.coupon_name)+'</strong><span class="accumulator-leg-count">'+legs+' legs</span></div><div class="accumulator-total"><span>COMBINED MODEL FAIR ODDS</span><strong>'+escapeHtml(oddsLabel)+'×</strong></div><div class="accumulator-meta"><span>Naive combined probability: '+escapeHtml(probabilityLabel)+'</span><span>Model estimate only · NOT bookmaker odds</span></div><p>Combined probability multiplies each selected model probability assuming independence. It is not independently calibrated; accumulator remains shadow research.</p></section>';
 }
 // League-market watchlist: research/validation priority only. Never alters probabilities or selection.
 function canonicalWatchlistLeague(value){
