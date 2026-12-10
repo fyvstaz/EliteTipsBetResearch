@@ -343,10 +343,9 @@ async function insertIneligible(row:any,date:string,sourceKeyValue:string,hash:s
   return {status:"ineligible",reason,retryable,source_key:sourceKeyValue};
 }
 async function writeInputSnapshot(hash:string,capturedAt:string,payload:any) {
+  // The archive's unique category/match key is the idempotency gate. Avoid
+  // scanning the large legacy snapshot table for duplicate keys.
   const key="XKP_ELITE_PROBABILITY_INPUT|"+hash;
-  const existing=await db.from("elite_tips_snapshots").select("id").eq("prediction_key",key).limit(1);
-  if(existing.error)throw existing.error;
-  if((existing.data||[]).length)return;
   const {error}=await db.from("elite_tips_snapshots").insert({prediction_key:key,snapshot_json:JSON.stringify(payload),retrieved_at:capturedAt});
   if(error)throw error;
 }
@@ -361,7 +360,7 @@ async function insertVersion(identity:any,capturedAt:string,rule:Rule,model:any,
     home_sample:model.home_sample,away_sample:model.away_sample,
     home_venue_sample:model.home_venue_sample,away_venue_sample:model.away_venue_sample,
     expected_home_goals:model.expected_home_goals,expected_away_goals:model.expected_away_goals,
-    model:MODEL_NAME,history_source:"ESPN",prediction_timestamp:capturedAt,model_version:MODEL_VERSION,
+    model:MODEL_NAME,history_source:"ESPN_PREMATCH",prediction_timestamp:capturedAt,model_version:MODEL_VERSION,
     coupon_name:clean(sourceRow.coupon_name)||null,coupon_total_odds:null,
     timestamp_quality:"server_recorded",version_origin:"production_save"
   };
@@ -408,7 +407,7 @@ async function captureOne(row:any,date:string,history:any,existing:any|null) {
     probability,confidence_percent:probability*100,fair_odds:Math.max(1.000001,1/probability),
     home_sample:model.home_sample,away_sample:model.away_sample,home_venue_sample:model.home_venue_sample,
     away_venue_sample:model.away_venue_sample,expected_home_goals:model.expected_home_goals,
-    expected_away_goals:model.expected_away_goals,model:MODEL_NAME,history_source:"ESPN",status:"MODEL_ESTIMATE",
+    expected_away_goals:model.expected_away_goals,model:MODEL_NAME,history_source:"ESPN_PREMATCH",status:"MODEL_ESTIMATE",
     home_score:null,away_score:null,result_source:null,coupon_name:(clean(row.api_category)+" | "+clean(row.coupon_name)).slice(0,240),
     coupon_total_odds:null,created_at:capturedAt,updated_at:capturedAt
   };
@@ -458,6 +457,58 @@ async function buildHistoryBatches(fixtures:any[],maxFixtures:number) {
 }
 function fixtureKey(row:any):string {
   return [clean(row.league),normalizeDate(row.match_date||row.coupon_date),norm(row.home),norm(row.away)].join("|");
+}
+async function ensureMissingVersions() {
+  const {data:archives,error}=await db.from("engine_prediction_archive")
+    .select("id,category,match_id,league,match_date,kickoff,home,away,selection,model_market,model_selection,probability,confidence_percent,fair_odds,home_sample,away_sample,home_venue_sample,away_venue_sample,expected_home_goals,expected_away_goals,model,history_source,coupon_name,created_at,updated_at,status")
+    .like("category",ARCHIVE_PREFIX+"%").not("probability","is",null)
+    .in("status",["MODEL_ESTIMATE","WON","LOST"]).order("updated_at",{ascending:true}).limit(500);
+  if(error)throw error;
+  const rows=archives||[];
+  if(!rows.length)return 0;
+  const ids=rows.map((r:any)=>r.id),existing=new Set<string>();
+  for(let i=0;i<ids.length;i+=100){
+    const {data,error:versionError}=await db.from("engine_prediction_versions").select("archive_prediction_id").in("archive_prediction_id",ids.slice(i,i+100));
+    if(versionError)throw versionError;
+    for(const v of data||[])existing.add(v.archive_prediction_id);
+  }
+  let repaired=0;
+  for(const row of rows){
+    if(existing.has(row.id))continue;
+    const capturedAt=row.updated_at||row.created_at||new Date().toISOString();
+    const version={
+      archive_prediction_id:row.id,category:row.category,match_id:row.match_id,league:row.league,
+      match_date:row.match_date,kickoff:row.kickoff,home:row.home,away:row.away,selection:row.selection,
+      model_market:row.model_market,model_selection:row.model_selection,probability:Number(row.probability),
+      confidence_percent:Number(row.confidence_percent),fair_odds:Number(row.fair_odds),
+      home_sample:row.home_sample,away_sample:row.away_sample,home_venue_sample:row.home_venue_sample,
+      away_venue_sample:row.away_venue_sample,expected_home_goals:row.expected_home_goals,
+      expected_away_goals:row.expected_away_goals,model:row.model,history_source:row.history_source||"ESPN_PREMATCH",
+      prediction_timestamp:capturedAt,model_version:MODEL_VERSION,coupon_name:row.coupon_name||null,
+      coupon_total_odds:null,timestamp_quality:"server_recorded",version_origin:"production_save"
+    };
+    const {error:insertError}=await db.from("engine_prediction_versions").insert(version);
+    if(insertError&&insertError.code!=="23505")throw insertError;
+    const hash=String(row.id).split("::")[1]||await sha256(row.id);
+    const recovery={
+      schema:"xkp-elite-probability-record-v1",record_type:"partial_version_recovery",
+      recovery_note:"The probability and model summary were preserved in the archive. Detailed recent-match input rows were not saved during the initial capture attempt; this recovery record is explicitly partial.",
+      archive_id:row.id,source_category:String(row.category).replace(ARCHIVE_PREFIX,""),
+      match_id:row.match_id,league:row.league,match_date:row.match_date,home:row.home,away:row.away,
+      selection:row.selection,model_market:row.model_market,model_selection:row.model_selection,
+      probability:Number(row.probability),model_version:MODEL_VERSION,model_name:row.model,
+      home_sample:row.home_sample,away_sample:row.away_sample,
+      expected_home_goals:row.expected_home_goals,expected_away_goals:row.expected_away_goals,
+      captured_at:capturedAt
+    };
+    const {error:snapshotError}=await db.from("elite_tips_snapshots").insert({
+      prediction_key:"XKP_ELITE_PROBABILITY_RECOVERY|"+hash,
+      snapshot_json:JSON.stringify(recovery),retrieved_at:capturedAt
+    });
+    if(snapshotError)console.error("Partial input recovery snapshot failed",snapshotError);
+    repaired++;
+  }
+  return repaired;
 }
 async function settlePending() {
   const today=lagosToday();
@@ -537,8 +588,9 @@ async function runRecorder() {
     else if(result.status==="ineligible")ineligibleWritten++;
     else skipped++;
   }
+  const versionsRepaired=await ensureMissingVersions();
   const settlement=await settlePending();
-  return {source_rows:rows.length,upcoming_distinct_selections:candidateRows.length,fixtures_considered:captureFixtures.length,
+  return {source_rows:rows.length,upcoming_distinct_selections:candidateRows.length,fixtures_considered:captureFixtures.length,versions_repaired:versionsRepaired,
     probabilities_captured:captured,ineligible_records_written:ineligibleWritten,retryable_waiting:retryable,
     already_recorded_or_skipped:skipped,settlement};
 }
