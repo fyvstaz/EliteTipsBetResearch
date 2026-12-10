@@ -10,11 +10,20 @@
     "Correct Score VIP",
     "Big Risk Big Money",
     "Basketball Tips",
-    "Tennis Tips"
+    "Tennis Tips",
+    "Combo Tips",
+    "Over-Under",
+    "Popular Bets",
+    "Single Game",
+    "Elite VIP",
+    "Special VIP",
+    "Fixed VIP",
+    "HT-FT VIP",
+    "Daily 50+Odds VIP",
+    "All Sports VIP"
   ],
   "request_timeout": 30,
-  "request_interval": 1.0,
+  "request_interval": 1,
   "max_retries": 3,
   "max_pages": 500
 }
-
