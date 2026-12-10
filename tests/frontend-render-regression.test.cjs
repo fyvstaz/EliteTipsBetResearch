@@ -67,7 +67,7 @@ test("deployed CSS and JS asset cache versions stay synchronized", () => {
     .map(match => match[1]);
   const versions = refs.map(ref => (ref.match(/[?&]v=([^&]+)/) || [])[1]).filter(Boolean);
   assert.equal(refs.length, 3, "expected categories.js, app.js, and one CSS asset");
-  assert.equal(refs.filter(ref => /\\.js(?:\\?|$)/.test(ref)).length, 2, "both category registry and app script must be loaded");
+  assert.equal(refs.filter(ref => /\.js(?:\?|$)/.test(ref)).length, 2, "both category registry and app script must be loaded");
   assert.ok(refs[0].includes("categories.js"), "category registry must load before app.js");
   assert.ok(refs[1].includes("app.js"), "app.js must load after the category registry");
   assert.equal(new Set(versions).size, 1, "asset cache versions must match");
