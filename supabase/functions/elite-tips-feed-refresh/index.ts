@@ -232,11 +232,14 @@ Deno.serve(async(req:Request)=>{
     const throttle=await db.rpc("try_elite_tips_refresh_global");
     if(throttle.error)throw throttle.error;
     if(throttle.data!==true)return reply(req,{error:"Refresh cooldown is active. Please wait about 12 seconds."},429);
-    const result=await collect(category,day,20);
-    if(!result.completed)return reply(req,{error:"Feed refresh incomplete; data was not reconciled.",result},502);
-    // The upstream daily endpoint has previously returned stale rows while its
-    // all-feed endpoint contained newer selections. Refresh both scopes on a
-    // user-requested Today sync so the client can safely recover exact-date rows.
+    let result:any;
+    try{
+      result=await collect(category,day,20);
+    }catch(error){
+      result={category,day,completed:false,error:error instanceof Error?error.message:"Category refresh failed"};
+    }
+    // Refresh the all-feed scope as well. The recorder still runs if either feed
+    // request fails, so already-stored upcoming picks are not missed.
     let allFeedFallback=null;
     if(day){
       try{
@@ -246,6 +249,7 @@ Deno.serve(async(req:Request)=>{
       }
     }
     const probabilityRecorder=await runProbabilityRecorder();
+    if(!result.completed)return reply(req,{error:"Feed refresh incomplete; existing selections were still checked by the probability recorder.",result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder},502);
     return reply(req,{message:"Elite feed refresh completed",result:{...result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder}});
   }catch(error){
     console.error("Supabase feed refresh failed",error);
