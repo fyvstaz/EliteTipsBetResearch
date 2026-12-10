@@ -26,6 +26,15 @@
 // Production build 20261204-12
 const state={category:"Low Risk Tips",day:true,resultsOnly:false,rows:[],view:"list",source:"elite",modelProfile:"standard",notice:"",loadVersion:0,loading:false};
 const $=id=>document.getElementById(id);
+const CATEGORY_REGISTRY=Array.isArray(window.ELITE_CATEGORY_REGISTRY)?window.ELITE_CATEGORY_REGISTRY:[];
+const CATEGORY_LABELS=CATEGORY_REGISTRY.map(item=>item.label);
+function renderCategoryNavigation(){
+ if(CATEGORY_REGISTRY.length!==18)throw new Error("Prediction category registry must contain exactly 18 categories.");
+ const nav=$("categoryNav");
+ nav.innerHTML=CATEGORY_REGISTRY.map(item=>'<button type="button" class="nav-item'+(item.label===state.category?' active':'')+'" data-category="'+escapeHtml(item.label)+'" aria-current="'+(item.label===state.category?'page':'false')+'"><span class="nav-dot"></span><span>'+escapeHtml(item.label)+'</span></button>').join("");
+}
+function categoryConfig(label){return CATEGORY_REGISTRY.find(item=>item.label===label)||null;}
+
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
 function dateLabel(date,time){if(date===null||date===undefined||String(date).trim()==="")return "DATE UNAVAILABLE";const dateText=String(date).trim(),timeText=String(time||"").trim();const dateOnly=dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/),clock=timeText.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);let parsed;if(dateOnly&&(!timeText||clock)){parsed=new Date(Number(dateOnly[1]),Number(dateOnly[2])-1,Number(dateOnly[3]),clock?Number(clock[1]):0,clock?Number(clock[2]):0,clock&&clock[3]?Number(clock[3]):0)}else{parsed=new Date([dateText,timeText].filter(Boolean).join(" "))}if(Number.isNaN(parsed.getTime()))return [dateText,timeText].filter(Boolean).join(" · ");const datePart=parsed.toLocaleDateString(undefined,{day:"2-digit",month:"short",year:"numeric"});return datePart+(timeText?" · "+parsed.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}):"")}
@@ -507,22 +516,23 @@ function buildAccumulator(entries,options={}){
 async function loadPredictions(autoRefresh=false){
  const version=++state.loadVersion,displayCategory=state.category,day=state.day,source=state.source,today=lagosToday();
  const category=source==="engine"&&state.modelProfile!=="standard"?({ "elite-low-risk":"Low Risk Tips","balanced-value":"Balanced Value","higher-odds":"Higher Odds"}[state.modelProfile]||displayCategory):displayCategory;
+ const selectedCategory=categoryConfig(displayCategory);if(!selectedCategory)throw new Error("Unknown prediction category: "+displayCategory);const feedCategory=selectedCategory.feedCategory;
  state.loading=true;state.rows=[];state.notice="Loading "+(source==="engine"?"independent engine":"Elite "+category)+" predictions…";
  $("feedStatus").textContent="Loading";$("feedStatus").className="status-ready";render();
  try{
   let data;
   if(source==="elite"){
    const [dailyRows,allFeedRows]=day?await Promise.all([
-    fetchRows({api_category:"eq."+category,api_day:"eq.true"}),
-    fetchRows({api_category:"eq."+category,api_day:"eq.false"})
+    fetchRows({api_category:"eq."+feedCategory,api_day:"eq.true"}),
+    fetchRows({api_category:"eq."+feedCategory,api_day:"eq.false"})
    ]):[[],await fetchRows({})];
    const today=lagosToday();
    // The daily endpoint can lag behind the all-feed endpoint. Check both
    // scopes, but only admit exact Lagos-today, future, pending fixtures from
    // the same category. Never substitute another category or Our Engine picks.
-   const dailyScoped=dailyRows.filter(row=>String(row.api_category||"").trim()===category&&row.api_day===true);
-   const fallbackScoped=day?allFeedRows.filter(row=>String(row.api_category||"").trim()===category&&row.api_day===false):[];
-   const scoped=day?[...dailyScoped,...fallbackScoped]:allFeedRows.filter(row=>String(row.api_category||"").trim()===category);
+   const dailyScoped=dailyRows.filter(row=>String(row.api_category||"").trim()===feedCategory&&row.api_day===true);
+   const fallbackScoped=day?allFeedRows.filter(row=>String(row.api_category||"").trim()===feedCategory&&row.api_day===false):[];
+   const scoped=day?[...dailyScoped,...fallbackScoped]:allFeedRows.filter(row=>String(row.api_category||"").trim()===feedCategory);
    const selected=scoped.filter(row=>{
     if(day&&row.is_stale)return false;
     const matchDate=fixtureFeedDate(row,today);
@@ -647,7 +657,7 @@ async function refreshFeed(showToast=true){
  button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
  try{
   if(source==="engine"){await loadPredictions(false);if(showToast)toast("Our Engine recalculated using ESPN fixtures and completed results.");return}
-  const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({category,day})});
+  const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({category:categoryConfig(category)?.feedCategory||category,day})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Supabase refresh failed");
   if(category!==state.category||day!==state.day)return;
   await loadPredictions(false);
@@ -665,10 +675,12 @@ async function refreshFeed(showToast=true){
 }
 $("modelProfileSelect").addEventListener("change",()=>{state.modelProfile=$("modelProfileSelect").value;state.day=true;state.resultsOnly=false;document.querySelectorAll(".mode-btn").forEach(item=>{const active=!state.resultsOnly&&item.dataset.day==="true";item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("pageTitle").textContent=activeProfileLabel();$("crumbCategory").textContent=activeProfileLabel().toUpperCase();loadPredictions(false)});
 document.querySelectorAll(".source-btn").forEach(button=>button.addEventListener("click",()=>{const previousSource=state.source;state.source=button.dataset.source;state.day=true;state.resultsOnly=false;if(state.source==="elite")state.modelProfile="standard";else if(previousSource==="elite"&&state.modelProfile==="standard")state.modelProfile="elite-low-risk";$("modelProfileSelect").value=state.modelProfile;updateModelProfileUI();document.querySelectorAll(".mode-btn").forEach(item=>{const active=!state.resultsOnly&&item.dataset.day==="true";item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});document.querySelectorAll(".source-btn").forEach(item=>{const active=item.dataset.source===state.source;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});$("refreshBtn").hidden=false;$("refreshBtn").innerHTML='<span class="refresh-icon">↻</span> '+refreshButtonText();$("pageTitle").textContent=state.source==="engine"?(state.modelProfile==="standard"?"Our Engine":activeProfileLabel()):state.category;$("crumbCategory").textContent=state.source==="engine"?(state.modelProfile==="standard"?"OUR ENGINE":activeProfileLabel().toUpperCase()):state.category.toUpperCase();$("feedStatus").textContent=state.source==="elite"?"Feed":"Model";loadPredictions(false);}));
-document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
- document.querySelectorAll(".nav-item").forEach(item=>item.classList.remove("active"));button.classList.add("active");
+renderCategoryNavigation();
+$("categoryNav").addEventListener("click",event=>{
+ const button=event.target.closest(".nav-item");if(!button||!CATEGORY_LABELS.includes(button.dataset.category))return;
+ $("categoryNav").querySelectorAll(".nav-item").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-current",active?"page":"false")});
  state.modelProfile="standard";$("modelProfileSelect").value="standard";updateModelProfileUI();state.category=button.dataset.category;$("pageTitle").textContent=state.source==="engine"?(state.modelProfile==="standard"?"Our Engine":activeProfileLabel()):state.category;$("crumbCategory").textContent=state.source==="engine"?(state.modelProfile==="standard"?"OUR ENGINE":activeProfileLabel().toUpperCase()):state.category.toUpperCase();$("searchInput").value="";loadPredictions(false);
-}));
+});
 document.querySelectorAll(".mode-btn").forEach(button=>button.addEventListener("click",()=>{
  state.day=button.dataset.day==="true";state.resultsOnly=button.dataset.resultsOnly==="true";
  document.querySelectorAll(".mode-btn").forEach(item=>{const active=item.dataset.resultsOnly==="true"?state.resultsOnly:(!state.resultsOnly&&(item.dataset.day==="true")===state.day);item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});loadPredictions(false);
