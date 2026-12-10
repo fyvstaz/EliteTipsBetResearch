@@ -259,3 +259,17 @@ test("settled engine text statuses are reusable as verified historical score sou
   assert.equal(helper({status:"LOST"}), "lost");
   assert.equal(helper({status:"MODEL_ESTIMATE"}), null);
 });
+
+
+test("single qualifying pick is explicitly labeled as an incomplete accumulator instead of unavailable", () => {
+  const start = source.indexOf("function renderCouponSummary(row,legCount){");
+  const end = source.indexOf("// League-market watchlist:", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const helperSource = source.slice(start, end);
+  assert.match(helperSource, /if\(legs<2\)/);
+  assert.match(helperSource, /ACCUMULATOR STATUS/);
+  assert.match(helperSource, /NOT FORMED/);
+  assert.match(helperSource, /at least two eligible picks qualify/);
+  assert.doesNotMatch(helperSource.slice(0, helperSource.indexOf("const oddsLabel=Number.isFinite(total)")), /NOT AVAILABLE/);
+});
