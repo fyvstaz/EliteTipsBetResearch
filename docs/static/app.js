@@ -386,6 +386,20 @@ function normalizeFeedRow(row){
  return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:labels[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
 function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
+function sortFeedRows(rows,currentDay=false){
+ const ordered=[...rows];
+ ordered.sort((a,b)=>{
+  const dateA=normalizeDate(a.display_date||a.match_date||a.coupon_date)||"";
+  const dateB=normalizeDate(b.display_date||b.match_date||b.coupon_date)||"";
+  // Upcoming fixtures remain chronological; historical/results views put the
+  // newest calendar date and kickoff first so the latest results are visible.
+  const dateOrder=currentDay?dateA.localeCompare(dateB):dateB.localeCompare(dateA);
+  if(dateOrder)return dateOrder;
+  const timeOrder=String(a.match_time||"").localeCompare(String(b.match_time||""));
+  return currentDay?timeOrder:-timeOrder;
+ });
+ return ordered;
+}
 function dedupeFeedRows(rows){
  const unique=new Map();
  for(const row of rows){
@@ -538,8 +552,8 @@ async function loadPredictions(autoRefresh=false){
     const matchDate=fixtureFeedDate(row,today);
     return day?(matchDate===today&&isFutureFixture(row,today,matchDate)&&pendingStatus(row.status)&&!liveStatus(row.status)):(state.resultsOnly?matchDate===previousCalendarDate(today):(matchDate!==""&&matchDate<today));
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
-   selected.sort((a,b)=>(normalizeDate(a.match_date||a.coupon_date)||"").localeCompare(normalizeDate(b.match_date||b.coupon_date)||"")||String(a.match_time||"").localeCompare(String(b.match_time||"")));
-   const uniqueRows=dedupeFeedRows(selected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,allFeedRows);let predictions=resultRows.map(row=>normalizeFeedRow({...row,display_date:row.display_date||fixtureFeedDate(row,today)}));if(state.resultsOnly)predictions=predictions.filter(row=>["won","lost","void"].includes(row.result_status)&&normalizeDate(row.display_date||row.match_date||row.coupon_date)===previousCalendarDate(today));
+   const sortedSelected=sortFeedRows(selected,day);
+   const uniqueRows=dedupeFeedRows(sortedSelected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,allFeedRows);let predictions=resultRows.map(row=>normalizeFeedRow({...row,display_date:row.display_date||fixtureFeedDate(row,today)}));if(state.resultsOnly)predictions=predictions.filter(row=>["won","lost","void"].includes(row.result_status)&&normalizeDate(row.display_date||row.match_date||row.coupon_date)===previousCalendarDate(today));
    const latestSync=scoped.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||"timestamp unavailable";
    const latestAvailableDate=scoped.map(r=>normalizeDate(r.match_date||r.coupon_date)).filter(Boolean).sort().pop()||"not available";
    const fallbackCount=predictions.filter(row=>row.api_day===false).length;
