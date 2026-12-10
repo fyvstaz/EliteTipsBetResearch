@@ -263,3 +263,16 @@ body{color:#102b40;background:linear-gradient(135deg,#9acced 0%,#b4dcf4 48%,#a3d
 /* Reference league × market watchlist: validation metadata only */
 .research-priority{display:inline-flex;align-items:center;max-width:100%;margin:7px 0;padding:4px 8px;border:1px solid #b6a06b;border-radius:6px;background:#fff8e7;color:#65470e;font-size:9px;font-weight:800;letter-spacing:.35px;line-height:1.4}
 .prediction-list.view-list .research-priority{margin:3px 0}
+
+/* Category navigation: all 18 entries remain reachable on desktop and mobile. */
+.sidebar{min-height:0;overflow:hidden}
+.category-nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:0 3px 12px 0;scrollbar-width:thin;scrollbar-color:#6b9dbb transparent}
+.category-nav::-webkit-scrollbar{width:7px}
+.category-nav::-webkit-scrollbar-track{background:transparent}
+.category-nav::-webkit-scrollbar-thumb{background:#6b9dbb;border-radius:8px}
+.nav-item{width:100%;min-height:42px}
+@media(max-width:700px){
+ .sidebar{max-height:42vh;overflow:hidden}
+ .category-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow-y:auto;overflow-x:hidden;gap:5px;min-height:0}
+ .nav-item{min-width:0;padding:10px 8px;font-size:11px;line-height:1.25}
+}
