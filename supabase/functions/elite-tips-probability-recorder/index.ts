@@ -485,7 +485,11 @@ async function ensureMissingVersions() {
       away_venue_sample:row.away_venue_sample,expected_home_goals:row.expected_home_goals,
       expected_away_goals:row.expected_away_goals,model:row.model,history_source:row.history_source||"ESPN_PREMATCH",
       prediction_timestamp:capturedAt,model_version:MODEL_VERSION,coupon_name:row.coupon_name||null,
-      coupon_total_odds:null,timestamp_quality:"server_recorded",version_origin:"production_save"
+      coupon_total_odds:null,
+      // This repair reconstructs only the probability summary from the mutable archive.
+      // It does not recreate original feature inputs or prove the original capture time.
+      // Calibration must exclude these rows until complete original evidence exists.
+      timestamp_quality:"recovered_from_archive",version_origin:"partial_input_recovery"
     };
     const {error:insertError}=await db.from("engine_prediction_versions").insert(version);
     if(insertError&&insertError.code!=="23505")throw insertError;
