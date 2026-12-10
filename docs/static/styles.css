@@ -272,7 +272,7 @@ body{color:#102b40;background:linear-gradient(135deg,#9acced 0%,#b4dcf4 48%,#a3d
 .category-nav::-webkit-scrollbar-thumb{background:#6b9dbb;border-radius:8px}
 .nav-item{width:100%;min-height:42px}
 @media(max-width:700px){
- .sidebar{max-height:42vh;overflow:hidden}
+ .sidebar{display:flex;flex-direction:column;height:42vh;max-height:42vh;min-height:220px;overflow:hidden}
  .category-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow-y:auto;overflow-x:hidden;gap:5px;min-height:0}
  .nav-item{min-width:0;padding:10px 8px;font-size:11px;line-height:1.25}
 }
