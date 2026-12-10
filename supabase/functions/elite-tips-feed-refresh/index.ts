@@ -209,6 +209,25 @@ Deno.serve(async(req:Request)=>{
   if(!keyFormat||bearer!==apiKey||(origin && !browserOrigin))return reply(req,{error:"Unauthorized"},401);
   try{
     const body=await req.json();
+    if(body?.action==="refresh_category"){
+      const category=String(body?.category??"");
+      const day=typeof body?.day==="boolean"?body.day:true;
+      if(!CATEGORIES.includes(category))return reply(req,{error:"Valid category required"},400);
+      const throttle=await db.rpc("try_elite_tips_refresh_global");
+      if(throttle.error)throw throttle.error;
+      if(throttle.data!==true)return reply(req,{error:"Refresh cooldown is active. Please wait about 12 seconds."},429);
+      let result:any;
+      try{result=await collect(category,day,20);}
+      catch(error){result={category,day,completed:false,error:error instanceof Error?error.message:"Category refresh failed"};}
+      let allFeedFallback=null;
+      if(day){
+        try{allFeedFallback=await collect(category,false,20);}
+        catch(error){allFeedFallback={completed:false,error:error instanceof Error?error.message:"All-feed fallback refresh failed"};}
+      }
+      const probabilityRecorder=await runProbabilityRecorder();
+      if(!result.completed)return reply(req,{error:"Category refresh incomplete; probability recorder still checked existing selections.",result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder},502);
+      return reply(req,{message:"Elite category refresh completed",result:{...result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder}});
+    }
     if(body?.action==="refresh_all"){
       const throttle=await db.rpc("try_elite_tips_refresh_global");
       if(throttle.error)throw throttle.error;
