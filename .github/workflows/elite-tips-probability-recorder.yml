@@ -1,0 +1,42 @@
+name: Elite Tips prospective probability capture
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/elite-tips-probability-recorder.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elite-tips-prospective-probability-capture
+  cancel-in-progress: false
+
+jobs:
+  refresh-and-record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refresh all Elite categories and record pre-kickoff probabilities
+        shell: bash
+        env:
+          SUPABASE_URL: https://rtufztdnqehmttzrsded.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_pJHkwxJZTkhm7CglOTPDwA_MSX_MRg0
+        run: |
+          set -euo pipefail
+          response="$(curl --silent --show-error --fail-with-body --max-time 540 \
+            --request POST "$SUPABASE_URL/functions/v1/elite-tips-feed-refresh" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Content-Type: application/json" \
+            --data '{"action":"refresh_all"}')"
+          printf '%s\n' "$response" | jq .
+          printf '%s' "$response" | jq -e '
+            .result.total_categories == 18 and
+            .result.completed_categories == 18 and
+            .result.probability_recorder.ok == true
+          ' >/dev/null
