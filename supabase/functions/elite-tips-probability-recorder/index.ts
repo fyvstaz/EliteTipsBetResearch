@@ -223,7 +223,7 @@ function calculateModel(history:any[],home:string,away:string,fixtureDate:string
     league_home_mean:leagueHome,league_away_mean:leagueAway,league_sample_count:unique.length,
     home_recent_matches:hr.map(m=>({id:m.id??null,date:m.date,home:m.home,away:m.away,home_score:m.home_score,away_score:m.away_score,is_home:m.is_home,goals_for:m.goals_for,goals_against:m.goals_against})),
     away_recent_matches:ar.map(m=>({id:m.id??null,date:m.date,home:m.home,away:m.away,home_score:m.home_score,away_score:m.away_score,is_home:m.is_home,goals_for:m.goals_for,goals_against:m.goals_against})),
-    parameters:{weight_decay:.90,prior_strength:5,venue_sample_minimum:6,team_history_limit:12,pre_kickoff_only:true},
+    parameters:{model_profile:"standard",dixon_coles:false,weight_decay:.90,prior_strength:5,venue_sample_minimum:6,team_history_limit:12,pre_kickoff_only:true},
     derived:{home_attack_base:homeAttackBase,home_defense_base:homeDefenseBase,away_attack_base:awayAttackBase,away_defense_base:awayDefenseBase,home_attack:homeAttack,home_defense:homeDefense,away_attack:awayAttack,away_defense:awayDefense},
     expected_home_goals:eh,expected_away_goals:ea
   };
