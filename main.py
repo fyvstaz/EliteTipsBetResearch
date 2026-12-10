@@ -2,6 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
+from configuration import load_config as load_merged_config
 from database import Database
 from extractor import Extractor
 from performance import generate_reports
@@ -11,9 +12,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 def load_config(path: Path) -> dict:
-    if not path.exists():
-        raise FileNotFoundError(f"Config not found: {path}. Copy config.example.json to config.json.")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return load_merged_config(path, ROOT / "config.example.json", require_runtime=True)
 
 
 def main():

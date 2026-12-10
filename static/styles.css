@@ -12,3 +12,5 @@
 .scoreline{margin-top:11px;color:#c5d1e1;font-size:10px;font-weight:600}
 @media(max-width:1050px){.coupon-matches{grid-template-columns:1fr}}
 @media(max-width:700px){.coupon-group{padding:10px}.coupon-group-header{display:block}.coupon-group-header p{max-width:none;text-align:left;margin-top:8px}}
+@media(min-width:701px){.category-nav{flex:1;min-height:0;overflow-y:auto}}
+@media(max-width:700px){.category-nav{overflow-y:hidden}}

@@ -14,12 +14,13 @@ python webapp.py
 
 Open **http://127.0.0.1:5000**. The dashboard loads saved records first and automatically requests the selected category/period if its local cache is empty. Use **Refresh feed** to retrieve it again. The first load may take a little time because it contacts the upstream API.
 
-The navigation includes the eight existing reference categories plus ten
-verified APK categories: Combo Tips, Over-Under, Popular Bets, Single Game,
-Elite VIP, Special VIP, Fixed VIP, HT-FT VIP, Daily 50+Odds VIP and
-All Sports VIP. Category names and decrypted live API IDs are registered in
-`config.json`; the app sends the exact source name as `cat` and never maps one
-feed to another category.
+The navigation includes all 18 reference categories. Their verified IDs and
+decrypted response names are registered in `config.example.json`; an existing
+`config.json` is merged with those defaults so custom settings remain while new
+verified categories are available. The request uses each registered category
+key as `cat`, then checks the decrypted response ID and name before storing
+records. The `Football` request resolves to source name `Just Football` and ID
+658. No category is populated from another feed.
 
 To populate all categories and both periods before opening the dashboard, run:
 
@@ -29,10 +30,11 @@ python main.py --max-pages 3
 
 The dashboard refreshes the selected category and period only, with a maximum
 of five pages per click. Historical and current data are kept distinct in the
-interface. The extractor respects the API's `HasNextPage` flag and detects
-repeated pages. A successful retrieval time means when this server last fetched
-the upstream data; the API does not provide a separate publication timestamp.
-The source may return the same fixtures after a refresh.
+interface. The extractor respects the API's `HasNextPage` flag even when an
+intermediate page is empty, detects repeated pages, and reports a reached page
+limit as an incomplete refresh. A successful retrieval time means when this
+server last fetched upstream data; the API does not provide a separate
+publication timestamp. The source may return the same fixtures after a refresh.
 
 ## Existing extractor / tests
 
@@ -69,7 +71,14 @@ Oracle documents Always Free compute and storage resources, but its account
 signup includes a 30-day promotional credit, requires payment-card verification,
 and Always Free capacity depends on region. That is a possible VM host only if
 you explicitly accept those account terms and provision Always Free resources
-only. This project has not been deployed or connected to any hosting account.
+only. This Flask branch has not been deployed. The public GitHub Pages site is a
+separate Supabase-backed application; Pages cannot host the Flask refresh API.
+A live `Combo Tips` request to its deployed `elite-tips-feed-refresh` function
+returned HTTP 400 (`Valid category and boolean day required`). That function's
+source is not tracked here, and other new categories have not been tested
+through it. A production Pages integration therefore requires the authorized
+Supabase function source and deployment access; do not treat a Pages workflow
+run as a Flask deployment.
 Do not upgrade the account or select paid resources.
 
 Provider references checked:

@@ -1,9 +1,9 @@
-import json
 import os
 import threading
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
+from configuration import load_config as load_merged_config
 from database import Database
 from extractor import Extractor
 
@@ -16,15 +16,10 @@ REFRESH_LOCK = threading.Lock()
 
 
 def load_config():
-    if CONFIG_PATH.exists():
-        config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    else:
-        example = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
-        config = {
-            **example,
-            "base_url": os.environ.get("ELITE_API_BASE_URL", example["base_url"]),
-            "app_id": os.environ.get("ELITE_APP_ID", example["app_id"]),
-        }
+    config = load_merged_config(CONFIG_PATH, ROOT / "config.example.json")
+    if not CONFIG_PATH.exists():
+        config["base_url"] = os.environ.get("ELITE_API_BASE_URL", config["base_url"])
+        config["app_id"] = os.environ.get("ELITE_APP_ID", config["app_id"])
     return config
 
 
@@ -72,6 +67,7 @@ def create_app():
         selected.sort(key=lambda row: (str(row.get("match_date") or ""), str(row.get("match_time") or "")))
         fields = (
             "category", "api_category", "coupon_id", "coupon_name", "coupon_date",
+            "api_category_id",
             "coupon_information",
             "match_id", "home", "away", "league", "match_date", "match_time",
             "selection", "odds", "status", "home_score", "away_score", "retrieved_at"

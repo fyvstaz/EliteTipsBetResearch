@@ -1,7 +1,14 @@
+import json
+from pathlib import Path
+
 from webapp import create_app
 import webapp
 from database import Database
+from main import load_config as load_cli_config
 from urllib.parse import urlencode
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_web_health_and_categories():
@@ -18,6 +25,71 @@ def test_web_health_and_categories():
     assert "Football" in categories
     assert "Combo Tips" in categories
     assert "Daily 50+Odds VIP" in categories
+
+
+def test_all_verified_category_names_have_stable_source_ids():
+    config = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
+    expected_ids = {
+        "Football VIP": "875",
+        "Daily 10+ Odds": "661",
+        "Low Risk Tips": "657",
+        "Basketball Tips": "655",
+        "Tennis Tips": "662",
+        "Big Risk Big Money": "656",
+        "Correct Score VIP": "652",
+        "Football": "658",
+        "Combo Tips": "872",
+        "Over-Under": "660",
+        "Popular Bets": "659",
+        "Single Game": "871",
+        "Elite VIP": "647",
+        "Special VIP": "648",
+        "Fixed VIP": "874",
+        "HT-FT VIP": "653",
+        "Daily 50+Odds VIP": "654",
+        "All Sports VIP": "649",
+    }
+
+    assert config["category_ids"] == expected_ids
+    assert set(config["categories"]) == set(expected_ids)
+    assert set(config["category_source_names"]) == set(expected_ids)
+    assert config["category_source_names"]["Football"] == "Just Football"
+
+
+def test_runtime_config_merges_new_verified_categories_without_losing_custom_settings(
+    tmp_path, monkeypatch
+):
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        '{"categories":["Custom Category","Football"],"custom_setting":"kept"}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(webapp, "CONFIG_PATH", config_path)
+
+    config = webapp.load_config()
+
+    assert config["categories"][:2] == ["Custom Category", "Football"]
+    assert "All Sports VIP" in config["categories"]
+    assert config["category_ids"]["Combo Tips"] == "872"
+    assert config["category_source_names"]["Football"] == "Just Football"
+    assert config["custom_setting"] == "kept"
+    assert load_cli_config(config_path)["categories"] == config["categories"]
+
+
+def test_navigation_renders_every_verified_category():
+    client = create_app().test_client()
+
+    response = client.get("/")
+    page = response.get_data(as_text=True)
+    categories = client.get("/api/categories").get_json()["categories"]
+    styles = (ROOT / "static" / "styles.css").read_text(encoding="utf-8")
+
+    assert response.status_code == 200
+    assert len(categories) == 18
+    for category in categories:
+        assert f'data-category="{category}"' in page
+    assert ".category-nav{flex:1;min-height:0;overflow-y:auto}" in styles
+    assert "@media(max-width:700px){.category-nav{overflow-y:hidden}}" in styles
 
 
 def test_invalid_category_is_rejected_without_upstream_request():

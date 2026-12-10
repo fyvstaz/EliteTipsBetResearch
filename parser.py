@@ -63,6 +63,11 @@ def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: st
                 cat_dec = category
         else:
             cat_dec = category
+        category_id = first(category_obj, "Id", "ID", "CategoryId", "categoryId")
+        if category_id is not None:
+            category_id, id_decrypted = decrypt_aes_cbc(category_id)
+            if not id_decrypted and not category_id.isdigit():
+                category_id = None
         coupons = first(category_obj, "Coupons", "CouponList", "coupons")
         if not isinstance(coupons, list):
             coupons = [category_obj] if first(category_obj, "Coupon", "coupon", "Matches", "matches") is not None else []
@@ -80,6 +85,7 @@ def parse_payload(payload: Any, category: str, page: int, day: bool, raw_ref: st
                 records.append({
                     "category": cat_dec or category,
                     "api_category": category,
+                    "api_category_id": category_id,
                     "coupon_id": str(coupon_id) if coupon_id is not None else None,
                     "coupon_name": coupon_dec.get("Name"),
                     "coupon_date": coupon_dec.get("Date"),

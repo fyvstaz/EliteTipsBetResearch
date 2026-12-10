@@ -20,10 +20,71 @@ def test_duplicate_detection_is_keyed_by_ids(tmp_path):
     from database import Database
     db = Database(tmp_path / "research.sqlite")
     record = {"api_category": "Football", "api_day": True, "api_page": 0,
-              "coupon_id": "1", "match_id": "2", "status": "won",
+              "api_category_id": "658", "coupon_id": "1", "match_id": "2", "status": "won",
               "home": "A", "away": "B", "odds": "2.0", "original": {}}
-    db.insert_predictions([record, record], "2026-01-01T00:00:00Z")
+    db.insert_predictions(
+        [record, {**record, "api_page": 1}],
+        "2026-01-01T00:00:00Z",
+    )
     assert len(db.rows("predictions")) == 1
+    db.close()
+
+
+def test_incomplete_refresh_preserves_existing_values_across_pages(tmp_path):
+    from database import Database
+
+    db = Database(tmp_path / "research.sqlite")
+    record = {
+        "api_category": "Football",
+        "api_category_id": "658",
+        "api_day": True,
+        "api_page": 0,
+        "coupon_id": "1",
+        "match_id": "2",
+        "home": "Home",
+        "away": "Away",
+        "selection": "Home win",
+        "odds": "1.50",
+        "status": "won",
+        "original": {"complete": True},
+    }
+    db.insert_predictions([record], "2026-01-01T00:00:00Z")
+    db.insert_predictions(
+        [{**record, "api_page": 1, "home": None, "selection": "", "odds": None,
+          "status": None, "original": None}],
+        "2026-01-02T00:00:00Z",
+    )
+
+    rows = db.rows("predictions")
+    assert len(rows) == 1
+    assert rows[0]["home"] == "Home"
+    assert rows[0]["selection"] == "Home win"
+    assert rows[0]["odds"] == "1.50"
+    assert rows[0]["status"] == "won"
+    assert rows[0]["retrieved_at"] == "2026-01-02T00:00:00Z"
+    db.close()
+
+
+def test_additive_category_id_migration_preserves_existing_predictions(tmp_path):
+    import sqlite3
+    from database import Database, SCHEMA
+
+    db_path = tmp_path / "legacy.sqlite"
+    old_schema = SCHEMA.replace("    api_category_id TEXT,\n", "")
+    connection = sqlite3.connect(db_path)
+    connection.executescript(old_schema)
+    connection.execute(
+        "INSERT INTO predictions "
+        "(api_category,api_day,api_page,coupon_id,match_id,home,retrieved_at) "
+        "VALUES ('Football',1,0,'1','2','Historical Home','2026-01-01T00:00:00Z')"
+    )
+    connection.commit()
+    connection.close()
+
+    db = Database(db_path)
+    columns = {row["name"] for row in db.conn.execute("PRAGMA table_info(predictions)")}
+    assert "api_category_id" in columns
+    assert db.rows("predictions")[0]["home"] == "Historical Home"
     db.close()
 
 

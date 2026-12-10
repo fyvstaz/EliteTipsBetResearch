@@ -9,6 +9,7 @@ from typing import Dict, Any
 import requests
 
 from database import Database
+from decryptor import decrypt_aes_cbc
 from parser import parse_payload
 
 
@@ -138,13 +139,68 @@ class Extractor:
     def _has_next_page(payload: Any):
         if not isinstance(payload, dict):
             return None
-        category_list = payload.get("CategoryList")
+        normalized = {str(key).lower(): value for key, value in payload.items()}
+        category_list = normalized.get("categorylist")
         if not isinstance(category_list, list):
             return None
         for category in category_list:
-            if isinstance(category, dict) and isinstance(category.get("HasNextPage"), bool):
-                return category["HasNextPage"]
+            if isinstance(category, dict):
+                category_data = {str(key).lower(): value for key, value in category.items()}
+                has_next = category_data.get("hasnextpage")
+                if isinstance(has_next, bool):
+                    return has_next
         return None
+
+    @staticmethod
+    def _category_list(payload: Any):
+        if not isinstance(payload, dict):
+            return None
+        normalized = {str(key).lower(): value for key, value in payload.items()}
+        category_list = normalized.get("categorylist")
+        return category_list if isinstance(category_list, list) else None
+
+    @staticmethod
+    def _identity_text(value: Any) -> str:
+        if value is None:
+            return ""
+        plaintext, decrypted = decrypt_aes_cbc(value)
+        if decrypted:
+            return plaintext.strip()
+        return str(value).strip()
+
+    def _validate_category_identity(self, payload: Any, category: str) -> str:
+        expected_ids = self.config.get("category_ids")
+        expected_id = expected_ids.get(category) if isinstance(expected_ids, dict) else None
+        if expected_id is None or str(expected_id).strip() == "":
+            return f"No verified source category ID is configured for {category}."
+
+        categories = self._category_list(payload)
+        if not categories:
+            return "The upstream response did not include category identity."
+        if len(categories) != 1 or not isinstance(categories[0], dict):
+            return "The upstream response contained an unexpected category set."
+
+        category_data = {
+            str(key).lower(): value for key, value in categories[0].items()
+        }
+        actual_id = self._identity_text(
+            category_data.get("id", category_data.get("categoryid"))
+        )
+        if actual_id != str(expected_id).strip():
+            return "The upstream response category ID did not match the configured category."
+
+        source_names = self.config.get("category_source_names", {})
+        expected_name = (
+            source_names.get(category, category)
+            if isinstance(source_names, dict)
+            else category
+        )
+        actual_name = self._identity_text(
+            category_data.get("name", category_data.get("categoryname"))
+        )
+        if actual_name.casefold() != str(expected_name).strip().casefold():
+            return "The upstream response category name did not match the configured category."
+        return ""
 
     def extract_category(self, category: str, day: bool, max_pages: int = 500) -> Dict[str, Any]:
         if max_pages < 1:
@@ -168,6 +224,8 @@ class Extractor:
             error = result["error"]
             if not error and result["payload"] is not None:
                 error = self._api_error(result["payload"])
+            if not error and result["payload"] is not None:
+                error = self._validate_category_identity(result["payload"], category)
             self.db.save_raw(category, day, page, retrieved_at, result["status"],
                              result["elapsed"], digest, text, error)
             if error or result["payload"] is None:
@@ -191,20 +249,26 @@ class Extractor:
                 break
             seen_page_signatures.add(signature)
 
-            if result["payload"] is not None:
-                parsed = parse_payload(result["payload"], category, page, day, raw_ref)
-                self.db.insert_predictions(parsed, retrieved_at)
-                records += len(parsed)
-                if not parsed:
-                    pages_reached_end = True
-                    break
-                if self._has_next_page(result["payload"]) is False:
-                    pages_reached_end = True
-                    break
-            else:
+            parsed = parse_payload(result["payload"], category, page, day, raw_ref)
+            self.db.insert_predictions(parsed, retrieved_at)
+            records += len(parsed)
+            has_next = self._has_next_page(result["payload"])
+            if has_next is False or (not parsed and has_next is not True):
                 pages_reached_end = True
                 break
             time.sleep(self.config.get("request_interval", 1.0))
+        else:
+            error = "The configured page limit was reached before pagination ended."
+            logging.error("Refresh incomplete for %s day=%s: %s", category, day, error)
+            return {
+                "category": category,
+                "day": day,
+                "pages": pages,
+                "records": records,
+                "pages_reached_end": False,
+                "success": False,
+                "error": error,
+            }
         return {
             "category": category,
             "day": day,
