@@ -6,8 +6,8 @@ const db = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: fa
 const MODEL_VERSION = "xkp-elite-poisson-v1.0.0";
 const MODEL_NAME = "XKP venue-aware weighted Poisson; pre-kickoff ESPN history only";
 const ARCHIVE_PREFIX = "ELITE_REFERENCE|";
-const MAX_CAPTURE_FIXTURES = 12;
-const MAX_SETTLE_FIXTURES = 12;
+const MAX_CAPTURE_FIXTURES = 6;
+const MAX_SETTLE_FIXTURES = 6;
 
 const LEAGUES: Record<string,string[]> = {
   "turkey league":["tur.1"],"england premier league":["eng.1"],"italy league":["ita.1"],
