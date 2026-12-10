@@ -2,7 +2,7 @@ name: Elite Tips prospective probability capture
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -21,22 +21,48 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Refresh all Elite categories and record pre-kickoff probabilities
+      - name: Refresh every category in bounded requests and record probabilities
         shell: bash
         env:
           SUPABASE_URL: https://rtufztdnqehmttzrsded.supabase.co
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_pJHkwxJZTkhm7CglOTPDwA_MSX_MRg0
         run: |
           set -euo pipefail
-          response="$(curl --silent --show-error --fail-with-body --max-time 540 \
-            --request POST "$SUPABASE_URL/functions/v1/elite-tips-feed-refresh" \
-            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
-            --header "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
-            --header "Content-Type: application/json" \
-            --data '{"action":"refresh_all"}')"
-          printf '%s\n' "$response" | jq .
-          printf '%s' "$response" | jq -e '
-            .result.total_categories == 18 and
-            .result.completed_categories == 18 and
-            .result.probability_recorder.ok == true
-          ' >/dev/null
+          categories=(
+            "Low Risk Tips" "Football" "Football VIP" "Daily 10+ Odds"
+            "Correct Score VIP" "Big Risk Big Money" "Basketball Tips" "Tennis Tips"
+            "Combo Tips" "Over-Under" "Popular Bets" "Single Game"
+            "Elite VIP" "Special VIP" "Fixed VIP" "HT-FT VIP"
+            "Daily 50+Odds VIP" "All Sports VIP"
+          )
+          failures=0
+          captured_total=0
+          for i in "${!categories[@]}"; do
+            category="${categories[$i]}"
+            payload="$(jq -n --arg category "$category" '{action:"refresh_category",category:$category,day:true}')"
+            response="$(curl --silent --show-error --max-time 110 \
+              --request POST "$SUPABASE_URL/functions/v1/elite-tips-feed-refresh" \
+              --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+              --header "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+              --header "Content-Type: application/json" \
+              --data "$payload" || true)"
+            echo "=== $category ==="
+            if [[ -z "$response" ]]; then
+              echo "No response from feed refresh."
+              failures=$((failures+1))
+            else
+              printf '%s\n' "$response" | jq . || true
+              if ! printf '%s' "$response" | jq -e '.result.probability_recorder.ok == true' >/dev/null 2>&1; then
+                failures=$((failures+1))
+              fi
+              if ! printf '%s' "$response" | jq -e '.result.completed == true and .result.all_feed_fallback.completed == true' >/dev/null 2>&1; then
+                failures=$((failures+1))
+              fi
+              count="$(printf '%s' "$response" | jq -r '.result.probability_recorder.probabilities_captured // 0' 2>/dev/null || echo 0)"
+              captured_total=$((captured_total+count))
+            fi
+            if [[ "$i" -lt "$((${#categories[@]}-1))" ]]; then sleep 13; fi
+          done
+          echo "New probability captures in this run: $captured_total"
+          echo "Category/recorder failures: $failures"
+          test "$failures" -eq 0
