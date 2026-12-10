@@ -286,8 +286,7 @@ test("history and previous-day results are sorted newest-first while today's fix
   assert.notEqual(end, -1, "feed sorting helper boundary must exist");
   const normalizeDate = value => {
     const s = String(value || "").trim();
-    const iso = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
-    return iso ? iso[1] + "-" + iso[2] + "-" + iso[3] : "";
+    return /^\\d{4}-\\d{2}-\\d{2}$/.test(s) ? s : "";
   };
   const helper = source.slice(start, end);
   const sortFeedRows = new Function("normalizeDate", helper + "; return sortFeedRows;")(normalizeDate);
