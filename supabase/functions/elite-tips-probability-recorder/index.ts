@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const HISTORY_PUBLIC_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "sb_publishable_pJHkwxJZTkhm7CglOTPDwA_MSX_MRg0";
 const db = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false, autoRefreshToken: false } });
 const MODEL_VERSION = "xkp-elite-poisson-v1.0.0";
 const MODEL_NAME = "XKP venue-aware weighted Poisson; pre-kickoff ESPN history only";
@@ -270,7 +271,7 @@ function settleRule(rule:Rule,hs:number,as:number):"WON"|"LOST"|null {
   return won===null?null:won?"WON":"LOST";
 }
 async function fetchHistory(league:string,teams:string[]):Promise<any> {
-  const key=SERVICE_ROLE;
+  const key=HISTORY_PUBLIC_KEY;
   const response=await fetch(SUPABASE_URL+"/functions/v1/engine-team-history",{
     method:"POST",
     headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},
@@ -301,7 +302,7 @@ function findVerifiedResult(history:any,row:any):{home_score:number,away_score:n
 function archiveIdentity(row:any,hash:string) {
   const category=ARCHIVE_PREFIX+clean(row.api_category);
   const matchId="elite_"+hash.slice(0,48);
-  return {category,matchId,id:"elite_reference::"+hash};
+  return {category,match_id:matchId,id:"elite_reference::"+hash};
 }
 async function readActiveRows():Promise<any[]> {
   const out:any[]=[];
@@ -351,7 +352,7 @@ async function writeInputSnapshot(hash:string,capturedAt:string,payload:any) {
 }
 async function insertVersion(identity:any,capturedAt:string,rule:Rule,model:any,probability:number,sourceRow:any) {
   const version={
-    archive_prediction_id:identity.id,category:identity.category,match_id:identity.matchId,
+    archive_prediction_id:identity.id,category:identity.category,match_id:identity.match_id,
     league:clean(sourceRow.league),match_date:normalizeDate(sourceRow.match_date||sourceRow.coupon_date),
     kickoff:parseKickoff(normalizeDate(sourceRow.match_date||sourceRow.coupon_date),sourceRow.match_time)?.toISOString()??null,
     home:clean(sourceRow.home),away:clean(sourceRow.away),selection:clean(sourceRow.selection),
