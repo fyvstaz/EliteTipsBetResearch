@@ -54,4 +54,5 @@ def test_reference_and_engine_sources_remain_separate():
     assert 'if(source==="elite")' in app
     assert 'else if(!day)' in app
     assert 'fetchEngineArchive("list",category' in app
-    assert 'state.source="engine"' in app
+    assert 'data-source="engine"' in (DOCS / "index.html").read_text(encoding="utf-8")
+    assert 'source==="engine"' in app
