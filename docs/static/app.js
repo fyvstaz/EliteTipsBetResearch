@@ -666,6 +666,31 @@ async function loadPredictions(autoRefresh=false){
  }
 }
 function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Refresh feed"}
+async function refreshAllEliteFeeds(){
+ const button=$("syncAllBtn"),category=state.category,day=state.day,source=state.source;
+ if(source!=="elite"){toast("Switch to Reference Feed to sync Elite categories.");return}
+ button.disabled=true;button.textContent="Syncing 18 categories…";$("feedStatus").textContent="Syncing all categories";
+ $("feedHint").hidden=false;$("feedHint").textContent="Refreshing each category's all-feed history and current fixture cache. Existing records are preserved if a category refresh fails.";
+ try{
+  const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{
+   method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
+   body:JSON.stringify({action:"refresh_all"})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"All-category refresh failed");
+  const result=data.result||{},completed=Number(result.completed_categories||0),failed=Number(result.failed_categories||0);
+  if(category===state.category&&day===state.day&&source===state.source)await loadPredictions(false);
+  const summary="Elite category sync · "+completed+"/"+Number(result.total_categories||18)+" completed · "+failed+" failed";
+  $("feedHint").hidden=false;$("feedHint").textContent=summary+(Array.isArray(result.categories)?result.categories.filter(x=>!x.completed).map(x=>x.category+": "+(x.error||"incomplete")).join(" · "):"");
+  $("feedStatus").textContent=failed?"Partially synced":"All categories synced";
+  toast(summary);
+ }catch(error){
+  $("feedStatus").textContent="Sync failed";$("feedHint").hidden=false;$("feedHint").textContent=String(error.message||error);
+  toast(String(error.message||"All-category sync failed"));
+ }finally{
+  button.disabled=false;button.textContent="Sync all 18";
+ }
+}
 async function refreshFeed(showToast=true){
  const button=$("refreshBtn");const category=state.category,day=state.day,source=state.source;
  button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
@@ -704,6 +729,7 @@ document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("
  document.querySelectorAll(".view-btn").forEach(item=>{const active=item.dataset.view===state.view;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active))});
  render();
 }));
+$("syncAllBtn").addEventListener("click",refreshAllEliteFeeds);
 $("refreshBtn").addEventListener("click",()=>{if(state.source==="engine"){loadPredictions(false);toast("Refreshing independent ESPN fixtures and results…")}else refreshFeed()});
 $("predictionList").addEventListener("change",event=>{
  const select=event.target.closest(".odds-capture select[name='market']");if(!select)return;
