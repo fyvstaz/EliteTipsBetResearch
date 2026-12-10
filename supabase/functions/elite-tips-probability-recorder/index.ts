@@ -283,7 +283,7 @@ async function fetchHistory(league:string,teams:string[]):Promise<any> {
   return {...data,aliases};
 }
 function canonicalTeam(history:any,name:string):string {
-  return history.aliases?.get(norm(name))||name;
+  return history?.aliases?.get(norm(name))||name;
 }
 function findVerifiedResult(history:any,row:any):{home_score:number,away_score:number}|null {
   const home=norm(canonicalTeam(history,row.home)),away=norm(canonicalTeam(history,row.away)),date=normalizeDate(row.match_date);
@@ -381,7 +381,8 @@ async function captureOne(row:any,date:string,history:any,existing:any|null) {
   if(!rule)return await insertIneligible(row,date,sourceKeyValue,hash,"Selection market is not supported by the current full-time probability model",false,kickoff);
   if(history?.error)return await insertIneligible(row,date,sourceKeyValue,hash,"ESPN history unavailable: "+String(history.error).slice(0,180),true,kickoff);
   const home=canonicalTeam(history,row.home),away=canonicalTeam(history,row.away);
-  if(!home||!away||!history?.matched_teams?.some((x:any)=>x.requested===row.home&&x.matched)||!history?.matched_teams?.some((x:any)=>x.requested===row.away&&x.matched))
+  const matchedNames=new Set((history?.matched_teams||[]).filter((x:any)=>x?.matched).map((x:any)=>norm(x.requested)));
+  if(!home||!away||!matchedNames.has(norm(row.home))||!matchedNames.has(norm(row.away)))
     return await insertIneligible(row,date,sourceKeyValue,hash,"One or both teams could not be matched to ESPN",true,kickoff);
   const model=calculateModel(history.matches||[],home,away,date,kickoff);
   if(model.error)return await insertIneligible(row,date,sourceKeyValue,hash,model.error,true,kickoff);
