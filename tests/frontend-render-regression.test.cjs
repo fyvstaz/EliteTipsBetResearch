@@ -299,3 +299,11 @@ test("history and previous-day results are sorted newest-first while today's fix
   assert.deepEqual(sortFeedRows(rows,false).map(row=>row.id),["latest-late","latest-early","middle","old"]);
   assert.deepEqual(sortFeedRows(rows,true).map(row=>row.id),["old","middle","latest-early","latest-late"]);
 });
+
+
+test("all-category refresh is available without replacing category-specific feeds", () => {
+  assert.match(source, /async function refreshAllEliteFeeds\(\)/);
+  assert.match(source, /body:JSON\.stringify\(\{action:"refresh_all"\}\)/);
+  assert.match(source, /\$\("syncAllBtn"\)\.addEventListener\("click",refreshAllEliteFeeds\)/);
+  assert.match(source, /const supported=new Set\(\[/);
+});
