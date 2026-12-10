@@ -277,3 +277,26 @@ test("single qualifying pick is explicitly labeled as an incomplete accumulator 
   assert.match(helperSource, /at least two eligible picks qualify/);
   assert.doesNotMatch(helperSource.slice(0, helperSource.indexOf("const oddsLabel=Number.isFinite(total)")), /NOT AVAILABLE/);
 });
+
+
+test("history and previous-day results are sorted newest-first while today's fixtures stay chronological", () => {
+  const start = source.indexOf("function sortFeedRows(rows,currentDay=false){");
+  const end = source.indexOf("function dedupeFeedRows(rows){", start);
+  assert.notEqual(start, -1, "feed sorting helper must exist");
+  assert.notEqual(end, -1, "feed sorting helper boundary must exist");
+  const normalizeDate = value => {
+    const s = String(value || "").trim();
+    const iso = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+    return iso ? iso[1] + "-" + iso[2] + "-" + iso[3] : "";
+  };
+  const helper = source.slice(start, end);
+  const sortFeedRows = new Function("normalizeDate", helper + "; return sortFeedRows;")(normalizeDate);
+  const rows = [
+    {match_date:"2026-12-07",match_time:"18:00",id:"old"},
+    {match_date:"2026-12-09",match_time:"16:00",id:"latest-early"},
+    {match_date:"2026-12-09",match_time:"20:00",id:"latest-late"},
+    {match_date:"2026-12-08",match_time:"12:00",id:"middle"}
+  ];
+  assert.deepEqual(sortFeedRows(rows,false).map(row=>row.id),["latest-late","latest-early","middle","old"]);
+  assert.deepEqual(sortFeedRows(rows,true).map(row=>row.id),["old","middle","latest-early","latest-late"]);
+});
