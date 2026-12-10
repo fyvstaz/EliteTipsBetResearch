@@ -669,20 +669,37 @@ function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Re
 async function refreshAllEliteFeeds(){
  const button=$("syncAllBtn"),category=state.category,day=state.day,source=state.source;
  if(source!=="elite"){toast("Switch to Reference Feed to sync Elite categories.");return}
- button.disabled=true;button.textContent="Syncing 18 categories…";$("feedStatus").textContent="Syncing all categories";
- $("feedHint").hidden=false;$("feedHint").textContent="Refreshing each category's all-feed history and current fixture cache. Existing records are preserved if a category refresh fails.";
+ const categories=["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under","Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP","Daily 50+Odds VIP","All Sports VIP"];
+ button.disabled=true;$("feedStatus").textContent="Syncing all categories";
+ $("feedHint").hidden=false;$("feedHint").textContent="Refreshing 18 categories in safe batches. Each selection is checked for a pre-kickoff model record; existing records are preserved.";
+ let completed=0,captured=0,ineligible=0;const failures=[];
  try{
-  const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{
-   method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
-   body:JSON.stringify({action:"refresh_all"})
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||"All-category refresh failed");
-  const result=data.result||{},completed=Number(result.completed_categories||0),failed=Number(result.failed_categories||0);
+  for(let i=0;i<categories.length;i++){
+   const name=categories[i];button.textContent="Syncing "+(i+1)+"/18…";
+   $("feedStatus").textContent="Syncing "+(i+1)+"/18 · "+name;
+   let response,data={},attempt=0;
+   do{
+    response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{
+     method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},
+     body:JSON.stringify({action:"refresh_category",category:name,day:true})
+    });
+    data=await response.json().catch(()=>({}));
+    if(response.status===429&&attempt<2){attempt++;await new Promise(resolve=>setTimeout(resolve,13000));continue}
+    break;
+   }while(attempt<3);
+   const result=data.result||{},recorder=result.probability_recorder||{};
+   if(result.completed===true&&result.all_feed_fallback?.completed===true&&recorder.ok===true){
+    completed++;captured+=Number(recorder.probabilities_captured||0);ineligible+=Number(recorder.ineligible_records_written||0);
+   }else{
+    failures.push(name+": "+String(data.error||recorder.error||"incomplete refresh/recording"));
+   }
+   $("feedHint").textContent="Completed "+completed+"/18 · "+captured+" new probabilities recorded · "+failures.length+" category errors.";
+   if(i<categories.length-1)await new Promise(resolve=>setTimeout(resolve,13000));
+  }
   if(category===state.category&&day===state.day&&source===state.source)await loadPredictions(false);
-  const summary="Elite category sync · "+completed+"/"+Number(result.total_categories||18)+" completed · "+failed+" failed";
-  $("feedHint").hidden=false;$("feedHint").textContent=summary+(Array.isArray(result.categories)?result.categories.filter(x=>!x.completed).map(x=>x.category+": "+(x.error||"incomplete")).join(" · "):"");
-  $("feedStatus").textContent=failed?"Partially synced":"All categories synced";
+  const summary="Elite sync · "+completed+"/18 categories · "+captured+" new probabilities recorded · "+failures.length+" failed";
+  $("feedHint").hidden=false;$("feedHint").textContent=summary+(failures.length?" · "+failures.join(" · "):"");
+  $("feedStatus").textContent=failures.length?"Partially synced":"All categories synced";
   toast(summary);
  }catch(error){
   $("feedStatus").textContent="Sync failed";$("feedHint").hidden=false;$("feedHint").textContent=String(error.message||error);
