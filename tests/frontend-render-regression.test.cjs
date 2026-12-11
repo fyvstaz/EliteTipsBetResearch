@@ -455,6 +455,6 @@ test("accumulator buttons are visible on all fixtures and only enable for future
   assert.match(source, /"\+ Add to Slip"/);
   assert.match(source, /"Upcoming fixtures only"/);
   assert.match(source, /"Odds unavailable"/);
-  assert.match(source, /upcoming=isFutureFixture\(row,lagosToday\(\),matchDate\)/);
+  assert.match(source, /state\.day&&!state\.resultsOnly&&row\.result_status==="pending"/);
   assert.match(source, /return '<button type="button" class="slip-add-btn/);
 });
