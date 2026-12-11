@@ -436,3 +436,14 @@ test("accumulator cushion guidance highlights Double Chance and Over 1.5 without
   assert.match(source, /HIGH-VARIANCE AWAY WIN/);
   assert.match(source, /Cushion discipline: favour Double Chance 1X\/X2 and Over 1\.5 Goals/);
 });
+
+
+test("accumulator DOM identifiers do not expose backend match IDs", () => {
+  const start = source.indexOf("function slipKey(row){");
+  const end = source.indexOf("function slipEligible(row){", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const keySource = source.slice(start, end);
+  assert.doesNotMatch(keySource, /row\.match_id/);
+  assert.match(keySource, /normalizeTeam\(row\.home\)/);
+});
