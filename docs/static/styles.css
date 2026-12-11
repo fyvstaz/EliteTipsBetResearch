@@ -451,3 +451,44 @@ body.engine-source .search-box{
  body.engine-source .mode-btn{font-size:8px;padding:7px 3px}
  body.engine-source .view-btn{font-size:8px;padding:7px 5px}
 }
+
+
+/* Keep period navigation on its own full-width row so the three tabs cannot
+   be squeezed out by the source/model/layout/search toolbar columns. */
+.period-switch-row{
+  display:flex;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  margin-top:9px;
+  padding:5px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:var(--panel);
+}
+.period-switch-row .mode-switch{
+  display:flex;
+  width:100%;
+  min-width:0;
+  flex-wrap:nowrap;
+  gap:5px;
+}
+.period-switch-row .mode-btn{
+  flex:1 1 0;
+  min-width:0;
+  padding:10px 12px;
+  color:var(--text);
+  white-space:normal;
+  text-align:center;
+  font-size:12px;
+}
+.period-switch-row .mode-btn.active{
+  background:#e7b34d;
+  color:#142033;
+  box-shadow:0 2px 8px #e7b34d35;
+}
+@media(max-width:700px){
+  .period-switch-row{margin-top:8px;padding:4px}
+  .period-switch-row .mode-switch{gap:3px}
+  .period-switch-row .mode-btn{padding:10px 4px;font-size:10px;line-height:1.25}
+}
