@@ -601,3 +601,29 @@ body.engine-source .search-box{
  .prediction-list.view-list .slip-add-btn{min-width:0;min-height:32px;margin:0;padding:6px 8px;font-size:9px}
  .prediction-list.view-list .list-price-gate{display:none}
 }
+
+
+/* Reclaim vertical space around the table while List View is active. */
+body.list-density .page-heading{padding:14px 0 10px}
+body.list-density .page-heading h1{font-size:24px;margin:5px 0 3px}
+body.list-density .page-heading p{display:none}
+body.list-density .updated-label{margin-bottom:3px}
+body.list-density .toolbar{padding:7px;gap:6px}
+body.list-density .period-switch-row{margin-top:5px;padding:3px}
+body.list-density .period-switch-row .mode-btn{padding:6px 8px;font-size:10px}
+body.list-density .stats-row{gap:6px;margin:8px 0 12px}
+body.list-density .stat-card{padding:7px 10px}
+body.list-density .stat-card>span{font-size:8px}
+body.list-density .stat-card strong{font-size:18px;margin:2px 0}
+body.list-density .stat-card small{font-size:8px}
+body.list-density .section-head{margin-bottom:6px}
+body.list-density .section-head h2{font-size:14px;margin-bottom:0}
+body.list-density .section-head p{display:none}
+body.list-density .prediction-list.view-list{gap:2px}
+@media(min-width:1101px){
+ body.list-density .prediction-list.view-list .prediction-list-row{min-height:40px;padding:3px 8px}
+}
+@media(max-width:700px){
+ body.list-density .page-heading{padding:16px 0 10px}
+ body.list-density .stats-row{margin:7px 0 10px}
+}
