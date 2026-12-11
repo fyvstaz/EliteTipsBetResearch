@@ -226,6 +226,18 @@ async function fetchRows(filters){
  }
  return rows
 }
+const MAX_HISTORY_TEAMS_PER_REQUEST=30;
+function buildHistoryLookupBatches(groups){
+ return [...groups.entries()].flatMap(([league,teamSet])=>{
+  const names=[...new Set([...teamSet].map(name=>String(name??"").trim()).filter(Boolean))];
+  if(names.length<2)return [];
+  const batchCount=Math.ceil(names.length/MAX_HISTORY_TEAMS_PER_REQUEST);
+  const batchSize=Math.ceil(names.length/batchCount);
+  const batches=[];
+  for(let i=0;i<names.length;i+=batchSize)batches.push({league,teams:names.slice(i,i+batchSize)});
+  return batches;
+ });
+}
 async function fetchEngineHistory(league,teams){
  const response=await fetch(SUPABASE_URL+"/functions/v1/engine-team-history",{
   method:"POST",
@@ -598,8 +610,8 @@ async function loadPredictions(autoRefresh=false){
    const candidates=(fixturesData.fixtures||[]).filter(r=>r.state==="pre"&&!r.completed&&r.home&&r.away);
    const groups=new Map();
    for(const r of candidates){const league=String(r.league||"").trim();if(!groups.has(league))groups.set(league,new Set());groups.get(league).add(String(r.home));groups.get(league).add(String(r.away));}
-   const lookups=await Promise.all([...groups.entries()].map(async([league,teams])=>{
-    try{return await fetchEngineHistory(league,[...teams])}
+   const lookups=await Promise.all(buildHistoryLookupBatches(groups).map(async({league,teams})=>{
+    try{return await fetchEngineHistory(league,teams)}
     catch(error){return {league,matches:[],error:error.message,matched_teams:[]}}
    }));
    const history=[],seenHistory=new Set();let lookupErrors=0,matchedTeamCount=0;
