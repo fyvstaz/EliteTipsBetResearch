@@ -547,3 +547,12 @@ body.engine-source .search-box{
  .slip-panel{max-height:68vh;padding:12px}
  .canonical-pick-line{font-size:11px}
 }
+
+
+/* Ensure slip controls remain visible in all three prediction layouts. */
+.slip-add-btn{display:inline-flex!important;align-items:center;justify-content:center;min-width:142px;width:auto;max-width:100%;margin-top:12px;position:relative;z-index:1;white-space:normal}
+.prediction-list.view-list .slip-add-btn{grid-column:1/-1;justify-self:start}
+.prediction-list.view-card .slip-add-btn,.prediction-list.view-detail .slip-add-btn{justify-self:start}
+.slip-add-btn:not(:disabled){background:#f0c35d!important;color:#172b40!important;border:1px solid #b98525!important}
+.slip-add-btn.in-slip{background:#d8f3e5!important;color:#145b37!important;border-color:#68b78b!important}
+.slip-add-btn:disabled{background:#e9eef2!important;color:#536779!important;border-color:#bdcbd5!important;opacity:1}
