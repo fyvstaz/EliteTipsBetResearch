@@ -210,6 +210,7 @@ function renderDetail(row,index){const oddsNumber=Number(row.fair_odds??row.odds
 function activeProfileLabel(){return ({standard:"Standard Engine","elite-low-risk":"Validated Low Risk — Double Chance (30/32 settled sample)","balanced-value":"Balanced Value","higher-odds":"Higher Odds · Quote Required"})[state.modelProfile]||"Standard Engine"}
 function updateModelProfileUI(){const wrap=$("modelProfileWrap");if(wrap)wrap.hidden=state.source!=="engine";document.body.classList.toggle("engine-source",state.source==="engine");const select=$("modelProfileSelect");if(select)select.value=state.modelProfile}
 function render(){
+ document.body.classList.toggle("list-density",state.view==="list");
  renderSlipTray();
  const query=$("searchInput").value.trim().toLowerCase();
  const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name,row.display_date,row.match_date,row.coupon_date,row.result_label].some(v=>String(v??"").toLowerCase().includes(query)));
