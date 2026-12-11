@@ -1,4 +1,4 @@
-// Production build 20261211-11 · engine-only categories and visible model fair odds
+// Production build 20261211-12 · engine-only categories and visible model fair odds
 // Production build 20261209-73 · stricter VIP and quality-gated accumulators
 // Production build 20261207-61 · durable daily-date ingestion, History, and previous-day results
 // Production build 20261207-50
@@ -37,8 +37,7 @@ function renderCategoryNavigation(){
  nav.innerHTML=visible.map(item=>'<button type="button" class="nav-item'+(item.label===state.category?' active':'')+'" data-category="'+escapeHtml(item.label)+'" aria-current="'+(item.label===state.category?'page':'false')+'"><span class="nav-dot"></span><span>'+escapeHtml(item.label)+'</span></button>').join("");
 }
 function categoryConfig(label){return CATEGORY_REGISTRY.find(item=>item.label===label)||null;}
-function oddsText{const value=Number(row.fair_odds??row.odds);return Number.isFinite(value)&&value>1?value.toFixed(3):"—";}
-function oddsLabel{return row.model||row.fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"ODDS";}
+
 
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}
