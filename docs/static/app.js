@@ -161,17 +161,18 @@ function slipButton(row){
 function renderSlipTray(){
  const tray=$("accumulatorTray");if(!tray)return;
  const legs=state.slip,total=legs.reduce((product,leg)=>product*leg.odds,1);
- $("slipToggle").textContent="Accumulator Slip ("+legs.length+" "+(legs.length===1?"Leg":"Legs")+")";
+ $("slipToggle").textContent="View Bet Slip ("+legs.length+" "+(legs.length===1?"selection":"selections")+")";
  $("slipPanel").hidden=!state.slipOpen;$("slipToggle").setAttribute("aria-expanded",String(state.slipOpen));
  $("slipTotal").textContent=legs.length?("~"+total.toFixed(2)+"x"):"—";
  $("slipLegs").innerHTML=legs.length?legs.map((leg,index)=>'<li class="slip-leg"><div class="slip-leg-copy"><strong>'+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+'</strong><span>'+escapeHtml(leg.market)+'</span><small>@ '+leg.odds.toFixed(3)+' · '+escapeHtml(leg.oddsLabel)+'</small></div><button type="button" class="slip-remove-btn" data-slip-remove="'+escapeHtml(leg.key)+'" aria-label="Remove '+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+' from slip">Remove</button></li>').join(""):'<li class="slip-empty">No selections added yet. Add eligible upcoming picks from the fixture cards.</li>';
  $("copySlipBtn").disabled=!legs.length;$("clearSlipBtn").disabled=!legs.length;
+ $("clearSlipBtn").textContent="Delete All";
 }
 function addSlipLeg(row){
- const key=slipKey(row);if(state.slip.some(leg=>leg.key===key)){state.slipOpen=true;renderSlipTray();return}
+ const key=slipKey(row);if(state.slip.some(leg=>leg.key===key)){renderSlipTray();toast("This selection is already in the slip.");return}
  const odds=predictionOdds(row);if(!slipEligible(row)||odds===null){toast("Only eligible upcoming selections with displayed decimal odds can be added.");return}
  state.slip.push({key,home:String(row.home||"Home team"),away:String(row.away||"Away team"),market:String(row.selection||"Selection unavailable"),odds,oddsLabel:predictionOddsLabel(row)});
- state.slipOpen=true;render();toast("Added to accumulator slip.");
+ state.slipOpen=false;render();toast("Selection added. Continue adding picks; open View Bet Slip when ready.");
 }
 async function copySlipSelections(){
  if(!state.slip.length)return;
@@ -880,7 +881,7 @@ $("predictionList").addEventListener("click",event=>{
 $("slipToggle").addEventListener("click",()=>{state.slipOpen=!state.slipOpen;renderSlipTray()});
 $("slipLegs").addEventListener("click",event=>{
  const button=event.target.closest("[data-slip-remove]");if(!button)return;
- state.slip=state.slip.filter(leg=>leg.key!==button.dataset.slipRemove);render();toast("Selection removed from slip.");
+ state.slip=state.slip.filter(leg=>leg.key!==button.dataset.slipRemove);state.slipOpen=true;render();toast("Selection removed from slip.");
 });
 $("copySlipBtn").addEventListener("click",copySlipSelections);
 $("clearSlipBtn").addEventListener("click",()=>{state.slip=[];render();toast("Accumulator slip cleared.")});
