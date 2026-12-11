@@ -142,8 +142,7 @@ function slipKey(row){
  return String(row.match_id||[normalizeTeam(row.home),normalizeTeam(row.away),normalizeDate(row.match_date||row.display_date||row.coupon_date)].join("|"))+"::"+normalizeTeam(row.selection);
 }
 function slipEligible(row){
- return state.day&&!state.resultsOnly&&state.source!=="elite" ? row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null :
-  state.day&&!state.resultsOnly&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
+ return state.day&&!state.resultsOnly&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
 }
 function isCushionMarket(row){
  const market=String(row.selection||"").toLowerCase();
@@ -162,7 +161,7 @@ function renderSlipTray(){
  const tray=$("accumulatorTray");if(!tray)return;
  const legs=state.slip,total=legs.reduce((product,leg)=>product*leg.odds,1);
  $("slipToggle").textContent="Accumulator Slip ("+legs.length+" "+(legs.length===1?"Leg":"Legs")+")";
- $("slipPanel").hidden=!state.slipOpen;
+ $("slipPanel").hidden=!state.slipOpen;$("slipToggle").setAttribute("aria-expanded",String(state.slipOpen));
  $("slipTotal").textContent=legs.length?("~"+total.toFixed(2)+"x"):"—";
  $("slipLegs").innerHTML=legs.length?legs.map((leg,index)=>'<li class="slip-leg"><div class="slip-leg-copy"><strong>'+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+'</strong><span>'+escapeHtml(leg.market)+'</span><small>@ '+leg.odds.toFixed(3)+' · '+escapeHtml(leg.oddsLabel)+'</small></div><button type="button" class="slip-remove-btn" data-slip-remove="'+escapeHtml(leg.key)+'" aria-label="Remove '+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+' from slip">Remove</button></li>').join(""):'<li class="slip-empty">No selections added yet. Add eligible upcoming picks from the fixture cards.</li>';
  $("copySlipBtn").disabled=!legs.length;$("clearSlipBtn").disabled=!legs.length;
