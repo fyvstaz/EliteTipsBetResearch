@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#bfe7ff">
   <title>Prediction Research Platform</title>
-  <link rel="stylesheet" href="static/styles.css?v=20261211-17">
+  <link rel="stylesheet" href="static/styles.css?v=20261211-18">
 </head>
 <body>
   <div class="app-shell">
@@ -39,11 +39,6 @@
         <div class="source-switch" role="group" aria-label="Prediction source"><button class="source-btn active" data-source="elite" aria-pressed="true">Reference Feed</button><button class="source-btn" data-source="engine" aria-pressed="false">Our Engine</button></div>
         <div class="model-profile-control" id="modelProfileWrap" hidden><label for="modelProfileSelect">Prediction model</label><select id="modelProfileSelect"><option value="standard">Standard</option><option value="elite-low-risk">Low Risk — Double Chance</option><option value="balanced-value">Balanced Value</option><option value="higher-odds">Higher Odds</option></select></div>
         <div class="toolbar-controls">
-          <div class="mode-switch" role="group" aria-label="Prediction period">
-            <button class="mode-btn active" data-day="true" aria-pressed="true">Today's tips</button>
-            <button class="mode-btn" data-day="false" aria-pressed="false">History</button>
-            <button class="mode-btn" data-day="false" data-results-only="true" aria-pressed="false">Previous Day Results</button>
-          </div>
           <div class="view-switch" role="group" aria-label="Choose prediction layout">
             <button class="view-btn" data-view="card" aria-pressed="false">▦ Card</button>
             <button class="view-btn active" data-view="list" aria-pressed="true">☷ List</button>
@@ -52,6 +47,13 @@
         </div>
         <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search teams, league or selection"></label>
       </section>
+      <nav class="period-switch-row" aria-label="Prediction period">
+        <div class="mode-switch" role="group" aria-label="Choose prediction period">
+          <button class="mode-btn active" data-day="true" aria-pressed="true">Today's tips</button>
+          <button class="mode-btn" data-day="false" aria-pressed="false">History</button>
+          <button class="mode-btn" data-day="false" data-results-only="true" aria-pressed="false">Previous Day Results</button>
+        </div>
+      </nav>
 
       <section class="stats-row">
         <div class="stat-card"><span>AVAILABLE PICKS</span><strong id="pickCount">—</strong><small>In selected category</small></div>
@@ -74,7 +76,7 @@
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="static/categories.js?v=20261211-17" defer></script>
-  <script src="static/app.js?v=20261211-17" defer></script>
+  <script src="static/categories.js?v=20261211-18" defer></script>
+  <script src="static/app.js?v=20261211-18" defer></script>
 </body>
 </html>
