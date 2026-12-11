@@ -351,3 +351,22 @@ test("Our Engine desktop toolbar overrides its source-specific layout without hi
   assert.match(css, /body\.engine-source \.mode-btn\{flex:1 1 0;min-width:0;padding:8px 5px;font-size:10px;white-space:nowrap/);
   assert.match(css, /body\.engine-source \.search-box\{width:100%;min-width:0;max-width:none/);
 });
+
+
+test("engine history requests are chunked within the ESPN 2–30 team limit", () => {
+  const start = source.indexOf("const MAX_HISTORY_TEAMS_PER_REQUEST=30;");
+  const end = source.indexOf("async function fetchEngineHistory", start);
+  assert.notEqual(start, -1, "history request limit must be explicit");
+  assert.notEqual(end, -1, "history batching helper boundary must exist");
+  const helper = new Function(source.slice(start, end) + "; return buildHistoryLookupBatches;")();
+  const names = Array.from({length: 31}, (_, i) => "Team " + i);
+  const batches = helper(new Map([
+    ["England Premier League", new Set(names)],
+    ["Incomplete group", new Set(["Only team"])],
+    ["Two-team group", new Set(["Home", "Away"])]
+  ]));
+  assert.deepEqual(batches.map(batch => batch.teams.length), [16, 15, 2]);
+  assert.ok(batches.every(batch => batch.teams.length >= 2 && batch.teams.length <= 30));
+  assert.deepEqual(batches.flatMap(batch => batch.teams).sort(), [...names, "Home", "Away"].sort());
+  assert.ok(batches.every(batch => batch.league !== "Incomplete group"));
+});
