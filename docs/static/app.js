@@ -737,9 +737,9 @@ async function refreshFeed(showToast=true){
   await loadPredictions(false);
   let settlementSummary="";
   try{
-   const settlementResponse=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-results-resolver",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"resolve",category:category})});
+   const settlementResponse=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-results-resolver",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"resolve",category:"ALL FOOTBALL"})});
    const settlementData=await settlementResponse.json().catch(()=>({}));
-   if(settlementResponse.ok&&settlementData.result){const r=settlementData.result;settlementSummary=" · results resolved "+Number(r.settled||0)+" (W "+Number(r.won||0)+" / L "+Number(r.lost||0)+")";if(Number(r.settled||0)>0)await loadPredictions(false);}
+   if(settlementResponse.ok&&settlementData.result){const r=settlementData.result;settlementSummary=" · football results resolved "+Number(r.settled||0)+" (W "+Number(r.won||0)+" / L "+Number(r.lost||0)+")";if(Number(r.settled||0)>0)await loadPredictions(false);}
    else settlementSummary=" · results resolver unavailable"+(settlementData.error?": "+String(settlementData.error):"");
   }catch(settlementError){settlementSummary=" · results resolver unavailable";}
   if(showToast)toast("Elite feed refreshed · "+(data.result.records||0)+" daily records · "+(data.result.all_feed_fallback?.records||0)+" all-feed records checked"+settlementSummary);
