@@ -737,7 +737,7 @@ async function refreshFeed(showToast=true){
   await loadPredictions(false);
   let settlementSummary="";
   try{
-   const settlementResponse=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-results-resolver",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"resolve"})});
+   const settlementResponse=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-results-resolver",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({action:"resolve",category:category})});
    const settlementData=await settlementResponse.json().catch(()=>({}));
    if(settlementResponse.ok&&settlementData.result){const r=settlementData.result;settlementSummary=" · results resolved "+Number(r.settled||0)+" (W "+Number(r.won||0)+" / L "+Number(r.lost||0)+")";if(Number(r.settled||0)>0)await loadPredictions(false);}
    else settlementSummary=" · results resolver unavailable"+(settlementData.error?": "+String(settlementData.error):"");
