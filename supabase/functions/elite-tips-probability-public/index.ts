@@ -11,11 +11,9 @@ Deno.serve(async(req:Request)=>{
  try{
   const body=await req.json().catch(()=>({}));
   const category=String(body?.category||"").trim();
-  // Whitelist supported Elite categories and expose match-level scores only.
-  if(!["Fixed VIP","Football VIP"].includes(category))return reply({error:"Unsupported public probability category"},400);
-  const archiveCategories=category==="Fixed VIP"
-   ?["ELITE_REFERENCE|Fixed VIP"]
-   :["ELITE_REFERENCE|Football VIP","Football VIP"];
+  const allowedCategories=["Low Risk Tips","Football","Football VIP","Fixed VIP","Daily 10+ Odds","Daily 50+Odds VIP","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Elite VIP","All Sports VIP","HT-FT VIP","Single Game","Balanced Value","Higher Odds"];
+  if(!allowedCategories.includes(category))return reply({error:"Unsupported public probability category"},400);
+  const archiveCategories=["ELITE_REFERENCE|"+category,category];
   const {data:archives,error}=await db.from("engine_prediction_archive")
    .select("id,category,match_id,match_date,league,home,away,selection,probability,confidence_percent,fair_odds,model,history_source,status,created_at,updated_at")
    .in("category",archiveCategories).not("probability","is",null)
