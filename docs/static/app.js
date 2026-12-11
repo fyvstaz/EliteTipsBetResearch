@@ -139,7 +139,8 @@ function canonicalPredictionLine(row){
  return home+" vs "+away+" - "+market+" @ "+(odds===null?"Odds unavailable":odds.toFixed(3));
 }
 function slipKey(row){
- return [normalizeTeam(row.home),normalizeTeam(row.away),normalizeDate(row.match_date||row.display_date||row.coupon_date),normalizeTeam(row.selection)].join("|");
+ const clean=value=>String(value??"").normalize("NFKC").trim().toLowerCase().replace(/\\s+/g," ");
+ return [clean(row.home),clean(row.away),String(row.match_date||row.display_date||row.coupon_date||"").slice(0,10),clean(row.selection)].join("|");
 }
 function slipEligible(row){
  const matchDate=fixtureFeedDate(row),upcoming=isFutureFixture(row,lagosToday(),matchDate);
