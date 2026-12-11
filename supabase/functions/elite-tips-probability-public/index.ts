@@ -11,12 +11,14 @@ Deno.serve(async(req:Request)=>{
  try{
   const body=await req.json().catch(()=>({}));
   const category=String(body?.category||"").trim();
-  // The public endpoint is deliberately limited to Fixed VIP. It exposes only
-  // match-level probability summaries, never source snapshots or model inputs.
-  if(category!=="Fixed VIP")return reply({error:"Unsupported public probability category"},400);
+  // Whitelist supported Elite categories and expose match-level scores only.
+  if(!["Fixed VIP","Football VIP"].includes(category))return reply({error:"Unsupported public probability category"},400);
+  const archiveCategories=category==="Fixed VIP"
+   ?["ELITE_REFERENCE|Fixed VIP"]
+   :["ELITE_REFERENCE|Football VIP","Football VIP"];
   const {data:archives,error}=await db.from("engine_prediction_archive")
    .select("id,category,match_id,match_date,league,home,away,selection,probability,confidence_percent,fair_odds,model,history_source,status,created_at,updated_at")
-   .eq("category","ELITE_REFERENCE|Fixed VIP").not("probability","is",null)
+   .in("category",archiveCategories).not("probability","is",null)
    .order("match_date",{ascending:false}).limit(1000);
   if(error)throw error;
   const rows=archives||[],ids=rows.map((row:any)=>row.id),versions:any[]=[];
