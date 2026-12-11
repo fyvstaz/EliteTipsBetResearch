@@ -446,7 +446,7 @@ test("accumulator DOM identifiers do not expose backend match IDs", () => {
   assert.notEqual(end, -1);
   const keySource = source.slice(start, end);
   assert.doesNotMatch(keySource, /row\.match_id/);
-  assert.match(keySource, /normalizeTeam\(row\.home\)/);
+  assert.match(keySource, /clean\(row\.home\)/);
 });
 
 
