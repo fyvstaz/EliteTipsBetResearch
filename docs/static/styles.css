@@ -387,3 +387,41 @@ body.engine-source .search-box{
   body.engine-source .search-box{max-width:none;min-height:38px}
   body.engine-source .stats-row{margin-top:10px}
 }
+
+
+/* Desktop/laptop toolbar: keep source, model, period, layout and search controls
+   on one balanced row. The search box deliberately yields width before tabs do. */
+@media(min-width:1101px){
+ .main{padding-left:20px;padding-right:20px}
+ .sidebar{width:220px}
+ .main{margin-left:220px}
+ .toolbar{
+  display:grid;
+  grid-template-columns:175px minmax(150px,175px) minmax(0,1fr) 155px;
+  align-items:center;
+  gap:8px;
+ }
+ .source-switch{width:100%;justify-content:center;gap:2px;padding:3px}
+ .source-btn{flex:1 1 0;min-width:0;padding:8px 5px;font-size:10px;white-space:nowrap}
+ .model-profile-control{width:100%;min-width:0;gap:4px;padding:7px 8px;font-size:10px}
+ .model-profile-control label{display:none}
+ .model-profile-control select{width:100%;min-width:0;max-width:none;font-size:10px}
+ .toolbar-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;min-width:0;width:100%}
+ .mode-switch{display:flex;flex-wrap:nowrap;min-width:0;gap:2px}
+ .mode-btn{flex:1 1 0;min-width:0;padding:8px 5px;font-size:10px;white-space:nowrap}
+ .view-switch{display:flex;flex:none;gap:2px;padding:3px}
+ .view-btn{padding:8px 8px;font-size:10px;white-space:nowrap}
+ .search-box{width:100%;min-width:0;max-width:none;height:38px;padding:0 8px;gap:5px}
+ .search-box input{min-width:0;font-size:10px}
+}
+@media(min-width:1101px) and (max-width:1350px){
+ .toolbar{grid-template-columns:165px minmax(140px,160px) minmax(0,1fr) 140px;gap:6px;padding:10px}
+ .mode-btn{padding:7px 4px;font-size:9px}
+ .view-btn{padding:7px 7px;font-size:9px}
+ .search-box{font-size:10px}
+}
+@media(min-width:1101px) and (max-width:1190px){
+ .toolbar{grid-template-columns:150px minmax(125px,145px) minmax(0,1fr) 125px}
+ .mode-btn{font-size:8px;padding:7px 3px}
+ .view-btn{font-size:8px;padding:7px 5px}
+}
