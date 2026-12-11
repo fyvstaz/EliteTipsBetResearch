@@ -212,7 +212,7 @@ function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row
 async function fetchRows(filters){
  let rows=[],offset=0;
  for(let page=0;page<20;page++){
-  const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",offset:String(offset),order:"match_date.asc"});
+  const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",offset:String(offset),order:"match_date.asc,id.asc"});
   Object.entries(filters).forEach(([k,v])=>params.set(k,v));
   const url=SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?"+params.toString();
   const response=await fetch(url,{headers:apiHeaders()});
@@ -570,17 +570,28 @@ async function loadPredictions(autoRefresh=false){
  try{
   let data;
   if(source==="elite"){
-   const [dailyRows,allFeedRows]=day?await Promise.all([
-    fetchRows({api_category:"eq."+feedCategory,api_day:"eq.true"}),
-    fetchRows({api_category:"eq."+feedCategory,api_day:"eq.false"})
-   ]):[[],await fetchRows({})];
+   let dailyRows=[],allFeedRows=[],categoryRows=[];
+   if(day){
+    [dailyRows,allFeedRows]=await Promise.all([
+     fetchRows({api_category:"eq."+feedCategory,api_day:"eq.true"}),
+     fetchRows({api_category:"eq."+feedCategory,api_day:"eq.false"})
+    ]);
+   }else{
+    // Keep the full feed for cross-category verified-score matching, but load
+    // the selected category independently so history pagination cannot be
+    // crowded out by other categories or unstable same-date ordering.
+    [allFeedRows,categoryRows]=await Promise.all([
+     fetchRows({}),
+     fetchRows({api_category:"eq."+feedCategory})
+    ]);
+   }
    const today=lagosToday();
    // The daily endpoint can lag behind the all-feed endpoint. Check both
    // scopes, but only admit exact Lagos-today, future, pending fixtures from
    // the same category. Never substitute another category or Our Engine picks.
    const dailyScoped=dailyRows.filter(row=>String(row.api_category||"").trim()===feedCategory&&row.api_day===true);
    const fallbackScoped=day?allFeedRows.filter(row=>String(row.api_category||"").trim()===feedCategory&&row.api_day===false):[];
-   const scoped=day?[...dailyScoped,...fallbackScoped]:allFeedRows.filter(row=>String(row.api_category||"").trim()===feedCategory);
+   const scoped=day?[...dailyScoped,...fallbackScoped]:categoryRows.filter(row=>String(row.api_category||"").trim()===feedCategory);
    const selected=scoped.filter(row=>{
     if(day&&row.is_stale)return false;
     const matchDate=fixtureFeedDate(row,today);
