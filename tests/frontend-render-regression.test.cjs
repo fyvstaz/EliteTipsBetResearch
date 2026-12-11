@@ -373,8 +373,8 @@ test("engine history requests are chunked within the ESPN 2–30 team limit", ()
 
 
 test("bookmaker price timestamps are server-authoritative, not browser-supplied", () => {
-  assert.match(archiveSource, /now=Date\\.now\\(\\),rows=\\[\\]/);
-  assert.match(archiveSource, /priceTs=now/);
-  assert.match(archiveSource, /price_timestamp:new Date\\(priceTs\\)\\.toISOString\\(\\)/);
-  assert.doesNotMatch(archiveSource, /priceTs=Date\\.parse\\(String\\(s\\.price_timestamp/);
+  assert.ok(archiveSource.includes("now=Date.now(),rows=[]"));
+  assert.ok(archiveSource.includes("priceTs=now"));
+  assert.ok(archiveSource.includes("price_timestamp:new Date(priceTs).toISOString()"));
+  assert.ok(!archiveSource.includes("priceTs=Date.parse(String(s.price_timestamp"));
 });
