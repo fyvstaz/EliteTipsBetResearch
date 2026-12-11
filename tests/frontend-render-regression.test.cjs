@@ -94,13 +94,14 @@ test("historical score lookup widens date matching only when the one-day match m
   assert.ok(source.includes('const closest=candidates.filter(x=>Math.abs(Date.parse(x.date+"T00:00:00Z")-base)===nearest);'));
 });
 
-test("accumulator summary displays combined model fair odds, not bookmaker odds", () => {
+test("accumulator summary displays combined model probability only, without fair-odds figures", () => {
   const renderers = makeRenderers("list");
   const output = renderers.renderCouponSummary(fixture, 7);
-  assert.match(output, /COMBINED MODEL FAIR ODDS/);
-  assert.match(output, /10\.500×/);
+  assert.match(output, /Combined model probability: 8\.00%/);
   assert.match(output, /NOT bookmaker odds/);
   assert.match(output, /7 legs/);
+  assert.doesNotMatch(output, /COMBINED MODEL FAIR ODDS/);
+  assert.doesNotMatch(output, /10\.500×/);
 });
 
 test("quality accumulator chooses highest-probability diversified legs and enforces target odds", () => {
