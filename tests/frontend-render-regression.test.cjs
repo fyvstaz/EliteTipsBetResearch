@@ -389,3 +389,18 @@ test("Reference Feed history and previous-day queries are category-scoped and st
   assert.match(source, /state\.resultsOnly\?matchDate===previousCalendarDate\(today\):\(matchDate!==""&&matchDate<today\)/);
   assert.match(source, /if\(day&&row\.is_stale\)return false/);
 });
+
+
+test("Reference Feed period tabs have a dedicated full-width row outside the crowded toolbar", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
+  const rowStart = html.indexOf('<nav class="period-switch-row"');
+  const toolbarEnd = html.indexOf("</section>", html.indexOf('<section class="toolbar">'));
+  assert.ok(rowStart > toolbarEnd, "period tabs must sit outside the source/model/search toolbar");
+  const periodMarkup = html.slice(rowStart, html.indexOf("</nav>", rowStart));
+  assert.match(periodMarkup, /data-day="true"[^>]*>Today's tips/);
+  assert.match(periodMarkup, /data-day="false"[^>]*>History/);
+  assert.match(periodMarkup, /data-results-only="true"[^>]*>Previous Day Results/);
+  const css = fs.readFileSync(path.join(__dirname, "..", "docs", "static", "styles.css"), "utf8");
+  assert.match(css, /\.period-switch-row\{[\s\S]*?width:100%/);
+  assert.match(css, /\.period-switch-row \.mode-btn\{[\s\S]*?flex:1 1 0/);
+});
