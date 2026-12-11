@@ -431,8 +431,8 @@ test("accumulator copy output is clean plain text without odds or internal ident
 
 test("accumulator cushion guidance highlights Double Chance and Over 1.5 without changing model selections", () => {
   assert.match(source, /function isCushionMarket\(row\)/);
-  assert.match(source, /Double\\s\*Chance/);
-  assert.match(source, /over\\s\*1\\.5/);
+  assert.ok(source.includes("double\\s*chance"));
+  assert.ok(source.includes("over\\s*1\\.5"));
   assert.match(source, /HIGH-VARIANCE AWAY WIN/);
   assert.match(source, /Cushion discipline: favour Double Chance 1X\/X2 and Over 1\.5 Goals/);
 });
