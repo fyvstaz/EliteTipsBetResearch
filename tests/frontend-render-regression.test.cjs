@@ -302,9 +302,11 @@ test("history and previous-day results are sorted newest-first while today's fix
 });
 
 
-test("Football VIP also joins and renders its probability scores", () => {
-  assert.match(source, /!\["Fixed VIP","Football VIP"\]\.includes\(state\.category\)/);
-  assert.match(source, /\["Fixed VIP","Football VIP"\]\.includes\(feedCategory\)/);
+test("all Elite categories retrieve linked probability records without category substitution", () => {
+  assert.match(source, /const probabilityRows=await fetchEliteProbabilityScores\(feedCategory\)/);
+  assert.match(source, /const scoreMap=new Map\(probabilityRows\.map\(row=>\[probabilityMatchKey\(row\),row\]\)\)/);
+  assert.match(source, /probabilityMatchKey\(row\)/);
+  assert.match(source, /MODEL PROBABILITY NOT RECORDED/);
 });
 
 test("Fixed VIP renders linked probability scores and never fabricates missing estimates", () => {
