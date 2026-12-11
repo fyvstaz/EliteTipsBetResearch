@@ -301,6 +301,11 @@ test("history and previous-day results are sorted newest-first while today's fix
 });
 
 
+test("Football VIP also joins and renders its probability scores", () => {
+  assert.match(source, /!\["Fixed VIP","Football VIP"\]\.includes\(state\.category\)/);
+  assert.match(source, /\["Fixed VIP","Football VIP"\]\.includes\(feedCategory\)/);
+});
+
 test("Fixed VIP renders linked probability scores and never fabricates missing estimates", () => {
   assert.match(source, /function renderProbabilityScore\(row\)/);
   assert.match(source, /MODEL PROBABILITY NOT RECORDED/);
