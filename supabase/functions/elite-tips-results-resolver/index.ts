@@ -6,10 +6,13 @@ const PENDING="https://bettingtips-api.azurewebsites.net/Media/MatchStatus/dca7a
 const WON="https://bettingtips-api.azurewebsites.net/Media/MatchStatus/e3190eb4-3e86-4e9f-aac4-1c5825076a24.png";
 const LOST="https://bettingtips-api.azurewebsites.net/Media/MatchStatus/4db424f1-8999-4ef7-b67c-1ab77e1477da.png";
 const ORIGIN="https://fyvstaz.github.io";
+const LEAGUE_SLUGS:Record<string,string[]>={"turkey league":["tur.1"],"england premier league":["eng.1"],"italy league":["ita.1"],"spain league":["esp.1"],"germany league":["ger.1"],"france league":["fra.1"],"portugal league":["por.1"],"netherlands league":["ned.1"],"scotland league":["sco.1"],"denmark league":["den.1"],"switzerland league":["sui.1"],"belgium league":["bel.1"],"greece league":["gre.1"],"champions league":["uefa.champions"],"uefa league":["uefa.europa","uefa.europa.conf"],"uefa nationel":["uefa.nations"],"germany cup":["ger.dfb_pokal"],"england efl cup":["eng.league_cup"],"england league cup":["eng.league_cup"],"england fa cup":["eng.fa"],"england 1 league":["eng.3"],"england championship":["eng.2"],"germany 2 league":["ger.2"],"france 2 league":["fra.2"],"italy b league":["ita.2"],"italy cup":["ita.coppa_italia"],"spain 2 league":["esp.2"],"spain cup":["esp.copa_del_rey"],"netherland 2 league":["ned.2"],"netherland cup":["ned.cup"],"brazil league":["bra.1"],"mexico league":["mex.1"],"norway league":["nor.1"],"sweden league":["swe.1"],"austria league":["aut.1"],"argentina league":["arg.1"],"argentina b league":["arg.2"],"portugal cup":["por.taca.portugal"],"usa league":["usa.1"],"france nationel":["fra.national"],"romania league":["rou.1"],"turkey 2 league":["tur.2"],"spain segunda":["esp.2"],"friendly games":["fifa.friendly"]};
 const cors={ "access-control-allow-origin":ORIGIN,"access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS","content-type":"application/json","cache-control":"no-store" };
 function reply(data:unknown,status=200){return new Response(JSON.stringify(data),{status,headers:cors})}
 function norm(s:unknown){return String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&amp;/g,"&").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ")}
 function dateISO(v:unknown){const s=String(v??"").trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+"-"+m[2]+"-"+m[3];m=s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);if(m)return m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");return ""}
+function shiftDate(date:string,days:number){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)}
+function dayDistance(a:string,b:string){return Math.abs(Date.parse(a+"T12:00:00Z")-Date.parse(b+"T12:00:00Z"))/86400000}
 function scoreNum(v:any){const n=Number(typeof v==="object"?(v.value??v.displayValue):v);return Number.isFinite(n)&&n>=0?n:null}
 function teamMatch(a:string,b:string){const x=norm(a),y=norm(b);return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=7&&(x.includes(y)||y.includes(x))))}
 async function json(url:string){const r=await fetch(url,{headers:{accept:"application/json","user-agent":"XKP-EliteResultsResolver/1.0"},signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error("ESPN "+r.status);return r.json()}
@@ -32,21 +35,22 @@ function settle(selection:string,fh:number,fa:number,hh:number|null,ha:number|nu
 }
 async function resolve(){
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
- const cutoff=new Date(today+"T12:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-90);const from=cutoff.toISOString().slice(0,10);
- const {data:rows,error}=await db.from("elite_tips_predictions").select("id,api_category,coupon_date,match_date,home,away,selection,status,home_score,away_score,original_json").eq("status",PENDING).gte("match_date",from).lte("match_date",today).order("match_date",{ascending:true}).limit(1200);
+ const requestedCategory=String(body?.category??"").trim();const cutoff=new Date(today+"T12:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-14);const from=cutoff.toISOString().slice(0,10);
+ let query=db.from("elite_tips_predictions").select("id,api_category,coupon_date,match_date,home,away,selection,status,home_score,away_score,original_json").eq("status",PENDING).gte("match_date",from).lte("match_date",today).order("match_date",{ascending:true}).limit(1000);if(requestedCategory)query=query.eq("api_category",requestedCategory);const {data:rows,error}=await query;
  if(error)throw new Error("Pending rows query: "+error.message);
  const byDate=new Map<string,any[]>();for(const row of rows??[]){const d=dateISO(row.match_date||row.coupon_date);if(!d)continue;if(!byDate.has(d))byDate.set(d,[]);byDate.get(d)!.push(row)}
- let scanned=0,matched=0,settled=0,won=0,lost=0,htftSkipped=0,unsupported=0;const errs:string[]=[];
+ let scanned=0,matched=0,settled=0,won=0,lost=0,htftSkipped=0,unsupported=0;const errs:string[]=[];const leagueCache=new Map<string,Promise<any[]>>();const coverage:any[]=[];
  for(const [date,items] of byDate){
-  let payload:any;try{payload=await json("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates="+date.replace(/-/g,"")+"&limit=500")}catch(e){errs.push(date+": "+String(e));continue}
-  const events=payload?.events??[];scanned+=items.length;
+  const dateWindow=[shiftDate(date,-1),date,shiftDate(date,1)];const windowResponses=await Promise.all(dateWindow.map(async d=>{try{const p:any=await json("https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates="+d.replace(/-/g,"")+"&limit=500");return Array.isArray(p?.events)?p.events:[]}catch(e){errs.push(d+": "+String(e));return []}}));const events=[...new Map(windowResponses.flat().map((e:any)=>[String(e?.id??e?.competitions?.[0]?.id??JSON.stringify(e)),e])).values()];scanned+=items.length;coverage.push({date,window:dateWindow,all_events:events.length,rows:items.length});
   for(const row of items){
    const found:any[]=[];
    for(const e of events){const c=e?.competitions?.[0],cs=c?.competitors??[],h=cs.find((x:any)=>x.homeAway==="home"),a=cs.find((x:any)=>x.homeAway==="away"),t=(c?.status??e?.status??{}).type??{};if(!h||!a||t.completed!==true||t.state!=="post")continue;
-    const matchDate=dateISO(e.date??c.date);if(matchDate!==date)continue;
+    const matchDate=dateISO(e.date??c.date);if(!matchDate||dayDistance(matchDate,date)>1)continue;
     if(teamMatch(row.home,h.team?.displayName??h.team?.name)&&teamMatch(row.away,a.team?.displayName??a.team?.name))found.push({e,c,h,a,flip:false});
     else if(teamMatch(row.home,a.team?.displayName??a.team?.name)&&teamMatch(row.away,h.team?.displayName??h.team?.name))found.push({e,c,h:a,a:h,flip:true});
    }
+   if(found.length===0){const leagueKey=norm(row.league),slugs=LEAGUE_SLUGS[leagueKey]??[];for(const slug of slugs){const cacheKey=date+"::"+slug;if(!leagueCache.has(cacheKey))leagueCache.set(cacheKey,json("https://site.api.espn.com/apis/site/v2/sports/soccer/"+slug+"/scoreboard?dates="+date.replace(/-/g,"")+"&limit=500").then((d:any)=>Array.isArray(d?.events)?d.events:[]).catch(()=>[]));const extra=await leagueCache.get(cacheKey)!;for(const e of extra){const c=e?.competitions?.[0],cs=c?.competitors??[],h=cs.find((x:any)=>x.homeAway==="home"),a=cs.find((x:any)=>x.homeAway==="away"),t=(c?.status??e?.status??{}).type??{};if(!h||!a||t.completed!==true||t.state!=="post"||!dateISO(e.date??c.date)||dayDistance(dateISO(e.date??c.date),date)>1)continue;if(teamMatch(row.home,h.team?.displayName??h.team?.name)&&teamMatch(row.away,a.team?.displayName??a.team?.name))found.push({e,c,h,a,flip:false});else if(teamMatch(row.home,a.team?.displayName??a.team?.name)&&teamMatch(row.away,h.team?.displayName??h.team?.name))found.push({e,c,h:a,a:h,flip:true});}}}
+   if(found.length>1){const distances=found.map((x:any)=>dayDistance(dateISO(x.e.date??x.c.date),date)),best=Math.min(...distances),closest=found.filter((x:any)=>dayDistance(dateISO(x.e.date??x.c.date),date)===best);if(closest.length!==1)continue;found.splice(0,found.length,closest[0]);}
    if(found.length!==1)continue;
    const m=found[0],fh=scoreNum(m.h.score),fa=scoreNum(m.a.score);if(fh===null||fa===null)continue;
    let hh:number|null=null,ha:number|null=null;
@@ -69,6 +73,6 @@ async function resolve(){
    if(wr.data){settled++;if(wonResult)won++;else lost++}
   }
  }
- return {source:"ESPN soccer scoreboard and match summary",lookback_days:90,rows_scanned:scanned,unique_dates:byDate.size,verified_matches:matched,settled,won,lost,htft_missing_half_score:htftSkipped,unsupported_market:unsupported,errors:errs.slice(0,20)}
+ return {source:"ESPN soccer all-scoreboard plus mapped competition scoreboards and match summary",category:requestedCategory||"ALL CATEGORIES",lookback_days:14,rows_scanned:scanned,unique_dates:byDate.size,verified_matches:matched,settled,won,lost,htft_missing_half_score:htftSkipped,unsupported_market:unsupported,competition_scoreboard_requests:leagueCache.size,date_coverage:coverage.slice(0,50),errors:errs.slice(0,20)}
 }
 Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return reply({error:"POST required"},405);const origin=req.headers.get("origin")??"",key=req.headers.get("apikey")??"",bearer=(req.headers.get("authorization")??"").replace(/^Bearer\s+/i,"");if((origin&&origin!==ORIGIN)||bearer!==key||!(key.startsWith("sb_publishable_")||key.startsWith("eyJ")))return reply({error:"Unauthorized"},401);try{return reply({ok:true,result:await resolve()})}catch(e){console.error(e);return reply({error:e instanceof Error?e.message:"Resolver failed"},502)}});
