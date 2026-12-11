@@ -434,7 +434,8 @@ test("accumulator cushion guidance highlights Double Chance and Over 1.5 without
   assert.ok(source.includes("double\\s*chance"));
   assert.ok(source.includes("over\\s*1\\.5"));
   assert.match(source, /HIGH-VARIANCE AWAY WIN/);
-  assert.match(source, /Cushion discipline: favour Double Chance 1X\/X2 and Over 1\.5 Goals/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
+  assert.match(html, /Cushion discipline: favour Double Chance 1X\/X2 and Over 1\.5 Goals/);
 });
 
 
@@ -446,4 +447,14 @@ test("accumulator DOM identifiers do not expose backend match IDs", () => {
   const keySource = source.slice(start, end);
   assert.doesNotMatch(keySource, /row\.match_id/);
   assert.match(keySource, /normalizeTeam\(row\.home\)/);
+});
+
+
+test("accumulator buttons are visible on all fixtures and only enable for future pending picks", () => {
+  assert.match(source, /function slipButton\(row\)/);
+  assert.match(source, /"\+ Add to Slip"/);
+  assert.match(source, /"Upcoming fixtures only"/);
+  assert.match(source, /"Odds unavailable"/);
+  assert.match(source, /upcoming=isFutureFixture\(row,lagosToday\(\),matchDate\)/);
+  assert.match(source, /return '<button type="button" class="slip-add-btn/);
 });
