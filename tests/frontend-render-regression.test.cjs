@@ -304,7 +304,7 @@ test("history and previous-day results are sorted newest-first while today's fix
 
 test("all Elite categories retrieve linked probability records without category substitution", () => {
   assert.match(source, /const probabilityRows=await fetchEliteProbabilityScores\(feedCategory\)/);
-  assert.match(source, /const scoreMap=new Map\(probabilityRows\.map\(row=>\[probabilityMatchKey\(row\),row\]\)\)/);
+  assert.match(source, /const probabilityRows=await fetchEliteProbabilityScores\(feedCategory\),scoreMap=new Map\(probabilityRows\.map\(row=>\[probabilityMatchKey\(row\),row\]\)\)/);
   assert.match(source, /probabilityMatchKey\(row\)/);
   assert.match(source, /MODEL PROBABILITY NOT RECORDED/);
 });
