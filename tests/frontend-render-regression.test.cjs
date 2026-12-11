@@ -327,3 +327,19 @@ test("all-category refresh batches all 18 categories and preserves category-spec
   assert.match(source, /body:JSON\.stringify\(\{category:categoryConfig\(category\)\?\.feedCategory\|\|category,day\}\)/);
   assert.match(source, /const supported=new Set\(\[/);
 });
+
+
+test("desktop toolbar keeps period and layout tabs on one row while search yields width", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "docs", "static", "styles.css"), "utf8");
+  assert.match(css, /@media\(min-width:1101px\)/);
+  assert.match(css, /grid-template-columns:175px minmax\(150px,175px\) minmax\(0,1fr\) 155px/);
+  assert.match(css, /\.toolbar-controls\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/);
+  assert.match(css, /\.search-box\{width:100%;min-width:0;max-width:none/);
+  assert.match(css, /\.mode-btn\{flex:1 1 0;min-width:0;padding:8px 5px;font-size:10px;white-space:nowrap/);
+  assert.match(css, /\.view-btn\{padding:8px 8px;font-size:10px;white-space:nowrap/);
+});
+
+test("Our Engine navigation remains limited to its five intended categories", () => {
+  assert.match(source, /const ENGINE_CATEGORY_LABELS=Object\.freeze\(\["Low Risk Tips","Football","Football VIP","Daily 10\+ Odds","Big Risk Big Money"\]\)/);
+  assert.match(source, /return state\.source==="engine"\?CATEGORY_REGISTRY\.filter\(item=>ENGINE_CATEGORY_LABELS\.includes\(item\.label\)\):CATEGORY_REGISTRY/);
+});
