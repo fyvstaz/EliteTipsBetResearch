@@ -378,3 +378,14 @@ test("bookmaker price timestamps are server-authoritative, not browser-supplied"
   assert.ok(archiveSource.includes("price_timestamp:new Date(priceTs).toISOString()"));
   assert.ok(!archiveSource.includes("priceTs=Date.parse(String(s.price_timestamp"));
 });
+
+
+test("Reference Feed history and previous-day queries are category-scoped and stably paginated", () => {
+  assert.match(source, /order:"match_date\.asc,id\.asc"/);
+  assert.match(source, /let dailyRows=\[\],allFeedRows=\[\],categoryRows=\[\]/);
+  assert.match(source, /fetchRows\(\{api_category:"eq."\+feedCategory\}\)/);
+  assert.match(source, /const scoped=day\?\[\.\.\.dailyScoped,\.\.\.fallbackScoped\]:categoryRows\.filter/);
+  assert.match(source, /enrichHistoricalResults\(uniqueRows,allFeedRows\)/);
+  assert.match(source, /state\.resultsOnly\?matchDate===previousCalendarDate\(today\):\(matchDate!==""&&matchDate<today\)/);
+  assert.match(source, /if\(day&&row\.is_stale\)return false/);
+});
