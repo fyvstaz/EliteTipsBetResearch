@@ -24,7 +24,7 @@
 // Production build 20261204-14
 // Production build 20261204-13
 // Production build 20261204-12
-const state={category:"Low Risk Tips",day:true,resultsOnly:false,rows:[],view:"list",source:"elite",modelProfile:"standard",notice:"",loadVersion:0,loading:false};
+const state={category:"Low Risk Tips",day:true,resultsOnly:false,rows:[],view:"list",source:"elite",modelProfile:"standard",notice:"",loadVersion:0,loading:false,slip:[],slipOpen:false};
 const $=id=>document.getElementById(id);
 const CATEGORY_REGISTRY=Array.isArray(window.ELITE_CATEGORY_REGISTRY)?window.ELITE_CATEGORY_REGISTRY:[];
 const ENGINE_CATEGORY_LABELS=Object.freeze(["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Big Risk Big Money"]);
@@ -126,29 +126,90 @@ async function fetchEliteProbabilityScores(category){
  if(!response.ok)throw new Error(data.error||"Elite probability lookup failed ("+response.status+")");
  return Array.isArray(data.predictions)?data.predictions:[];
 }
+
+function predictionOdds(row){
+ const raw=row.fair_odds??row.odds??row.model_fair_odds,number=Number(raw);
+ return Number.isFinite(number)&&number>1?number:null;
+}
+function predictionOddsLabel(row){
+ return row.model||row.fair_odds!==undefined||row.model_fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"DECIMAL ODDS";
+}
+function canonicalPredictionLine(row){
+ const home=String(row.home||"Home team"),away=String(row.away||"Away team"),market=String(row.selection||"Selection unavailable"),odds=predictionOdds(row);
+ return home+" vs "+away+" - "+market+" @ "+(odds===null?"Odds unavailable":odds.toFixed(3));
+}
+function slipKey(row){
+ return String(row.match_id||[normalizeTeam(row.home),normalizeTeam(row.away),normalizeDate(row.match_date||row.display_date||row.coupon_date)].join("|"))+"::"+normalizeTeam(row.selection);
+}
+function slipEligible(row){
+ return state.day&&!state.resultsOnly&&state.source!=="elite" ? row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null :
+  state.day&&!state.resultsOnly&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
+}
+function isCushionMarket(row){
+ const market=String(row.selection||"").toLowerCase();
+ return /double\s*chance.*\b(1x|x2)\b|\b(1x|x2)\b.*double\s*chance|over\s*1\.5/.test(market);
+}
+function isAwayWinRisk(row){
+ const market=String(row.selection||"").toLowerCase();
+ return /away\s+win|match\s+winner\s*[:\-]?\s*2\b|1x2\s*[:\-]?\s*2\b/.test(market);
+}
+function slipButton(row){
+ const key=slipKey(row),inSlip=state.slip.some(leg=>leg.key===key),eligible=slipEligible(row),label=inSlip?"✓ In Slip":eligible?"+ Add to Slip":"Odds / live status unavailable";
+ return '<button type="button" class="slip-add-btn'+(inSlip?' in-slip':'')+'" data-slip-add="'+escapeHtml(key)+'" '+(!eligible&&!inSlip?'disabled':'')+' aria-pressed="'+String(inSlip)+'">'+label+'</button>'+
+  (isCushionMarket(row)?'<span class="market-discipline safe-market">ACCUMULATOR CUSHION MARKET</span>':isAwayWinRisk(row)?'<span class="market-discipline risk-market">HIGH-VARIANCE AWAY WIN</span>':'');
+}
+function renderSlipTray(){
+ const tray=$("accumulatorTray");if(!tray)return;
+ const legs=state.slip,total=legs.reduce((product,leg)=>product*leg.odds,1);
+ $("slipToggle").textContent="Accumulator Slip ("+legs.length+" "+(legs.length===1?"Leg":"Legs")+")";
+ $("slipPanel").hidden=!state.slipOpen;
+ $("slipTotal").textContent=legs.length?("~"+total.toFixed(2)+"x"):"—";
+ $("slipLegs").innerHTML=legs.length?legs.map((leg,index)=>'<li class="slip-leg"><div class="slip-leg-copy"><strong>'+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+'</strong><span>'+escapeHtml(leg.market)+'</span><small>@ '+leg.odds.toFixed(3)+' · '+escapeHtml(leg.oddsLabel)+'</small></div><button type="button" class="slip-remove-btn" data-slip-remove="'+escapeHtml(leg.key)+'" aria-label="Remove '+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+' from slip">Remove</button></li>').join(""):'<li class="slip-empty">No selections added yet. Add eligible upcoming picks from the fixture cards.</li>';
+ $("copySlipBtn").disabled=!legs.length;$("clearSlipBtn").disabled=!legs.length;
+}
+function addSlipLeg(row){
+ const key=slipKey(row);if(state.slip.some(leg=>leg.key===key)){state.slipOpen=true;renderSlipTray();return}
+ const odds=predictionOdds(row);if(!slipEligible(row)||odds===null){toast("Only eligible upcoming selections with displayed decimal odds can be added.");return}
+ state.slip.push({key,home:String(row.home||"Home team"),away:String(row.away||"Away team"),market:String(row.selection||"Selection unavailable"),odds,oddsLabel:predictionOddsLabel(row)});
+ state.slipOpen=true;render();toast("Added to accumulator slip.");
+}
+async function copySlipSelections(){
+ if(!state.slip.length)return;
+ const text=state.slip.map(leg=>leg.home+" vs "+leg.away+" - "+leg.market).join("\n");
+ try{await navigator.clipboard.writeText(text);toast("Selections copied in clean plain text.");}
+ catch(error){
+  const area=document.createElement("textarea");area.value=text;area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();
+  try{if(!document.execCommand("copy"))throw new Error("Clipboard unavailable");toast("Selections copied in clean plain text.");}
+  catch(copyError){toast("Clipboard access unavailable in this browser.");}
+  finally{area.remove();}
+ }
+}
+
 function renderCard(row){const oddsNumber=Number(row.fair_odds??row.odds),oddsText=Number.isFinite(oddsNumber)&&oddsNumber>1?oddsNumber.toFixed(3):"—",oddsLabel=row.model||row.fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"ODDS";return `<article class="prediction-card">
   <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
+  <div class="canonical-pick-line">${escapeHtml(canonicalPredictionLine(row))}</div>
   <div class="teams"><div class="team team-home">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team team-away">${escapeHtml(row.away||"Away team")}</div></div>
   <div class="outcome-row">${outcomeMarkup(row)}</div>${renderProbabilityScore(row)}${renderLeagueMarketPriority(row)}
   <div class="card-bottom"><div><span class="selection-label">PREDICTION</span><span class="selection">${escapeHtml(row.selection||"Selection unavailable")}</span></div><div class="odds"><strong>${escapeHtml(oddsText)}</strong><small>${oddsLabel}</small></div></div>
   ${row.result_source?'<div class="coupon-line">Result source: '+escapeHtml(row.result_source)+'</div>':""}
   ${row.model?'<div class="coupon-line">Experimental · H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample)+' samples · '+(row.league==="ATP Tour"||row.league==="WTA Tour"?"player-form history":(row.league==="NBA"||row.league==="WNBA"?"expected points ":"xG ")+escapeHtml(row.expected_home_goals)+"–"+escapeHtml(row.expected_away_goals))+' · '+escapeHtml(row.history_source||"ESPN")+' history</div>':""}
- ${row.vip_qualification?'<div class="coupon-line vip-qualification">VIP STANDARD · '+escapeHtml(row.vip_qualification)+'</div>':""}${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} </article>`}
+ ${row.vip_qualification?'<div class="coupon-line vip-qualification">VIP STANDARD · '+escapeHtml(row.vip_qualification)+'</div>':""}${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} ${slipButton(row)} </article>`}
 function renderListRow(row){const oddsNumber=Number(row.fair_odds??row.odds),oddsText=Number.isFinite(oddsNumber)&&oddsNumber>1?oddsNumber.toFixed(3):"—",oddsLabel=row.model||row.fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"ODDS";return `<article class="prediction-list-row">
   <div class="list-match"><span class="list-teams"><span class="team-home">${escapeHtml(row.home||"Home team")}</span> <i>vs</i> <span class="team-away">${escapeHtml(row.away||"Away team")}</span></span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
-  <div class="list-pick"><span class="selection-label">PREDICTION</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderProbabilityScore(row)}${renderLeagueMarketPriority(row)}${row.vip_qualification?'<small class="coupon-line vip-qualification">VIP · '+escapeHtml(row.vip_qualification)+'</small>':""}</div>
+  <div class="list-pick"><span class="canonical-pick-line">${escapeHtml(canonicalPredictionLine(row))}</span><span class="selection-label">PREDICTION</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderProbabilityScore(row)}${renderLeagueMarketPriority(row)}${row.vip_qualification?'<small class="coupon-line vip-qualification">VIP · '+escapeHtml(row.vip_qualification)+'</small>':""}</div>
   <div class="list-result">${outcomeMarkup(row)}${row.is_stale?'<span class="stale-chip">STALE</span>':""}${row.result_source?'<span class="list-meta">Score source: '+escapeHtml(row.result_source)+'</span>':""}</div>
   <div class="list-odds"><strong>${escapeHtml(oddsText)}</strong><small>${oddsLabel}</small></div>
-${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} </article>`}
+${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} ${slipButton(row)} </article>`}
 function renderDetail(row,index){const oddsNumber=Number(row.fair_odds??row.odds),oddsText=Number.isFinite(oddsNumber)&&oddsNumber>1?oddsNumber.toFixed(3):"—",oddsLabel=row.model||row.fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"ODDS";return `<article class="detail-card">
   <div class="detail-heading"><span class="detail-index">MATCH ${String(index+1).padStart(2,"0")}</span><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
   <div class="detail-teams"><div><span class="detail-team-label">HOME</span><strong class="team-home">${escapeHtml(row.home||"Home team")}</strong></div><span class="detail-versus">VS</span><div><span class="detail-team-label">AWAY</span><strong class="team-away">${escapeHtml(row.away||"Away team")}</strong></div></div>
-  <div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderProbabilityScore(row)}</div><div><span class="selection-label">${oddsLabel}</span><strong>${escapeHtml(oddsText)}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">${row.model?(row.league==="NBA"||row.league==="WNBA"?"EXPECTED POINTS":row.league==="ATP Tour"||row.league==="WTA Tour"?"PLAYER FORM":"EXPECTED GOALS (xG)"):"FINAL SCORE"}</span><strong>${row.model?(row.league==="ATP Tour"||row.league==="WTA Tour"?"H "+row.home_sample+" / A "+row.away_sample+" recent matches":escapeHtml(row.expected_home_goals+" – "+row.expected_away_goals)+(row.league==="NBA"||row.league==="WNBA"?" points":" goals")):escapeHtml(row.score||"Not available")}</strong></div></div>
+  <div class="canonical-pick-line">${escapeHtml(canonicalPredictionLine(row))}</div><div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderProbabilityScore(row)}</div><div><span class="selection-label">${oddsLabel}</span><strong>${escapeHtml(oddsText)}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">${row.model?(row.league==="NBA"||row.league==="WNBA"?"EXPECTED POINTS":row.league==="ATP Tour"||row.league==="WTA Tour"?"PLAYER FORM":"EXPECTED GOALS (xG)"):"FINAL SCORE"}</span><strong>${row.model?(row.league==="ATP Tour"||row.league==="WTA Tour"?"H "+row.home_sample+" / A "+row.away_sample+" recent matches":escapeHtml(row.expected_home_goals+" – "+row.expected_away_goals)+(row.league==="NBA"||row.league==="WNBA"?" points":" goals")):escapeHtml(row.score||"Not available")}</strong></div></div>
   ${renderLeagueMarketPriority(row)}<div class="detail-footer"><span>${row.model?'ESPN history · samples H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample):row.coupon_name?'Accumulator leg':"Coupon information unavailable"}${row.result_source?' · Result source: '+escapeHtml(row.result_source):""}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':row.model?'<span class="current-chip">MODEL OUTPUT · EXPERIMENTAL</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
- ${row.vip_qualification?'<div class="coupon-line vip-qualification">VIP STANDARD · '+escapeHtml(row.vip_qualification)+'</div>':""}${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} </article>`}
+ ${row.vip_qualification?'<div class="coupon-line vip-qualification">VIP STANDARD · '+escapeHtml(row.vip_qualification)+'</div>':""}${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} ${slipButton(row)} </article>`}
 function activeProfileLabel(){return ({standard:"Standard Engine","elite-low-risk":"Validated Low Risk — Double Chance (30/32 settled sample)","balanced-value":"Balanced Value","higher-odds":"Higher Odds · Quote Required"})[state.modelProfile]||"Standard Engine"}
 function updateModelProfileUI(){const wrap=$("modelProfileWrap");if(wrap)wrap.hidden=state.source!=="engine";document.body.classList.toggle("engine-source",state.source==="engine");const select=$("modelProfileSelect");if(select)select.value=state.modelProfile}
 function render(){
+ renderSlipTray();
  const query=$("searchInput").value.trim().toLowerCase();
  const rows=state.rows.filter(row=>[row.home,row.away,row.league,row.selection,row.coupon_name,row.display_date,row.match_date,row.coupon_date,row.result_label].some(v=>String(v??"").toLowerCase().includes(query)));
  $("pickCount").textContent=state.rows.length.toLocaleString();$("pickCount").parentElement.querySelector("small").textContent=state.source==="engine"?"Passing model gates":"In selected category";
@@ -809,6 +870,19 @@ document.querySelectorAll(".view-btn").forEach(button=>button.addEventListener("
 }));
 $("syncAllBtn").addEventListener("click",refreshAllEliteFeeds);
 $("refreshBtn").addEventListener("click",()=>{if(state.source==="engine"){loadPredictions(false);toast("Refreshing independent ESPN fixtures and results…")}else refreshFeed()});
+
+$("predictionList").addEventListener("click",event=>{
+ const button=event.target.closest("[data-slip-add]");if(!button)return;
+ const row=state.rows.find(item=>slipKey(item)===button.dataset.slipAdd);if(row)addSlipLeg(row);
+});
+$("slipToggle").addEventListener("click",()=>{state.slipOpen=!state.slipOpen;renderSlipTray()});
+$("slipLegs").addEventListener("click",event=>{
+ const button=event.target.closest("[data-slip-remove]");if(!button)return;
+ state.slip=state.slip.filter(leg=>leg.key!==button.dataset.slipRemove);render();toast("Selection removed from slip.");
+});
+$("copySlipBtn").addEventListener("click",copySlipSelections);
+$("clearSlipBtn").addEventListener("click",()=>{state.slip=[];render();toast("Accumulator slip cleared.")});
+
 $("predictionList").addEventListener("change",event=>{
  const select=event.target.closest(".odds-capture select[name='market']");if(!select)return;
  const form=select.closest(".odds-capture"),matchId=String(form.dataset.matchId||""),row=state.rows.find(r=>String(r.match_id)===matchId);if(!row)return;
