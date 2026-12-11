@@ -142,7 +142,8 @@ function slipKey(row){
  return [normalizeTeam(row.home),normalizeTeam(row.away),normalizeDate(row.match_date||row.display_date||row.coupon_date),normalizeTeam(row.selection)].join("|");
 }
 function slipEligible(row){
- return state.day&&!state.resultsOnly&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
+ const matchDate=fixtureFeedDate(row),upcoming=isFutureFixture(row,lagosToday(),matchDate);
+ return state.day&&!state.resultsOnly&&upcoming&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
 }
 function isCushionMarket(row){
  const market=String(row.selection||"").toLowerCase();
@@ -153,7 +154,7 @@ function isAwayWinRisk(row){
  return /away\s+win|match\s+winner\s*[:\-]?\s*2\b|1x2\s*[:\-]?\s*2\b/.test(market);
 }
 function slipButton(row){
- const key=slipKey(row),inSlip=state.slip.some(leg=>leg.key===key),eligible=slipEligible(row),label=inSlip?"✓ In Slip":eligible?"+ Add to Slip":"Odds / live status unavailable";
+ const key=slipKey(row),inSlip=state.slip.some(leg=>leg.key===key),eligible=slipEligible(row),hasOdds=predictionOdds(row)!==null,label=inSlip?"✓ In Slip":eligible?"+ Add to Slip":!hasOdds?"Odds unavailable":"Upcoming fixtures only";
  return '<button type="button" class="slip-add-btn'+(inSlip?' in-slip':'')+'" data-slip-add="'+escapeHtml(key)+'" '+(!eligible&&!inSlip?'disabled':'')+' aria-pressed="'+String(inSlip)+'">'+label+'</button>'+
   (isCushionMarket(row)?'<span class="market-discipline safe-market">ACCUMULATOR CUSHION MARKET</span>':isAwayWinRisk(row)?'<span class="market-discipline risk-market">HIGH-VARIANCE AWAY WIN</span>':'');
 }
