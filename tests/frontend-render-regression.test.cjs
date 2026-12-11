@@ -404,3 +404,35 @@ test("Reference Feed period tabs have a dedicated full-width row outside the cro
   assert.match(css, /\.period-switch-row\{[\s\S]*?width:100%/);
   assert.match(css, /\.period-switch-row \.mode-btn\{[\s\S]*?flex:1 1 0/);
 });
+
+
+test("prediction cards, list rows and detail rows expose one canonical match-pick-odds syntax", () => {
+  assert.match(source, /function canonicalPredictionLine\(row\)/);
+  assert.match(source, /home\+" vs "\+away\+" - "\+market\+" @ "/);
+  assert.match(source, /canonical-pick-line/);
+  assert.match(source, /MODEL FAIR ODDS/);
+  assert.match(source, /\$\{slipButton\(row\)\}/);
+});
+
+test("accumulator slip adds only eligible upcoming picks with valid decimal odds and prevents duplicates", () => {
+  assert.match(source, /function predictionOdds\(row\)/);
+  assert.match(source, /function slipEligible\(row\)/);
+  assert.match(source, /state\.slip\.some\(leg=>leg\.key===key\)/);
+  assert.match(source, /function addSlipLeg\(row\)/);
+  assert.match(source, /product\*leg\.odds/);
+});
+
+test("accumulator copy output is clean plain text without odds or internal identifiers", () => {
+  assert.match(source, /leg\.home\+" vs "\+leg\.away\+" - "\+leg\.market/);
+  assert.match(source, /navigator\.clipboard\.writeText\(text\)/);
+  assert.match(source, /data-slip-remove/);
+  assert.match(source, /copySlipBtn/);
+});
+
+test("accumulator cushion guidance highlights Double Chance and Over 1.5 without changing model selections", () => {
+  assert.match(source, /function isCushionMarket\(row\)/);
+  assert.match(source, /Double\\s\*Chance/);
+  assert.match(source, /over\\s\*1\\.5/);
+  assert.match(source, /HIGH-VARIANCE AWAY WIN/);
+  assert.match(source, /Cushion discipline: favour Double Chance 1X\/X2 and Over 1\.5 Goals/);
+});
