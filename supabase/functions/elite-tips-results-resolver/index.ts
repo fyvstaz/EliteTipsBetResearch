@@ -33,7 +33,7 @@ function settle(selection:string,fh:number,fa:number,hh:number|null,ha:number|nu
  const hn=norm(home),an=norm(away);if(hn&&s.includes(hn))return fh>fa;if(an&&s.includes(an))return fa>fh;
  return null
 }
-async function resolve(){
+async function resolve(body:any){
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  const requestedCategory=String(body?.category??"").trim();const cutoff=new Date(today+"T12:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-7);const from=cutoff.toISOString().slice(0,10);
  let query=db.from("elite_tips_predictions").select("id,api_category,coupon_date,match_date,home,away,selection,status,home_score,away_score,original_json").eq("status",PENDING).gte("match_date",from).lte("match_date",today).order("match_date",{ascending:true}).limit(1000);if(requestedCategory)query=query.eq("api_category",requestedCategory);const {data:rows,error}=await query;
@@ -75,4 +75,4 @@ async function resolve(){
  }
  return {source:"ESPN soccer all-scoreboard plus mapped competition scoreboards and match summary",category:requestedCategory||"ALL CATEGORIES",lookback_days:7,rows_scanned:scanned,unique_dates:byDate.size,verified_matches:matched,settled,won,lost,htft_missing_half_score:htftSkipped,unsupported_market:unsupported,competition_scoreboard_requests:leagueCache.size,date_coverage:coverage.slice(0,50),errors:errs.slice(0,20)}
 }
-Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return reply({error:"POST required"},405);const origin=req.headers.get("origin")??"",key=req.headers.get("apikey")??"",bearer=(req.headers.get("authorization")??"").replace(/^Bearer\s+/i,"");if((origin&&origin!==ORIGIN)||bearer!==key||!(key.startsWith("sb_publishable_")||key.startsWith("eyJ")))return reply({error:"Unauthorized"},401);try{return reply({ok:true,result:await resolve()})}catch(e){console.error(e);return reply({error:e instanceof Error?e.message:"Resolver failed"},502)}});
+Deno.serve(async(req:Request)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return reply({error:"POST required"},405);const origin=req.headers.get("origin")??"",key=req.headers.get("apikey")??"",bearer=(req.headers.get("authorization")??"").replace(/^Bearer\s+/i,"");if((origin&&origin!==ORIGIN)||bearer!==key||!(key.startsWith("sb_publishable_")||key.startsWith("eyJ")))return reply({error:"Unauthorized"},401);try{return reply({ok:true,result:await resolve(body)})}catch(e){console.error(e);return reply({error:e instanceof Error?e.message:"Resolver failed"},502)}});
