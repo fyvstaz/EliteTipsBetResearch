@@ -301,6 +301,15 @@ test("history and previous-day results are sorted newest-first while today's fix
 });
 
 
+test("Fixed VIP renders linked probability scores and never fabricates missing estimates", () => {
+  assert.match(source, /function renderProbabilityScore\(row\)/);
+  assert.match(source, /MODEL PROBABILITY NOT RECORDED/);
+  assert.match(source, /probabilityMatchKey\(row\)/);
+  assert.match(source, /fetchEliteProbabilityScores\(feedCategory\)/);
+  assert.match(source, /confidence_percent:Number\(score\.confidence_percent\)/);
+  assert.match(source, /probability-chip/);
+});
+
 test("all-category refresh batches all 18 categories and preserves category-specific feeds", () => {
   assert.match(source, /async function refreshAllEliteFeeds\(\)/);
   assert.match(source, /const categories=\["Low Risk Tips","Football","Football VIP","Daily 10\+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under","Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP","Daily 50\+Odds VIP","All Sports VIP"\]/);
