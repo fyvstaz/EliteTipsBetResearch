@@ -36,7 +36,7 @@ function settle(selection:string,fh:number,fa:number,hh:number|null,ha:number|nu
 }
 async function resolve(body:any){
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
- const requestedCategory=String(body?.category??"").trim();const maxLeagueRequests=requestedCategory==="HT-FT VIP"?20:8;const yesterday=shiftDate(today,-1);const cutoff=new Date(today+"T12:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-7);const from=cutoff.toISOString().slice(0,10);
+ const requestedCategory=String(body?.category??"").trim();const maxLeagueRequests=requestedCategory==="HT-FT VIP"?20:4;const yesterday=shiftDate(today,-1);const cutoff=new Date(today+"T12:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-7);const from=cutoff.toISOString().slice(0,10);
  let query=db.from("elite_tips_predictions").select("id,api_category,coupon_date,match_date,home,away,selection,status,home_score,away_score,original_json").eq("status",PENDING).gte("match_date",from).lte("match_date",yesterday).order("match_date",{ascending:false}).limit(1000);if(requestedCategory==="ALL FOOTBALL")query=query.in("api_category",FOOTBALL_CATEGORIES);else if(requestedCategory)query=query.eq("api_category",requestedCategory);const {data:rows,error}=await query;
  if(error)throw new Error("Pending rows query: "+error.message);
  const byDate=new Map<string,any[]>();for(const row of rows??[]){const d=dateISO(row.match_date||row.coupon_date);if(!d)continue;if(!byDate.has(d))byDate.set(d,[]);byDate.get(d)!.push(row)}
