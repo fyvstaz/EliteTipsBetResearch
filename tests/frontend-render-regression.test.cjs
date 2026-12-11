@@ -370,3 +370,11 @@ test("engine history requests are chunked within the ESPN 2–30 team limit", ()
   assert.deepEqual(batches.flatMap(batch => batch.teams).sort(), [...names, "Home", "Away"].sort());
   assert.ok(batches.every(batch => batch.league !== "Incomplete group"));
 });
+
+
+test("bookmaker price timestamps are server-authoritative, not browser-supplied", () => {
+  assert.match(archiveSource, /now=Date\\.now\\(\\),rows=\\[\\]/);
+  assert.match(archiveSource, /priceTs=now/);
+  assert.match(archiveSource, /price_timestamp:new Date\\(priceTs\\)\\.toISOString\\(\\)/);
+  assert.doesNotMatch(archiveSource, /priceTs=Date\\.parse\\(String\\(s\\.price_timestamp/);
+});
