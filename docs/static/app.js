@@ -143,8 +143,7 @@ function slipKey(row){
  return [clean(row.home),clean(row.away),String(row.match_date||row.display_date||row.coupon_date||"").slice(0,10),clean(row.selection)].join("|");
 }
 function slipEligible(row){
- const matchDate=fixtureFeedDate(row),upcoming=isFutureFixture(row,lagosToday(),matchDate);
- return state.day&&!state.resultsOnly&&upcoming&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
+ return state.day&&!state.resultsOnly&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
 }
 function isCushionMarket(row){
  const market=String(row.selection||"").toLowerCase();
