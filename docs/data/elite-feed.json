@@ -1,6 +1,6 @@
 {
   "schema": "xkp-elite-feed-backup-v1",
-  "generated_at": "2026-12-14T13:38:48.864Z",
+  "generated_at": "2026-12-14T13:40:21.725Z",
   "source": "Elite Tips upstream API via GitHub Actions; no Supabase dependency",
   "lagos_date": "2026-12-14",
   "categories": [
