@@ -164,9 +164,23 @@ for (const category of CATEGORIES) {
     const scope = category + "|" + day;
     try {
       const result = await fetchScope(category, day);
-      for (const [key, row] of records) if (row.api_category === category && row.api_day === day) records.delete(key);
+      const previousScope = new Map([...records].filter(([, row]) => row.api_category === category && row.api_day === day));
+      for (const [key] of previousScope) records.delete(key);
       for (const row of result.rows) {
         const key = [row.api_category, String(row.api_day), row.api_page, row.coupon_id, row.match_id].join("|");
+        const prior = previousScope.get(key);
+        if (prior) {
+          const comparable = value => {
+            const copy = { ...value };
+            delete copy.retrieved_at;
+            delete copy.last_seen_at;
+            return JSON.stringify(copy);
+          };
+          if (comparable(prior) === comparable(row)) {
+            row.retrieved_at = prior.retrieved_at;
+            row.last_seen_at = prior.last_seen_at;
+          }
+        }
         records.set(key, row);
       }
       successful.push({ scope, pages: result.pages, records: result.rows.length });
