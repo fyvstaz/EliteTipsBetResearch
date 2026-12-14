@@ -651,6 +651,7 @@ function buildAccumulator(entries,options={}){
 }
 async function loadPredictions(autoRefresh=false){
  const version=++state.loadVersion,displayCategory=state.category,day=state.day,source=state.source,today=lagosToday();
+ backupSnapshotActive=false;
  const category=source==="engine"&&state.modelProfile!=="standard"?({ "elite-low-risk":"Low Risk Tips","balanced-value":"Balanced Value","higher-odds":"Higher Odds"}[state.modelProfile]||displayCategory):displayCategory;
  const selectedCategory=categoryConfig(displayCategory);if(!selectedCategory)throw new Error("Unknown prediction category: "+displayCategory);const feedCategory=selectedCategory.feedCategory;
  state.loading=true;state.rows=[];state.notice="Loading "+(source==="engine"?"independent engine":"Elite "+category)+" predictions…";
