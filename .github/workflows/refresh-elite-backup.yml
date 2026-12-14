@@ -30,12 +30,13 @@ jobs:
         run: node scripts/refresh-elite-backup.mjs
       - name: Commit updated backup snapshot
         run: |
-          if [[ -z "$(git status --porcelain -- docs/data/elite-feed.json)" ]]; then
+          # The repository ignores local data/ folders; force-add this deliberate public backup.
+          git add -f docs/data/elite-feed.json
+          if git diff --cached --quiet -- docs/data/elite-feed.json; then
             echo "No backup changes."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data/elite-feed.json
           git commit -m "Refresh independent Elite feed backup"
           git push
