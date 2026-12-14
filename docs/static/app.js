@@ -273,22 +273,46 @@ function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row
  const now=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
  return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now;
 }
+let backupSnapshotPromise=null,backupSnapshotMeta=null,backupSnapshotActive=false;
+async function fetchBackupRows(filters,originalError){
+ try{
+  if(!backupSnapshotPromise)backupSnapshotPromise=fetch("data/elite-feed.json?backup=1",{cache:"no-store"}).then(async response=>{
+   if(!response.ok)throw new Error("GitHub Pages backup snapshot unavailable ("+response.status+")");
+   const payload=await response.json();
+   if(payload.schema!=="xkp-elite-feed-backup-v1"||!Array.isArray(payload.predictions))throw new Error("Backup snapshot schema is invalid");
+   backupSnapshotMeta={generated_at:payload.generated_at||null,row_count:payload.predictions.length,lagos_date:payload.lagos_date||null};
+   return payload.predictions;
+  }).catch(error=>{backupSnapshotPromise=null;throw error});
+  const all=await backupSnapshotPromise;
+  backupSnapshotActive=true;
+  return all.filter(row=>Object.entries(filters).every(([key,expression])=>{
+   const match=String(expression).match(/^eq\.(.*)$/);
+   if(!match)return true;
+   const expected=match[1];
+   return String(row[key])===expected;
+  }));
+ }catch(fallbackError){
+  throw new Error(String(originalError?.message||originalError)+"; independent GitHub backup also unavailable: "+String(fallbackError.message||fallbackError));
+ }
+}
 async function fetchRows(filters){
  let rows=[],offset=0;
- for(let page=0;page<20;page++){
-  const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",offset:String(offset),order:"match_date.asc,id.asc"});
-  Object.entries(filters).forEach(([k,v])=>params.set(k,v));
-  const url=SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?"+params.toString();
-  const response=await fetch(url,{headers:apiHeaders()});
-  // PostgREST may return 416 when the requested next page starts exactly
-  // beyond the end of a result set. Preserve the rows already fetched.
-  if(response.status===416&&rows.length)break;
-  if(!response.ok)throw new Error("Supabase data read failed ("+response.status+")");
-  const batch=await response.json();rows.push(...batch);
-  if(batch.length<1000)break;
-  offset+=batch.length;
+ try{
+  for(let page=0;page<20;page++){
+   const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",offset:String(offset),order:"match_date.asc,id.asc"});
+   Object.entries(filters).forEach(([k,v])=>params.set(k,v));
+   const url=SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?"+params.toString();
+   const response=await fetch(url,{headers:apiHeaders()});
+   if(response.status===416&&rows.length)break;
+   if(!response.ok)throw new Error("Supabase data read failed ("+response.status+")");
+   const batch=await response.json();rows.push(...batch);
+   if(batch.length<1000)break;
+   offset+=batch.length;
+  }
+  return rows;
+ }catch(error){
+  return await fetchBackupRows(filters,error);
  }
- return rows
 }
 const MAX_HISTORY_TEAMS_PER_REQUEST=30;
 function buildHistoryLookupBatches(groups){
@@ -765,11 +789,12 @@ async function loadPredictions(autoRefresh=false){
    try{const saved=await fetchEngineArchive("save",category,data.predictions,today,"20261209-72");const versions=saved.prediction_versions||[];for(const prediction of data.predictions){const archiveId=category+"::"+String(prediction.match_id||""),v=versions.find(item=>item.archive_prediction_id===archiveId);if(v){prediction.prediction_version_id=v.id;prediction.prediction_timestamp=v.prediction_timestamp}}const snapshotStatus=saved.feature_snapshots_persisted?"Structured model-input snapshot saved.":(saved.feature_snapshot_notice||"Structured feature snapshot pending database migration.");data.notice+=" "+saved.saved+" selections saved as immutable forecast versions for result and price tracking. "+snapshotStatus}
    catch(error){data.notice+=" Archive save warning: "+error.message}
   }
+  if(source==="elite"&&backupSnapshotActive)data.notice=(data.notice?data.notice+" ":"")+"BACKUP MODE · Loaded from GitHub Pages snapshot independent of Supabase. Snapshot generated "+(backupSnapshotMeta?.generated_at||"at an unknown time")+"; it may be delayed. No new results are invented.";
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
   if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Data loaded"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));$("feedHint").hidden=true;render();
-  if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"){await refreshFeed(false)}
+  if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"&&!backupSnapshotActive){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
   state.loading=false;state.rows=[];state.notice=error.message;$("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
