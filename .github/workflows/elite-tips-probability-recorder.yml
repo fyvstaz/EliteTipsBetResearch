@@ -1,13 +1,9 @@
 name: Elite Tips prospective probability capture
 
+# Supabase-dependent recorder paused while the database is unavailable.
+# Keep manual dispatch for a deliberate re-enable after recovery.
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/elite-tips-probability-recorder.yml"
 
 permissions:
   contents: read
