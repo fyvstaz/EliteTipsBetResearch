@@ -30,7 +30,7 @@ jobs:
         run: node scripts/refresh-elite-backup.mjs
       - name: Commit updated backup snapshot
         run: |
-          if git diff --quiet -- docs/data/elite-feed.json; then
+          if [[ -z "$(git status --porcelain -- docs/data/elite-feed.json)" ]]; then
             echo "No backup changes."
             exit 0
           fi
