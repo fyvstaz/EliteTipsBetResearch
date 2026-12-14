@@ -805,6 +805,7 @@ function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Re
 async function refreshAllEliteFeeds(){
  const button=$("syncAllBtn"),category=state.category,day=state.day,source=state.source;
  if(source!=="elite"){toast("Switch to Reference Feed to sync Elite categories.");return}
+ if(backupSnapshotActive){toast("Supabase is unavailable. The independent GitHub backup refreshes automatically every 30 minutes.");return}
  const categories=["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under","Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP","Daily 50+Odds VIP","All Sports VIP"];
  button.disabled=true;$("feedStatus").textContent="Syncing all categories";
  $("feedHint").hidden=false;$("feedHint").textContent="Refreshing 18 categories in safe batches. Each selection is checked for a pre-kickoff model record; existing records are preserved.";
@@ -849,6 +850,7 @@ async function refreshFeed(showToast=true){
  button.disabled=true;button.innerHTML='<span class="refresh-icon">↻</span> Updating…';$("feedStatus").textContent="Syncing";
  try{
   if(source==="engine"){await loadPredictions(false);if(showToast)toast("Our Engine recalculated using ESPN fixtures and completed results.");return}
+  if(backupSnapshotActive){await loadPredictions(false);if(showToast)toast("Reloaded the independent GitHub backup snapshot.");return}
   const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{method:"POST",headers:{apikey:SUPABASE_PUBLIC_KEY,Authorization:"Bearer "+SUPABASE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify({category:categoryConfig(category)?.feedCategory||category,day})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Supabase refresh failed");
   if(category!==state.category||day!==state.day)return;
