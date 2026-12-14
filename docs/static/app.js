@@ -651,7 +651,7 @@ function buildAccumulator(entries,options={}){
 }
 async function loadPredictions(autoRefresh=false){
  const version=++state.loadVersion,displayCategory=state.category,day=state.day,source=state.source,today=lagosToday();
- backupSnapshotActive=false;
+ backupSnapshotActive=false;backupSnapshotPromise=null;backupSnapshotMeta=null;
  const category=source==="engine"&&state.modelProfile!=="standard"?({ "elite-low-risk":"Low Risk Tips","balanced-value":"Balanced Value","higher-odds":"Higher Odds"}[state.modelProfile]||displayCategory):displayCategory;
  const selectedCategory=categoryConfig(displayCategory);if(!selectedCategory)throw new Error("Unknown prediction category: "+displayCategory);const feedCategory=selectedCategory.feedCategory;
  state.loading=true;state.rows=[];state.notice="Loading "+(source==="engine"?"independent engine":"Elite "+category)+" predictions…";
@@ -794,7 +794,7 @@ async function loadPredictions(autoRefresh=false){
   if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
   if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
-  $("feedStatus").textContent=state.rows.length?(state.source==="engine"?"Model ready":"Data loaded"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));$("feedHint").hidden=true;render();
+  $("feedStatus").textContent=backupSnapshotActive?"Backup mode":state.rows.length?(state.source==="engine"?"Model ready":"Data loaded"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));$("feedHint").hidden=true;render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"&&!backupSnapshotActive){await refreshFeed(false)}
  }catch(error){
   if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
