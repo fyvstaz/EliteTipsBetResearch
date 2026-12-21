@@ -28,6 +28,9 @@ export function fitOpponentAdjustedPoisson(history, targetDate, options = {}) {
   const ridge = Math.max(0.01, Number(options.ridge ?? 1.5));
   const iterations = Math.max(1, Math.min(100, Math.floor(options.iterations ?? 32)));
   const step = clamp(Number(options.step ?? 0.55), 0.05, 1);
+  const interceptRidge = Math.max(0, Number(options.interceptRidge ?? 0));
+  const priorHomeGoals = Math.max(0.2, Number(options.priorHomeGoals ?? 1.45));
+  const priorAwayGoals = Math.max(0.2, Number(options.priorAwayGoals ?? 1.15));
   const valid = (Array.isArray(history) ? history : []).filter(validMatch).filter(match => match.date < targetDate)
     .map(match => ({ date:String(match.date), home:normalizeTeamName(match.home), away:normalizeTeamName(match.away),
       home_score:Number(match.home_score), away_score:Number(match.away_score) }))
