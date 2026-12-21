@@ -127,7 +127,7 @@ const counts = Object.fromEntries(LEAGUES.map(([league]) => [league, {
   targetFixtures: fixtures.filter(m => m.league === league).length
 }]));
 const dataset = {
-  schema: "our-engine-espn-replay-dataset-v1",
+  schema: "our-engine-espn-replay-dataset-v1",\n  collectorVersion: "1.0.1",
   generatedAt: new Date().toISOString(),
   source: "ESPN public team schedules",
   dateBasis: "Africa/Lagos calendar date",
