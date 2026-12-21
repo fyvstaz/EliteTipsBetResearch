@@ -176,6 +176,9 @@ test("replay harness uses only strictly prior same-league results and emits mark
   assert.equal(baseline.baselinePredictions.length, 5);
   assert.equal(baseline.comparison["Double Chance"].v1.n, 1);
   assert.equal(baseline.comparison["Double Chance"].v2.n, 1);
+  assert.equal(baseline.hybridPredictions.length, 5);
+  assert.equal(baseline.hybridPredictions.find(x => x.market === "Double Chance").modelSource, "v2");
+  assert.equal(baseline.hybridPredictions.find(x => x.market === "BTTS").modelSource, "v1");
   for (const metric of Object.values(baseline.byMarket)) {
     assert.equal(metric.n, 1);
     assert.ok(metric.brier >= 0 && metric.brier <= 1);
@@ -231,4 +234,31 @@ test("tuning sample is restricted to the earlier window and capped per competiti
   assert.ok(sample.fixtures.every(x => x.date >= "2026-01-01" && x.date <= "2026-09-10"));
   assert.equal(sample.coverage["League A"].available, 40);
   assert.equal(sample.coverage["League A"].sampled, 12);
+});
+
+
+test("market router uses V2 for 1X2 and Double Chance and V1 for weaker markets", async () => {
+  const { routeFootballMarkets, MARKET_ROUTER_VERSION } = await import("../supabase/functions/_shared/football-market-router.mjs");
+  const v1 = { modelVersion: "v1", markets: {
+    "1X2": { Home: 0.4, Draw: 0.3, Away: 0.3 },
+    "Double Chance": { "1X": 0.7, "X2": 0.6, "12": 0.7 },
+    Goals: { "Over 2.5": 0.45, "Under 2.5": 0.55 },
+    BTTS: { Yes: 0.6, No: 0.4 },
+    "Correct Score": { "1-0": 0.2 }
+  }};
+  const v2 = { modelVersion: "v2", markets: {
+    "1X2": { Home: 0.5, Draw: 0.25, Away: 0.25 },
+    "Double Chance": { "1X": 0.75, "X2": 0.5, "12": 0.75 },
+    Goals: { "Over 2.5": 0.5, "Under 2.5": 0.5 },
+    BTTS: { Yes: 0.5, No: 0.5 },
+    "Correct Score": { "2-0": 0.18 }
+  }};
+  const routed = routeFootballMarkets(v1, v2);
+  assert.equal(routed.modelVersion, MARKET_ROUTER_VERSION);
+  assert.deepEqual(routed.markets["1X2"], v2.markets["1X2"]);
+  assert.deepEqual(routed.markets["Double Chance"], v2.markets["Double Chance"]);
+  assert.deepEqual(routed.markets.Goals, v1.markets.Goals);
+  assert.deepEqual(routed.markets.BTTS, v1.markets.BTTS);
+  assert.deepEqual(routed.markets["Correct Score"], v1.markets["Correct Score"]);
+  assert.equal(routeFootballMarkets(null, v2), null);
 });
