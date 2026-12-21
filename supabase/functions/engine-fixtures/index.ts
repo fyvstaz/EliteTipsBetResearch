@@ -1,3 +1,4 @@
+// Synchronized from Supabase production Edge Function version 5 on 2026-12-09.
 const ALLOWED_ORIGINS=new Set(["https://fyvstaz.github.io"]);
 const LEAGUES:Record<string,string[]> = {
  "Turkey League":["tur.1"],"England Premier League":["eng.1"],"Italy League":["ita.1"],
