@@ -1,4 +1,5 @@
-// Verified byte-for-byte against Supabase production Edge Function version 34 on 2026-12-21.\nimport { normalizeV2ModelInputs } from "../_shared/feature-snapshot-v2.mjs";
+// Verified byte-for-byte against Supabase production Edge Function version 34 on 2026-12-21.
+import { normalizeV2ModelInputs } from "../_shared/feature-snapshot-v2.mjs";
 const ALLOWED_ORIGINS=new Set(["https://fyvstaz.github.io"]);
 const CATEGORIES=new Set(["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Balanced Value","Higher Odds"]);
 const LEAGUES=new Set(["Turkey League","England Premier League","Italy League","Spain League","Germany League","France League","Portugal League","Netherlands League","Scotland League","Denmark League","Switzerland League","Belgium League","Greece League","Champions League","Uefa League","Uefa Nationel","Champions League Women","Germany Cup","England EFL Cup","England League Cup","England FA Cup","England 1 League","England Championship","Germany 2 League","France 2 League","Italy B League","Italy Cup","Spain 2 League","Spain Cup","Netherland 2 League","Netherland Cup","Brazil League","Mexico League","Norway League","Sweden League","Austria League","Argentina League","Argentina B League","Portugal Cup","USA League","NBA","WNBA","ATP Tour","WTA Tour"]);
