@@ -48,7 +48,7 @@ Deno.serve(async (req:Request)=>{
   if(suppliedToken!==expectedToken)return reply(req,{error:"Unauthorised shadow request"},401);
   try{
     const body:any=await req.json(),date=String(body?.date??"");
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return reply(req,{error:"A Lagos-local YYYY-MM-DD date is required"},400);
+    if(!isIsoDate(date))return reply(req,{error:"A real Lagos-local YYYY-MM-DD calendar date is required"},400);
     const targetYear=Number(date.slice(0,4));
     const seasons:number[]=Array.isArray(body?.seasons)?[...new Set((body.seasons as unknown[]).map(Number))]:[targetYear-1,targetYear];
     if(seasons.length<1||seasons.length>2||seasons.some(y=>!Number.isInteger(y)||y<2010||y>targetYear))return reply(req,{error:"Provide one or two valid season years"},400);
