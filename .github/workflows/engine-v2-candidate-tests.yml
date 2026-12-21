@@ -8,7 +8,7 @@ on:
       - "supabase/functions/_shared/football-model-v2.mjs"
       - "supabase/functions/engine-model-v2/**"
       - "tests/football-model-v2.test.cjs"
-      - "scripts/evaluate-engine-v2.mjs"
+      - "scripts/evaluate-engine-v2.mjs"\n      - "scripts/tune-engine-v2.mjs"\n      - "supabase/functions/_shared/football-model-v1-baseline.mjs"
       - ".github/workflows/engine-v2-candidate-tests.yml"
   pull_request:
     branches:
