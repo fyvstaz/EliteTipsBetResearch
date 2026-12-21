@@ -1,0 +1,97 @@
+name: Our Engine V1 vs V2 ESPN walk-forward replay
+
+on:
+  push:
+    branches:
+      - engine/architecture-upgrade-audit
+    paths:
+      - "scripts/fetch-espn-replay-data.mjs"
+      - "scripts/evaluate-engine-v2.mjs"
+      - "scripts/tune-engine-v2.mjs"
+      - "supabase/functions/_shared/football-model-v1-baseline.mjs"
+      - "supabase/functions/_shared/football-model-v2.mjs"
+      - ".github/workflows/engine-v2-espn-replay.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  espn-walk-forward-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out isolated candidate branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fetch ESPN historical schedules
+        run: node scripts/fetch-espn-replay-data.mjs --start=2026-09-11 --end=2026-12-04 --seasons=2025,2026 --out=espn-replay-dataset.json
+      - name: Tune V2 on the earlier Jan-Sep window only
+        run: node scripts/tune-engine-v2.mjs espn-replay-dataset.json v2-options.json v2-tuning-report.json
+      - name: Prepare holdout-informed hybrid route for forward shadow candidate
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const tuned = JSON.parse(fs.readFileSync("v2-options.json", "utf8"));
+          const candidate = {
+            model: tuned.model,
+            minimumLeagueMatches: tuned.minimumLeagueMatches,
+            minimumTeamMatches: tuned.minimumTeamMatches,
+            routingPolicy: { default: {
+              "1X2": "v2",
+              "Double Chance": "v2",
+              "Goals": "v1",
+              "BTTS": "v1",
+              "Correct Score": "v1"
+            }}
+          };
+          fs.writeFileSync("v2-hybrid-options.json", JSON.stringify(candidate, null, 2) + "\n");
+          NODE
+      - name: Run frozen default V2 comparison
+        run: node scripts/evaluate-engine-v2.mjs espn-replay-dataset.json v1-v2-default-report.json
+      - name: Run tuned V2 and market-routed hybrid comparison
+        run: node scripts/evaluate-engine-v2.mjs espn-replay-dataset.json v1-v2-tuned-report.json --options-file=v2-hybrid-options.json
+      - name: Write paired evaluation summary
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const d = JSON.parse(fs.readFileSync("v1-v2-default-report.json", "utf8"));
+          const t = JSON.parse(fs.readFileSync("v1-v2-tuned-report.json", "utf8"));
+          const tune = JSON.parse(fs.readFileSync("v2-tuning-report.json", "utf8"));
+          const lines = [
+            "## Our Engine V1 vs V2 — ESPN walk-forward replay",
+            "",
+            `Later evaluation window: ${d.fixtureWindow.start} to ${d.fixtureWindow.end}`,
+            `Common fixtures evaluated: ${d.fixtureWindow.evaluated} / ${d.fixtureWindow.requested}`,
+            `Skipped for insufficient history: ${d.skipped.insufficientHistory}`,
+            `Earlier tuning window: ${tune.tuningWindow.start} to ${tune.tuningWindow.end}; sample: ${tune.sample.fixtures} fixtures`,
+            `Selected V2 parameters: \`${JSON.stringify(tune.best.model)}\``,
+            "Forward-shadow hybrid route: V2 for 1X2 and Double Chance; frozen V1 for Goals, BTTS and Correct Score.",
+            "",
+            "| Market | V1 hit | Tuned V2 hit | Hybrid hit | V1 Brier | Tuned V2 Brier | Hybrid Brier | Hybrid log loss | Hybrid ECE |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|"
+          ];
+          for (const market of Object.keys(t.comparison)) {
+            const b = t.comparison[market], h = t.byMarketHybrid[market];
+            const f = v => v == null ? "—" : (v * 100).toFixed(2) + "%";
+            const n = v => v == null ? "—" : v.toFixed(5);
+            lines.push(`| ${market} | ${f(b.v1.hitRate)} | ${f(b.v2.hitRate)} | ${f(h.hitRate)} | ${n(b.v1.brier)} | ${n(b.v2.brier)} | ${n(h.brier)} | ${n(h.logLoss)} | ${f(h.ece)} |`);
+          }
+          lines.push("", "> The earlier window selects V2 parameters; the later window was inspected in prior research and informs the conservative market router. This is chronological revalidation, not a pristine blind holdout. No ROI or CLV claim is made.");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          NODE
+      - name: Upload dataset, tuning report and paired evaluations
+        uses: actions/upload-artifact@v4
+        with:
+          name: our-engine-espn-v1-v2-replay
+          path: |
+            espn-replay-dataset.json
+            v2-options.json
+            v2-hybrid-options.json
+            v2-tuning-report.json
+            v1-v2-default-report.json
+            v1-v2-tuned-report.json
+          if-no-files-found: error
+          retention-days: 14
