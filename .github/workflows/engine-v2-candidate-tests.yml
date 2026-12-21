@@ -14,10 +14,11 @@ on:
       - "tests/football-model-v2.test.cjs"
       - "scripts/evaluate-engine-v2.mjs"
       - "scripts/tune-engine-v2.mjs"
+      - "supabase/migrations/**"
       - ".github/workflows/engine-v2-candidate-tests.yml"
   pull_request:
     branches:
-      - engine/architecture-upgrade-audit
+      - main
     paths:
       - "supabase/functions/_shared/football-model-v2.mjs"
       - "supabase/functions/_shared/football-model-v1-baseline.mjs"
