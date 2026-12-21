@@ -173,6 +173,9 @@ test("replay harness uses only strictly prior same-league results and emits mark
   assert.equal(contaminated.fixtureWindow.evaluated, 1);
   assert.deepEqual(contaminated.predictions.map(x => x.probability), baseline.predictions.map(x => x.probability));
   assert.equal(baseline.predictions.length, 5);
+  assert.equal(baseline.baselinePredictions.length, 5);
+  assert.equal(baseline.comparison["Double Chance"].v1.n, 1);
+  assert.equal(baseline.comparison["Double Chance"].v2.n, 1);
   for (const metric of Object.values(baseline.byMarket)) {
     assert.equal(metric.n, 1);
     assert.ok(metric.brier >= 0 && metric.brier <= 1);
@@ -193,4 +196,24 @@ test("replay harness excludes invalid fixtures and insufficient-history forecast
   assert.equal(result.skipped.invalidFixtures, 1);
   assert.equal(result.skipped.insufficientHistory, 1);
   assert.equal(result.predictions.length, 0);
+});
+
+
+test("frozen V1 comparator reproduces venue-aware baseline probabilities", async () => {
+  const { predictFootballMarketsV1Baseline } = await import("../supabase/functions/_shared/football-model-v1-baseline.mjs");
+  const history = [];
+  for (let i = 0; i < 12; i += 1) {
+    const day = String(i + 1).padStart(2, "0");
+    history.push({ date: "2026-09-" + day, home: "Alpha FC", away: "Gamma FC", home_score: 2, away_score: 0 });
+    history.push({ date: "2026-09-" + day, home: "Gamma FC", away: "Beta FC", home_score: 0, away_score: 1 });
+  }
+  const prediction = predictFootballMarketsV1Baseline(history, "Alpha FC", "Beta FC");
+  assert.equal(prediction.modelVersion, "venue-aware-weighted-poisson-v1-frozen-baseline");
+  assert.equal(prediction.trainingMatchCount, 24);
+  assert.ok(prediction.homeSample >= 6 && prediction.awaySample >= 6);
+  const oneXTwo = prediction.markets["1X2"];
+  assert.ok(Math.abs(Object.values(oneXTwo).reduce((a, b) => a + b, 0) - 1) < 1e-10);
+  for (const market of Object.values(prediction.markets)) {
+    for (const probability of Object.values(market)) assert.ok(probability >= 0 && probability <= 1);
+  }
 });
