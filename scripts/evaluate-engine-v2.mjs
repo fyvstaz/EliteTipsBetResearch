@@ -136,12 +136,12 @@ if (process.argv[1] && import.meta.url === new URL("file://" + resolve(process.a
   const optionsArg = process.argv.find(x => x.startsWith("--options-file="));
   const options = optionsArg ? JSON.parse(readFileSync(resolve(optionsArg.slice("--options-file=".length)), "utf8")) : {};
   if (!positional[0]) {
-    process.stderr.write("Usage: node scripts/evaluate-engine-v2.mjs <input.json> [output.json] [--options-file=options.json]\\n");
+    process.stderr.write("Usage: node scripts/evaluate-engine-v2.mjs <input.json> [output.json] [--options-file=options.json]\n");
     process.exitCode = 2;
   } else {
     const result = evaluateDataset(JSON.parse(readFileSync(inputPath, "utf8")), options);
     const output = JSON.stringify(result, null, 2);
-    if (positional[1]) writeFileSync(resolve(positional[1]), output + "\\n");
-    else process.stdout.write(output + "\\n");
+    if (positional[1]) writeFileSync(resolve(positional[1]), output + "\n");
+    else process.stdout.write(output + "\n");
   }
 }
