@@ -15,6 +15,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fitOpponentAdjustedPoisson, predictFootballMarkets } from "../supabase/functions/_shared/football-model-v2.mjs";
+import { predictFootballMarketsV1Baseline } from "../supabase/functions/_shared/football-model-v1-baseline.mjs";
 
 const isDate = value => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ""))) return false;
@@ -83,7 +84,7 @@ export function evaluateDataset(input, options = {}) {
   const fixtures = validateRows(input?.fixtures, "fixtures").sort((a, b) => a.date.localeCompare(b.date) || String(a.league).localeCompare(String(b.league)));
   const minLeagueMatches = Math.max(50, Number(options.minimumLeagueMatches ?? 50));
   const minimumMatches = Math.max(6, Number(options.minimumTeamMatches ?? 6));
-  const rows = [], skipped = { invalidMatches: (input?.matches?.length ?? 0) - matches.length, invalidFixtures: (input?.fixtures?.length ?? 0) - fixtures.length, insufficientHistory: 0 };
+  const rows = [], baselineRows = [], skipped = { invalidMatches: (input?.matches?.length ?? 0) - matches.length, invalidFixtures: (input?.fixtures?.length ?? 0) - fixtures.length, insufficientHistory: 0 };
   for (const fixture of fixtures) {
     const league = String(fixture.league).trim();
     const history = matches.filter(match => String(match.league).trim() === league && match.date < fixture.date);
@@ -92,6 +93,14 @@ export function evaluateDataset(input, options = {}) {
       minimumLeagueMatches: minLeagueMatches, minimumMatches, ...(options.prediction ?? {})
     });
     if (!prediction) { skipped.insufficientHistory++; continue; }
+    const baseline = predictFootballMarketsV1Baseline(history, fixture.home, fixture.away, options.baseline ?? {});
+    for (const selected of selectedMarkets(baseline)) {
+      baselineRows.push({ date: fixture.date, league, fixture: fixture.home + " vs " + fixture.away,
+        market: selected.market, selection: selected.selection,
+        probability: clamp(Number(selected.probability), 0, 1),
+        outcome: outcomeFor(selected.market, selected.selection, fixture),
+        modelVersion: baseline.modelVersion, trainingMatchCount: baseline.trainingMatchCount });
+    }
     for (const selected of selectedMarkets(prediction)) {
       rows.push({ date: fixture.date, league, fixture: fixture.home + " vs " + fixture.away,
         market: selected.market, selection: selected.selection,
@@ -101,13 +110,24 @@ export function evaluateDataset(input, options = {}) {
     }
   }
   const byMarket = Object.fromEntries([...new Set(rows.map(x => x.market))].sort().map(market => [market, summarize(rows.filter(x => x.market === market))]));
+  const byMarketV1 = Object.fromEntries([...new Set(baselineRows.map(x => x.market))].sort().map(market => [market, summarize(baselineRows.filter(x => x.market === market))]));
+  const comparison = Object.fromEntries([...new Set(rows.map(x => x.market))].sort().map(market => {
+    const v1 = byMarketV1[market], v2 = byMarket[market];
+    return [market, { v1, v2, deltaV2MinusV1: {
+      hitRate: v1.hitRate === null || v2.hitRate === null ? null : v2.hitRate - v1.hitRate,
+      brier: v1.brier === null || v2.brier === null ? null : v2.brier - v1.brier,
+      logLoss: v1.logLoss === null || v2.logLoss === null ? null : v2.logLoss - v1.logLoss,
+      ece: v1.ece === null || v2.ece === null ? null : v2.ece - v1.ece
+    }}];
+  }));
   const byLeague = Object.fromEntries([...new Set(rows.map(x => x.league))].sort().map(league => [league, Object.fromEntries([...new Set(rows.filter(x => x.league === league).map(x => x.market))].sort().map(market => [market, summarize(rows.filter(x => x.league === league && x.market === market))]))]));
   const dates = fixtures.map(x => x.date).sort();
-  return { schema: "our-engine-v2-walk-forward-evaluation-v1", modelVersion: rows[0]?.modelVersion ?? null,
+  return { schema: "our-engine-v2-vs-frozen-v1-walk-forward-evaluation-v2", modelVersion: rows[0]?.modelVersion ?? null,
+    baselineModelVersion: baselineRows[0]?.modelVersion ?? null,
     rules: { sameLeagueHistoryOnly: true, strictPriorLocalDateOnly: true, minimumLeagueMatches: minLeagueMatches, minimumTeamMatches: minimumMatches,
       selection: "highest-probability outcome within each market", note: "This is model-selection accuracy and proper scoring, not ROI, CLV or bookmaker-relative skill." },
     fixtureWindow: { start: dates[0] ?? null, end: dates.at(-1) ?? null, requested: fixtures.length, evaluated: new Set(rows.map(x => x.fixture + "|" + x.date)).size },
-    skipped, byMarket, byLeague, predictions: rows };
+    skipped, byMarket, byMarketV1, comparison, byLeague, predictions: rows, baselinePredictions: baselineRows };
 }
 
 if (process.argv[1] && import.meta.url === new URL("file://" + resolve(process.argv[1])).href) {
