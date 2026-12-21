@@ -1,6 +1,13 @@
 name: Deploy Elite Tips Supabase frontend to GitHub Pages
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "tests/**"
+      - ".github/workflows/deploy-pages.yml"
   push:
     branches:
       - main
@@ -47,6 +54,7 @@ jobs:
           path: docs
 
   deploy:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
