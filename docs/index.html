@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#070e19">
+  <meta name="theme-color" content="#f4f7fb">
   <title>EliteTips | Football Intelligence</title>
-  <link rel="stylesheet" href="static/styles.css?v=20261221-01">
+  <link rel="stylesheet" href="static/styles.css?v=20261221-02">
+  <link rel="stylesheet" href="static/overhaul.css?v=20261221-02">
 </head>
 <body>
   <div class="app-shell">
@@ -18,12 +19,13 @@
       <nav id="categoryNav" class="category-nav" aria-label="Prediction categories"></nav>
     </aside>
 
-    <main class="main">
+    <a class="skip-link" href="#mainContent">Skip to predictions</a>
+    <main class="main" id="mainContent" tabindex="-1">
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">ET</span><strong>ELITE TIPS</strong></div>
         <div class="topbar-meta"><span class="feed-indicator"></span> LIVE PREDICTIONS</div>
         <button id="syncAllBtn" class="refresh-btn" type="button" title="Refresh all 18 Elite Reference Feed categories">Sync all 18</button>
-        <button id="refreshBtn" class="refresh-btn"><span class="refresh-icon">↻</span> Refresh feed</button>
+        <button id="refreshBtn" class="refresh-btn" type="button" aria-label="Refresh current prediction feed"><span class="refresh-icon">↻</span> Refresh feed</button>
       </header>
 
       <section class="page-heading">
@@ -45,7 +47,7 @@
             <button class="view-btn" data-view="detail" aria-pressed="false">▤ Detailed</button>
           </div>
         </div>
-        <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Search teams, league or selection"></label>
+        <label class="search-box"><span>⌕</span><input id="searchInput" type="search" aria-label="Search predictions" placeholder="Search teams, league or selection"></label>
       </section>
       <nav class="period-switch-row" aria-label="Prediction period">
         <div class="mode-switch" role="group" aria-label="Choose prediction period">
@@ -77,7 +79,7 @@
   </div>
   <section id="accumulatorTray" class="accumulator-tray" aria-label="Accumulator slip"><button id="slipToggle" class="slip-toggle" type="button" aria-expanded="false">Accumulator Slip (0 Legs)</button><div id="slipPanel" class="slip-panel" hidden><div class="slip-panel-heading"><strong>Accumulator Slip</strong><div class="slip-total"><span>LIVE MULTIPLIED ODDS</span><strong id="slipTotal">—</strong></div></div><ol id="slipLegs" class="slip-legs"><li class="slip-empty">No selections added yet.</li></ol><p class="slip-discipline-note">Cushion discipline: favour Double Chance 1X/X2 and Over 1.5 Goals where the evidence supports them. Away-win 1X2 selections carry higher variance. Model fair odds are estimates, not SportyBet quotes; confirm every price and market before placing a bet.</p><div class="slip-actions"><button id="copySlipBtn" class="slip-copy-btn" type="button" disabled>Copy Selections</button><button id="clearSlipBtn" class="slip-clear-btn" type="button" disabled>Clear All</button></div></div></section>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="static/categories.js?v=20261221-01" defer></script>
-  <script src="static/app.js?v=20261221-01" defer></script>
+  <script src="static/categories.js?v=20261221-02" defer></script>
+  <script src="static/app.js?v=20261221-02" defer></script>
 </body>
 </html>
