@@ -72,7 +72,7 @@ The earlier tuning sample's pooled route suggestion was V2 for Double Chance and
 
 The hybrid avoids the later-window regressions by retaining V1 in the three weaker markets. This is a candidate route informed by an already-inspected later period; it is not a fresh blind test and is not approved for production.
 
-## 3. Double Chance by competition
+## 4. Double Chance by competition
 
 | Competition | n | V1 hit | V2 hit | Δ hit | V1 Brier | V2 Brier |
 |---|---:|---:|---:|---:|---:|---:|
@@ -89,7 +89,7 @@ The hybrid avoids the later-window regressions by retaining V1 in the three weak
 
 The league split prevents a blanket promotion. England Premier League and Portugal regress on both hit rate and Brier score. France has a lower hit rate but a slightly better Brier score. Germany, Netherlands, Scotland, Italy and both second-tier leagues are promising, but per-league sample sizes remain modest.
 
-## 4. Statistical caveats
+## 5. Statistical caveats
 
 - Hit-rate confidence intervals overlap for the overall V1/V2 comparisons. The replay is evidence of a candidate improvement, not proof of a durable edge.
 - The 849-fixture period has now been inspected and is **not a blind holdout** for future tuning decisions.
@@ -98,7 +98,7 @@ The league split prevents a blanket promotion. England Premier League and Portug
 - The optional Dixon–Coles correction was disabled; this replay does not test its effect.
 - ESPN coverage was complete for the selected schedule requests, but ESPN is still one data source. Team naming, postponements, neutral venues and competition-specific schedule quirks require ongoing QA.
 
-## 5. Promotion decision
+## 6. Promotion decision
 
 **Decision: no full production promotion.**
 
@@ -110,7 +110,7 @@ The league split prevents a blanket promotion. England Premier League and Portug
 6. Start a fresh, frozen 90-day forward shadow period after parameters and market rules are locked.
 7. Promote market-by-market and competition-by-competition only after the fresh window confirms improvement with adequate sample size and proper scoring.
 
-## 6. Reproducibility
+## 7. Reproducibility
 
 - Dataset collector: `scripts/fetch-espn-replay-data.mjs`
 - Paired evaluator: `scripts/evaluate-engine-v2.mjs`
