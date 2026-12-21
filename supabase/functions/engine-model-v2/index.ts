@@ -9,52 +9,52 @@ const LEAGUES = {
   "Portugal League":"por.1","Scotland League":"sco.1","England Championship":"eng.2",
   "Germany 2 League":"ger.2"
 };
-const cors=req=>{
+const cors=(req:Request)=>{
   const origin=req.headers.get("origin")??"";
   return {"access-control-allow-origin":ALLOWED_ORIGINS.has(origin)?origin:"https://fyvstaz.github.io",
     "access-control-allow-headers":"content-type","access-control-allow-methods":"POST, OPTIONS",
     "access-control-max-age":"86400","vary":"Origin"};
 };
-const reply=(req,data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors(req),"content-type":"application/json","cache-control":"no-store"}});
-const isIsoDate=value=>{
+const reply=(req:Request,data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors(req),"content-type":"application/json","cache-control":"no-store"}});
+const isIsoDate=(value:unknown)=>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value??"")))return false;
   const parsed=new Date(String(value)+"T00:00:00Z");
   return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===String(value);
 };
-const localDate=value=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
-const norm=value=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
-const scoreValue=value=>value&&typeof value==="object"?value.value??value.displayValue??null:value??null;
-const getJson=async url=>{const response=await fetch(url,{headers:{accept:"application/json","user-agent":"OurEngineV2Shadow/1.0"}});if(!response.ok)throw new Error("ESPN HTTP "+response.status);return await response.json();};
-async function mapLimit(items,limit,fn){
+const localDate=(value:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
+const norm=(value:unknown)=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+const scoreValue=(value:any):any=>value&&typeof value==="object"?value.value??value.displayValue??null:value??null;
+const getJson=async (url:string):Promise<any>=>{const response=await fetch(url,{headers:{accept:"application/json","user-agent":"OurEngineV2Shadow/1.0"}});if(!response.ok)throw new Error("ESPN HTTP "+response.status);return await response.json();};
+async function mapLimit(items:any[],limit:number,fn:(item:any,index:number)=>Promise<any>):Promise<any[]>{
   const out=new Array(items.length);let cursor=0;
   await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
     while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i],i);}catch(error){out[i]={error:error instanceof Error?error.message:"Request failed"};}}
   }));
   return out;
 }
-function previousDate(date){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);}
+function previousDate(date:string){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);}
 
-Deno.serve(async req=>{
+Deno.serve(async (req:Request)=>{
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors(req)});
   if(req.method!=="POST")return reply(req,{error:"POST required"},405);
   const origin=req.headers.get("origin")??"";
   if(origin&&!ALLOWED_ORIGINS.has(origin))return reply(req,{error:"Origin not allowed"},403);
   try{
-    const body=await req.json(),date=String(body?.date??"");
+    const body:any=await req.json(),date=String(body?.date??"");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return reply(req,{error:"A Lagos-local YYYY-MM-DD date is required"},400);
     const targetYear=Number(date.slice(0,4));
-    const seasons=Array.isArray(body?.seasons)?[...new Set(body.seasons.map(Number))]:[targetYear-1,targetYear];
+    const seasons:number[]=Array.isArray(body?.seasons)?[...new Set((body.seasons as unknown[]).map(Number))]:[targetYear-1,targetYear];
     if(seasons.length<1||seasons.length>2||seasons.some(y=>!Number.isInteger(y)||y<2010||y>targetYear))return reply(req,{error:"Provide one or two valid season years"},400);
     const base="https://site.api.espn.com/apis/site/v2/sports/soccer/";
     const scoreboardJobs=Object.entries(LEAGUES).flatMap(([league,slug])=>[date,previousDate(date)].map(day=>({league,slug,day})));
     const scoreboardResults=await mapLimit(scoreboardJobs,10,job=>getJson(base+job.slug+"/scoreboard?dates="+job.day.replace(/-/g,"")));
-    const fixturesById=new Map(),scoreboardErrors=[];
+    const fixturesById=new Map<string,any>(),scoreboardErrors:any[]=[];
     for(let i=0;i<scoreboardResults.length;i++){
       const result=scoreboardResults[i],job=scoreboardJobs[i];
       if(result?.error){scoreboardErrors.push({league:job.league,date:job.day,error:result.error});continue;}
       for(const event of result?.events??[]){
         const competition=event?.competitions?.[0]??{},competitors=competition.competitors??[];
-        const home=competitors.find(x=>x.homeAway==="home"),away=competitors.find(x=>x.homeAway==="away");
+        const home=competitors.find((x:any)=>x.homeAway==="home"),away=competitors.find((x:any)=>x.homeAway==="away");
         if(!home||!away)continue;
         const kickoff=String(event.date??competition.date??"");
         if(!kickoff||localDate(kickoff)!==date)continue;
@@ -65,36 +65,36 @@ Deno.serve(async req=>{
           home:String(home.team?.displayName??home.team?.name??""),away:String(away.team?.displayName??away.team?.name??"")});
       }
     }
-    const fixtures=[...fixturesById.values()].sort((a,b)=>a.kickoff.localeCompare(b.kickoff));
+    const fixtures:any[]=[...fixturesById.values()].sort((a,b)=>a.kickoff.localeCompare(b.kickoff));
     if(!fixtures.length)return reply(req,{source:"Our Engine",model_version:MODEL_VERSION,date,generated_at:new Date().toISOString(),fixture_count:0,prediction_count:0,predictions:[],message:"No upcoming fixtures for the requested date",scoreboard_errors:scoreboardErrors});
-    const groups=new Map();
+    const groups=new Map<string,any>();
     for(const fixture of fixtures){
       if(!groups.has(fixture.league))groups.set(fixture.league,{slug:fixture.league_slug,fixtures:[],teams:new Set()});
       const group=groups.get(fixture.league);group.fixtures.push(fixture);group.teams.add(fixture.home);group.teams.add(fixture.away);
     }
     // Fetch team directories first, then use one global concurrency limit for all schedules.
     const groupEntries=[...groups.entries()];
-    const directories=await mapLimit(groupEntries,5,async([league,group])=>{
+    const directories=await mapLimit(groupEntries,5,async([league,group]:[string,any])=>{
       const directory=await getJson(base+group.slug+"/teams?limit=1000");
-      const directoryTeams=(directory?.sports?.[0]?.leagues?.[0]?.teams??[]).map(x=>x?.team).filter(Boolean);
+      const directoryTeams:any[]=(directory?.sports?.[0]?.leagues?.[0]?.teams??[]).map((x:any)=>x?.team).filter(Boolean);
       const matched=[...group.teams].map(name=>{
-        const key=norm(name),exact=directoryTeams.find(t=>[t.displayName,t.name,t.location,t.shortDisplayName].some(v=>norm(v)===key));
-        const fuzzy=exact??directoryTeams.find(t=>[t.displayName,t.name,t.location,t.shortDisplayName].some(v=>{const n=norm(v);return n.length>=6&&(n.includes(key)||key.includes(n));}));
+        const key=norm(name),exact=directoryTeams.find((t:any)=>[t.displayName,t.name,t.location,t.shortDisplayName].some((v:any)=>norm(v)===key));
+        const fuzzy=exact??directoryTeams.find((t:any)=>[t.displayName,t.name,t.location,t.shortDisplayName].some((v:any)=>{const n=norm(v);return n.length>=6&&(n.includes(key)||key.includes(n));}));
         return {name,team:fuzzy??null};
       });
       const unique=[...new Map(matched.filter(x=>x.team).map(x=>[String(x.team.id),x.team])).values()];
       return {league,slug:group.slug,requestedTeams:group.teams.size,matched,unique};
     });
-    const scheduleJobs=[];
+    const scheduleJobs:any[]=[];
     for(const directory of directories)for(const team of directory.unique)for(const season of seasons)scheduleJobs.push({...directory,team,season});
     const scheduleResults=await mapLimit(scheduleJobs,12,job=>getJson(base+job.slug+"/teams/"+job.team.id+"/schedule?season="+job.season));
-    const matchesByLeague=new Map(groupEntries.map(([league])=>[league,new Map()]));
-    const coverage=new Map(directories.map(d=>[d.league,{league:d.league,requested_teams:d.requestedTeams,matched_teams:d.unique.length,
-      schedule_requests:d.unique.length*seasons.length,completed_results:0,schedule_errors:[],unmatched_teams:d.matched.filter(x=>!x.team).map(x=>x.name)}]));
+    const matchesByLeague=new Map<string,Map<string,any>>(groupEntries.map(([league])=>[league,new Map<string,any>()]));
+    const coverage=new Map<string,any>(directories.map((d:any)=>[d.league,{league:d.league,requested_teams:d.requestedTeams,matched_teams:d.unique.length,
+      schedule_requests:d.unique.length*seasons.length,completed_results:0,schedule_errors:[],unmatched_teams:d.matched.filter((x:any)=>!x.team).map((x:any)=>x.name)}]));
     for(let i=0;i<scheduleResults.length;i++){
-      const result=scheduleResults[i],job=scheduleJobs[i],stats=coverage.get(job.league);
+      const result=scheduleResults[i],job=scheduleJobs[i],stats=coverage.get(job.league)!;
       if(result?.error){stats.schedule_errors.push({team:job.team.displayName??job.team.name,season:job.season,error:result.error});continue;}
-      const targetMap=matchesByLeague.get(job.league);
+      const targetMap=matchesByLeague.get(job.league)!;
       for(const event of result?.events??[]){
         const competition=event?.competitions?.[0]??{},competitors=competition.competitors??[];
         const home=competitors.find(x=>x.homeAway==="home"),away=competitors.find(x=>x.homeAway==="away");
@@ -109,11 +109,11 @@ Deno.serve(async req=>{
           home_score:Number(hs),away_score:Number(as)});
       }
     }
-    const histories=new Map();
-    for(const [league,map] of matchesByLeague){const rows=[...map.values()];histories.set(league,rows);coverage.get(league).completed_results=rows.length;}
-    const fitByLeague=new Map();
+    const histories=new Map<string,any[]>();
+    for(const [league,map] of matchesByLeague){const rows=[...map.values()];histories.set(league,rows);coverage.get(league)!.completed_results=rows.length;}
+    const fitByLeague=new Map<string,any>();
     for(const [league,matches] of histories)fitByLeague.set(league,fitOpponentAdjustedPoisson(matches,date));
-    const predictions=fixtures.map(fixture=>{
+    const predictions:any[]=fixtures.map((fixture:any)=>{
       const fit=fitByLeague.get(fixture.league),prediction=predictFootballMarkets(fit,fixture.home,fixture.away);
       const homeSample=fit?.appearances.get(normalizeTeamName(fixture.home))??0;
       const awaySample=fit?.appearances.get(normalizeTeamName(fixture.away))??0;
