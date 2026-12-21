@@ -97,7 +97,7 @@ Deno.serve(async (req:Request)=>{
       const targetMap=matchesByLeague.get(job.league)!;
       for(const event of result?.events??[]){
         const competition=event?.competitions?.[0]??{},competitors=competition.competitors??[];
-        const home=competitors.find(x=>x.homeAway==="home"),away=competitors.find(x=>x.homeAway==="away");
+        const home=competitors.find((x:any)=>x.homeAway==="home"),away=competitors.find((x:any)=>x.homeAway==="away");
         if(!home||!away)continue;
         const kickoff=String(event.date??competition.date??"");if(!kickoff)continue;
         const status=competition.status??event.status??{},type=status.type??{};
