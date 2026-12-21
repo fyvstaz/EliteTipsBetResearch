@@ -72,7 +72,6 @@ export function tuneParameters(dataset) {
   const routingEvidence = {};
   const leagues = [...new Set(routeEvaluation.predictions.map(x => x.league))].sort();
   for (const league of leagues) {
-    routingPolicy[league] = {};
     routingEvidence[league] = {};
     for (const market of ["1X2","Double Chance","Goals","BTTS","Correct Score"]) {
       const v1 = routeEvaluation.baselinePredictions.filter(x => x.league === league && x.market === market);
@@ -80,7 +79,6 @@ export function tuneParameters(dataset) {
       const brier = rows => rows.length ? rows.reduce((sum, row) => sum + (row.probability - Number(row.outcome)) ** 2, 0) / rows.length : null;
       const v1Brier = brier(v1), v2Brier = brier(v2), n = Math.min(v1.length, v2.length);
       const useV2 = n >= 25 && v1Brier !== null && v2Brier !== null && (v1Brier - v2Brier) >= 0.01;
-      routingPolicy[league][market] = useV2 ? "v2" : "v1";
       routingEvidence[league][market] = { n, v1Brier, v2Brier, v2BrierImprovement: v1Brier === null || v2Brier === null ? null : v1Brier - v2Brier, selected: routingPolicy[league][market] };
     }
   }
