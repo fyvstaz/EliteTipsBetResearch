@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/fetch-espn-replay-data.mjs"
       - "scripts/evaluate-engine-v2.mjs"
+      - "scripts/tune-engine-v2.mjs"
       - "supabase/functions/_shared/football-model-v1-baseline.mjs"
       - "supabase/functions/_shared/football-model-v2.mjs"
       - ".github/workflows/engine-v2-espn-replay.yml"
@@ -27,37 +28,49 @@ jobs:
           node-version: "22"
       - name: Fetch ESPN historical schedules
         run: node scripts/fetch-espn-replay-data.mjs --start=2026-09-11 --end=2026-12-04 --seasons=2025,2026 --out=espn-replay-dataset.json
-      - name: Run paired chronological V1 vs V2 evaluation
-        run: node scripts/evaluate-engine-v2.mjs espn-replay-dataset.json v1-v2-replay-report.json
-      - name: Write evaluation summary
+      - name: Tune V2 on the earlier Jan-Sep window only
+        run: node scripts/tune-engine-v2.mjs espn-replay-dataset.json v2-options.json v2-tuning-report.json
+      - name: Run frozen default V2 comparison
+        run: node scripts/evaluate-engine-v2.mjs espn-replay-dataset.json v1-v2-default-report.json
+      - name: Run tuned V2 comparison on the later Sep-Dec window
+        run: node scripts/evaluate-engine-v2.mjs espn-replay-dataset.json v1-v2-tuned-report.json --options-file=v2-options.json
+      - name: Write paired evaluation summary
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const d = JSON.parse(fs.readFileSync("v1-v2-replay-report.json", "utf8"));
+          const d = JSON.parse(fs.readFileSync("v1-v2-default-report.json", "utf8"));
+          const t = JSON.parse(fs.readFileSync("v1-v2-tuned-report.json", "utf8"));
+          const tune = JSON.parse(fs.readFileSync("v2-tuning-report.json", "utf8"));
           const lines = [
             "## Our Engine V1 vs V2 — ESPN walk-forward replay",
             "",
-            `Window: ${d.fixtureWindow.start} to ${d.fixtureWindow.end}`,
-            `Fixtures evaluated: ${d.fixtureWindow.evaluated} / ${d.fixtureWindow.requested}`,
+            `Later evaluation window: ${d.fixtureWindow.start} to ${d.fixtureWindow.end}`,
+            `Common fixtures evaluated: ${d.fixtureWindow.evaluated} / ${d.fixtureWindow.requested}`,
             `Skipped for insufficient history: ${d.skipped.insufficientHistory}`,
+            `Earlier tuning window: ${tune.tuningWindow.start} to ${tune.tuningWindow.end}; sample: ${tune.sample.fixtures} fixtures`,
+            `Selected V2 parameters: \`${JSON.stringify(tune.best.model)}\``,
             "",
-            "| Market | V1 hit | V2 hit | V1 Brier | V2 Brier | V1 log loss | V2 log loss | V1 ECE | V2 ECE |",
+            "| Market | V1 hit | Default V2 hit | Tuned V2 hit | V1 Brier | Default Brier | Tuned Brier | Tuned log loss | Tuned ECE |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"
           ];
-          for (const [market, x] of Object.entries(d.comparison)) {
+          for (const market of Object.keys(t.comparison)) {
+            const a = d.comparison[market], b = t.comparison[market];
             const f = v => v == null ? "—" : (v * 100).toFixed(2) + "%";
             const n = v => v == null ? "—" : v.toFixed(5);
-            lines.push(`| ${market} | ${f(x.v1.hitRate)} | ${f(x.v2.hitRate)} | ${n(x.v1.brier)} | ${n(x.v2.brier)} | ${n(x.v1.logLoss)} | ${n(x.v2.logLoss)} | ${f(x.v1.ece)} | ${f(x.v2.ece)} |`);
+            lines.push(`| ${market} | ${f(b.v1.hitRate)} | ${f(a.v2.hitRate)} | ${f(b.v2.hitRate)} | ${n(b.v1.brier)} | ${n(a.v2.brier)} | ${n(b.v2.brier)} | ${n(b.v2.logLoss)} | ${f(b.v2.ece)} |`);
           }
-          lines.push("", "> Paired same-fixture comparison. Probabilities are selected market outcomes. This does not establish ROI, CLV or bookmaker-relative edge.");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          lines.push("", "> The tuning window precedes the later evaluation window. The later window has already been inspected in prior research, so this is chronological revalidation, not a pristine blind holdout. No ROI or CLV claim is made.");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\\n") + "\\n");
           NODE
-      - name: Upload raw replay dataset and report
+      - name: Upload dataset, tuning report and paired evaluations
         uses: actions/upload-artifact@v4
         with:
           name: our-engine-espn-v1-v2-replay
           path: |
             espn-replay-dataset.json
-            v1-v2-replay-report.json
+            v2-options.json
+            v2-tuning-report.json
+            v1-v2-default-report.json
+            v1-v2-tuned-report.json
           if-no-files-found: error
           retention-days: 14
