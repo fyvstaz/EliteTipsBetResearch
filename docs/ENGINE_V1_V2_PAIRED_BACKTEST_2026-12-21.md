@@ -117,6 +117,6 @@ The league split prevents a blanket promotion. England Premier League and Portug
 - Frozen V1 comparator: `supabase/functions/_shared/football-model-v1-baseline.mjs`\n- Market router: `supabase/functions/_shared/football-market-router.mjs`\n- Earlier-window tuner: `scripts/tune-engine-v2.mjs`
 - V2 candidate: `supabase/functions/_shared/football-model-v2.mjs`
 - Artifact: [raw ESPN dataset, tuning report and paired evaluations](https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770251154/artifacts/17423529338)
-- Automated tests: [17 passing Node tests and Deno endpoint type-check](https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770142132)
+- Automated tests: [19 passing Node tests, Deno endpoint type-check and standalone feature-snapshot module check](https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770995303)
 
 No production database, Reference Feed, or live endpoint was modified during this replay.
