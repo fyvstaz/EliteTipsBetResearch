@@ -217,3 +217,18 @@ test("frozen V1 comparator reproduces venue-aware baseline probabilities", async
     for (const probability of Object.values(market)) assert.ok(probability >= 0 && probability <= 1);
   }
 });
+
+
+test("tuning sample is restricted to the earlier window and capped per competition", async () => {
+  const { buildTuningSample } = await import("../scripts/tune-engine-v2.mjs");
+  const matches = Array.from({ length: 40 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+    league: "League A", home: "Alpha", away: "Beta", home_score: 1, away_score: 0
+  }));
+  matches.push({ date: "2026-09-11", league: "League A", home: "Alpha", away: "Beta", home_score: 2, away_score: 0 });
+  const sample = buildTuningSample({ matches }, 12);
+  assert.equal(sample.fixtures.length, 12);
+  assert.ok(sample.fixtures.every(x => x.date >= "2026-01-01" && x.date <= "2026-09-10"));
+  assert.equal(sample.coverage["League A"].available, 40);
+  assert.equal(sample.coverage["League A"].sampled, 12);
+});
