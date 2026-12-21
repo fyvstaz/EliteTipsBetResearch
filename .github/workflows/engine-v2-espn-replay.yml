@@ -60,7 +60,7 @@ jobs:
             lines.push(`| ${market} | ${f(b.v1.hitRate)} | ${f(a.v2.hitRate)} | ${f(b.v2.hitRate)} | ${n(b.v1.brier)} | ${n(a.v2.brier)} | ${n(b.v2.brier)} | ${n(b.v2.logLoss)} | ${f(b.v2.ece)} |`);
           }
           lines.push("", "> The tuning window precedes the later evaluation window. The later window has already been inspected in prior research, so this is chronological revalidation, not a pristine blind holdout. No ROI or CLV claim is made.");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\\n") + "\\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           NODE
       - name: Upload dataset, tuning report and paired evaluations
         uses: actions/upload-artifact@v4
