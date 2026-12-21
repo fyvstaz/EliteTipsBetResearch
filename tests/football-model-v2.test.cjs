@@ -154,3 +154,43 @@ test("Dixon-Coles correction is bounded to prevent negative low-score cell weigh
     for (const probability of Object.values(market)) assert.ok(probability >= 0 && probability <= 1);
   }
 });
+
+
+test("replay harness uses only strictly prior same-league results and emits market metrics", async () => {
+  const { evaluateDataset } = await import("../scripts/evaluate-engine-v2.mjs");
+  const matches = Array.from({ length: 60 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 6, 1 + i)).toISOString().slice(0, 10),
+    league: "Test League", home: "Alpha", away: "Beta",
+    home_score: i % 3 === 0 ? 2 : 1, away_score: i % 4 === 0 ? 1 : 0
+  }));
+  const fixture = { date: "2026-10-01", league: "Test League", home: "Alpha", away: "Beta", home_score: 2, away_score: 0 };
+  const baseline = evaluateDataset({ matches, fixtures: [fixture] });
+  const contaminated = evaluateDataset({ matches: [...matches,
+    { date: "2026-10-01", league: "Test League", home: "Alpha", away: "Beta", home_score: 0, away_score: 9 },
+    { date: "2026-10-02", league: "Test League", home: "Alpha", away: "Beta", home_score: 0, away_score: 9 }
+  ], fixtures: [fixture] });
+  assert.equal(baseline.fixtureWindow.evaluated, 1);
+  assert.equal(contaminated.fixtureWindow.evaluated, 1);
+  assert.deepEqual(contaminated.predictions.map(x => x.probability), baseline.predictions.map(x => x.probability));
+  assert.equal(baseline.predictions.length, 5);
+  for (const metric of Object.values(baseline.byMarket)) {
+    assert.equal(metric.n, 1);
+    assert.ok(metric.brier >= 0 && metric.brier <= 1);
+    assert.ok(metric.logLoss >= 0);
+    assert.ok(metric.ece >= 0 && metric.ece <= 1);
+  }
+});
+
+test("replay harness excludes invalid fixtures and insufficient-history forecasts", async () => {
+  const { evaluateDataset } = await import("../scripts/evaluate-engine-v2.mjs");
+  const result = evaluateDataset({
+    matches: [{ date: "2026-09-01", league: "L", home: "A", away: "B", home_score: 1, away_score: 0 }],
+    fixtures: [
+      { date: "2026-09-02", league: "L", home: "A", away: "B", home_score: 1, away_score: 0 },
+      { date: "2026-02-31", league: "L", home: "A", away: "B", home_score: 1, away_score: 0 }
+    ]
+  });
+  assert.equal(result.skipped.invalidFixtures, 1);
+  assert.equal(result.skipped.insufficientHistory, 1);
+  assert.equal(result.predictions.length, 0);
+});
