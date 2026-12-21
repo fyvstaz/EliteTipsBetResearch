@@ -9,7 +9,7 @@
 - Hardened `football-model-v2.mjs`: true calendar-date validation, non-negative integer score validation (0–20), and self-fixture rejection.
 - Added an optional Dixon–Coles low-score dependence correction. It is bounded, renormalises the score grid, reports the effective rho, and remains **disabled by default** pending real walk-forward evidence.
 - Added `scripts/evaluate-engine-v2.mjs`, a deterministic JSON-in/JSON-out chronological evaluator. It uses same-competition history strictly before each fixture's Africa/Lagos date, requires minimum league/team samples, and reports hit rate with Wilson interval, mean probability, Brier, log loss and ECE by market and competition.
-- Added regression tests for date/score validation, low-score correction normalisation, strict as-of replay and insufficient-history handling.
+- Added a frozen backtest-only V1 comparator extracted from the current venue-aware weighted-Poisson implementation; paired V1/V2 evaluation now uses identical fixtures.\n- Added a 10-competition ESPN collector (186 teams, 372 schedule requests) and a pre-holdout tuning harness that samples only 1 Jan–10 Sep 2026.\n- Added regression tests for date/score validation, low-score correction normalisation, strict as-of replay, insufficient-history handling and chronological tuning-window isolation.
 - Verified that repository copies of the deployed `engine-prediction-archive` v34, `engine-fixtures` v5 and `engine-team-history` v5 sources are byte-for-byte identical to the currently deployed Supabase source. Corrected the archive source provenance header from v29 to v34.
 
 ## Automated verification
@@ -41,10 +41,10 @@ Prepare a JSON file with this shape:
 Run:
 
 ```bash
-node scripts/evaluate-engine-v2.mjs historical-dataset.json v2-report.json
+node scripts/evaluate-engine-v2.mjs historical-dataset.json paired-report.json\nnode scripts/tune-engine-v2.mjs historical-dataset.json v2-options.json v2-tuning-report.json\nnode scripts/evaluate-engine-v2.mjs historical-dataset.json tuned-report.json --options-file=v2-options.json
 ```
 
-The script does not fetch data, read production databases, or change either production feed. It intentionally does not claim ROI, CLV or bookmaker-relative skill.
+The evaluator compares the frozen V1 baseline and V2 on the same fixtures. The ESPN collector is separate and only reads public ESPN schedules. Neither script reads production databases or changes either production feed. The evaluation intentionally does not claim ROI, CLV or bookmaker-relative skill.
 
 ## Live production checks — Supabase project `elitetips-production`
 
