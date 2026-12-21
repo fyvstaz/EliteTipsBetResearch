@@ -35,3 +35,7 @@ jobs:
           node-version: "22"
       - name: Run Our Engine v2 tests
         run: node --test tests/football-model-v2.test.cjs
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+      - name: Type-check isolated shadow endpoint
+        run: deno check --no-lock supabase/functions/engine-model-v2/index.ts
