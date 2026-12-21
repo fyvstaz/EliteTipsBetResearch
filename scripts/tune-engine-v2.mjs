@@ -79,14 +79,14 @@ export function tuneParameters(dataset) {
       const brier = rows => rows.length ? rows.reduce((sum, row) => sum + (row.probability - Number(row.outcome)) ** 2, 0) / rows.length : null;
       const v1Brier = brier(v1), v2Brier = brier(v2), n = Math.min(v1.length, v2.length);
       const useV2 = n >= 25 && v1Brier !== null && v2Brier !== null && (v1Brier - v2Brier) >= 0.01;
-      routingEvidence[league][market] = { n, v1Brier, v2Brier, v2BrierImprovement: v1Brier === null || v2Brier === null ? null : v1Brier - v2Brier, selected: routingPolicy[league][market] };
+      routingEvidence[league][market] = { n, v1Brier, v2Brier, v2BrierImprovement: v1Brier === null || v2Brier === null ? null : v1Brier - v2Brier, selected: useV2 ? "v2" : "v1" };
     }
   }
   return {
     schema: "our-engine-v2-chronological-tuning-v2",
     tuningWindow: { start: START, end: END },
     selectionRule: "Minimum equal-weight mean Brier across Double Chance, 1X2, Goals and BTTS; ECE is tie-breaker. Candidate grid and earlier-window sample are fixed before the later evaluation window.",
-    routingRule: "Start with V1 for every competition/market. Route to V2 only when at least 25 earlier-window fixtures exist and V2 Brier is at least 0.01 lower than V1 Brier for that competition and market.",
+    routingRule: "Pooled market route: default to V1; route a market to V2 only when at least 150 earlier-window forecasts exist and pooled V2 Brier is at least 0.003 lower than V1. Per-competition routing evidence is diagnostic only and is not exported into the options file.",
     sample: { fixtures: sample.fixtures.length, perLeague: PER_LEAGUE, byCompetition: sample.coverage },
     best,
     candidates: candidates.sort((a, b) => (a.meanBrier ?? Infinity) - (b.meanBrier ?? Infinity)),
