@@ -29,6 +29,10 @@ const norm=(value:unknown)=>String(value??"").replace(/&amp;/gi,"&").normalize("
 const scoreValue=(value:any):any=>value&&typeof value==="object"?value.value??value.displayValue??null:value??null;
 const responseCache=new Map<string,{expiresAt:number;data:any}>();
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+const sha256Hex=async(value:string)=>{
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,"0")).join("");
+};
 const getJson=async (url:string):Promise<any>=>{
   const cached=responseCache.get(url);
   if(cached&&cached.expiresAt>Date.now())return cached.data;
@@ -138,24 +142,50 @@ Deno.serve(async (req:Request)=>{
     for(const [league,map] of matchesByLeague){const rows=[...map.values()];histories.set(league,rows);coverage.get(league)!.completed_results=rows.length;}
     const fitByLeague=new Map<string,any>();
     for(const [league,matches] of histories)fitByLeague.set(league,fitOpponentAdjustedPoisson(matches,date,V2_OPTIONS));
-    const predictions:any[]=fixtures.map((fixture:any)=>{
+    const historyFingerprints=new Map<string,string>();
+    const fingerprintFor=async(league:string,priorHistory:any[])=>{
+      if(historyFingerprints.has(league))return historyFingerprints.get(league)!;
+      const canonical=JSON.stringify(priorHistory.slice().sort((a:any,b:any)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id))).map((m:any)=>[m.id,m.date,m.home,m.away,m.home_score,m.away_score]));
+      const fingerprint=await sha256Hex(canonical);
+      historyFingerprints.set(league,fingerprint);
+      return fingerprint;
+    };
+    const predictions:any[]=await Promise.all(fixtures.map(async(fixture:any)=>{
       const fit=fitByLeague.get(fixture.league);
       const prediction=predictFootballMarkets(fit,fixture.home,fixture.away,{minimumLeagueMatches:50,minimumMatches:6});
       const allHistory=histories.get(fixture.league)??[];
       const priorHistory=allHistory.filter((match:any)=>match.date<date);
       const v1Prediction=prediction?predictFootballMarketsV1Baseline(priorHistory,fixture.home,fixture.away):null;
       const routed=routeFootballMarkets(v1Prediction,prediction);
-      const homeSample=fit?.appearances.get(normalizeTeamName(fixture.home))??0;
-      const awaySample=fit?.appearances.get(normalizeTeamName(fixture.away))??0;
+      const homeKey=normalizeTeamName(fixture.home),awayKey=normalizeTeamName(fixture.away);
+      const homeSample=fit?.appearances.get(homeKey)??0,awaySample=fit?.appearances.get(awayKey)??0;
+      const historyFingerprint=prediction?await fingerprintFor(fixture.league,priorHistory):null;
+      const modelInputs=prediction&&fit?{
+        schema:"xkp-football-opp-adjusted-poisson-v2",
+        as_of_date_exclusive:date,
+        history_source:"ESPN",
+        history_match_count:fit.trainingMatchCount,
+        history_fingerprint:historyFingerprint,
+        target_fixture:{id:fixture.id,league:fixture.league,home:fixture.home,away:fixture.away,date:fixture.date},
+        mu_home:fit.muHome,mu_away:fit.muAway,
+        attack:Object.fromEntries(fit.attack),defence:Object.fromEntries(fit.defence),
+        appearances:Object.fromEntries(fit.appearances),
+        parameters:fit.options,
+        v1_model_version:v1Prediction?.modelVersion??null,
+        market_router_version:routed?.modelVersion??null,
+        market_routing_policy:routed?.routingPolicy??null
+      }:null;
       return {fixture_id:fixture.id,league:fixture.league,league_slug:fixture.league_slug,date:fixture.date,kickoff:fixture.kickoff,
         home:fixture.home,away:fixture.away,model_version:routed?.modelVersion??MARKET_ROUTER_VERSION,
+        feature_snapshot_schema:"xkp-model-inputs-v1",model_inputs:modelInputs,
         component_model_versions:{v1:v1Prediction?.modelVersion??null,v2:prediction?.modelVersion??null},
         market_model_versions:routed?.marketModelVersions??null,market_routing_policy:routed?.routingPolicy??null,
         as_of_date_exclusive:date,status:routed?"shadow_candidate":"insufficient_history",
         expected_home_goals:prediction?.expectedHomeGoals??null,expected_away_goals:prediction?.expectedAwayGoals??null,
         home_sample:homeSample,away_sample:awaySample,training_match_count:fit?.trainingMatchCount??0,
-        markets:routed?.markets??null,raw_v1_markets:v1Prediction?.markets??null,raw_v2_markets:prediction?.markets??null};
-    });
+        history_fingerprint:historyFingerprint,markets:routed?.markets??null,
+        raw_v1_markets:v1Prediction?.markets??null,raw_v2_markets:prediction?.markets??null};
+    }));
     return reply(req,{source:"Our Engine",model_version:MARKET_ROUTER_VERSION,component_model_versions:{v1:"venue-aware-weighted-poisson-v1-frozen-baseline",v2:MODEL_VERSION},v2_options:V2_OPTIONS,date,generated_at:new Date().toISOString(),
       as_of_rule:"Only completed ESPN results with Africa/Lagos date strictly before the fixture date are used.",
       fixture_count:fixtures.length,prediction_count:predictions.filter(x=>x.status==="shadow_candidate").length,
