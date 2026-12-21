@@ -27,7 +27,25 @@ const isIsoDate=(value:unknown)=>{
 const localDate=(value:string)=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
 const norm=(value:unknown)=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
 const scoreValue=(value:any):any=>value&&typeof value==="object"?value.value??value.displayValue??null:value??null;
-const getJson=async (url:string):Promise<any>=>{const response=await fetch(url,{headers:{accept:"application/json","user-agent":"OurEngineV2Shadow/1.0"}});if(!response.ok)throw new Error("ESPN HTTP "+response.status);return await response.json();};
+const responseCache=new Map<string,{expiresAt:number;data:any}>();
+const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+const getJson=async (url:string):Promise<any>=>{
+  const cached=responseCache.get(url);
+  if(cached&&cached.expiresAt>Date.now())return cached.data;
+  let lastError:any;
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      const response=await fetch(url,{headers:{accept:"application/json","user-agent":"OurEngineV2Shadow/1.0"},signal:AbortSignal.timeout(15000)});
+      if(response.status===429||response.status>=500){lastError=new Error("ESPN HTTP "+response.status);if(attempt<2)await sleep(350*(2**attempt));continue;}
+      if(!response.ok)throw new Error("ESPN HTTP "+response.status);
+      const data=await response.json();
+      const ttl=url.includes("/scoreboard?")?60_000:30*60_000;
+      responseCache.set(url,{expiresAt:Date.now()+ttl,data});
+      return data;
+    }catch(error){lastError=error;if(attempt<2)await sleep(350*(2**attempt));}
+  }
+  throw lastError??new Error("ESPN request failed");
+};
 async function mapLimit(items:any[],limit:number,fn:(item:any,index:number)=>Promise<any>):Promise<any[]>{
   const out=new Array(items.length);let cursor=0;
   await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
