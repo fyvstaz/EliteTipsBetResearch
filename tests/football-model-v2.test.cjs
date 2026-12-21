@@ -58,3 +58,23 @@ test("Platt calibration remains identity until the minimum prior sample exists",
   const calibrated = model.applyPlattCalibration(0.7, trained);
   assert.ok(calibrated > 0 && calibrated < 1);
 });
+
+
+test("server-side v2 shadow endpoint is isolated from the Reference Feed and archive writes", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-model-v2", "index.ts"), "utf8");
+  assert.match(source, /football-model-v2\.mjs/);
+  assert.match(source, /as_of_date_exclusive/);
+  assert.match(source, /Africa\/Lagos/);
+  assert.match(source, /persistence:"disabled: shadow-only endpoint; no production archive writes"/);
+  assert.doesNotMatch(source, /engine-prediction-archive|elite-tips-feed-refresh|elite-tips-probability/);
+});
+
+test("v2 shadow service bounds concurrent ESPN schedule requests", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-model-v2", "index.ts"), "utf8");
+  assert.match(source, /mapLimit\(scheduleJobs,12/);
+  assert.match(source, /mapLimit\(scoreboardJobs,10/);
+});
