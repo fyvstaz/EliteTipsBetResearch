@@ -54,14 +54,36 @@ export function tuneParameters(dataset) {
   }
   const ranked = candidates.filter(x => x.eligible).sort((a, b) => a.meanBrier - b.meanBrier || a.meanEce - b.meanEce);
   if (!ranked.length) throw new Error("No candidate met the minimum per-market tuning sample gate");
+  const best = ranked[0];
+  const routeEvaluation = evaluateDataset({ matches: dataset.matches, fixtures: sample.fixtures }, {
+    model: best.model, minimumLeagueMatches: 50, minimumTeamMatches: 6
+  });
+  const routingPolicy = { default: Object.fromEntries(["1X2","Double Chance","Goals","BTTS","Correct Score"].map(market => [market,"v1"])) };
+  const routingEvidence = {};
+  const leagues = [...new Set(routeEvaluation.predictions.map(x => x.league))].sort();
+  for (const league of leagues) {
+    routingPolicy[league] = {};
+    routingEvidence[league] = {};
+    for (const market of ["1X2","Double Chance","Goals","BTTS","Correct Score"]) {
+      const v1 = routeEvaluation.baselinePredictions.filter(x => x.league === league && x.market === market);
+      const v2 = routeEvaluation.predictions.filter(x => x.league === league && x.market === market);
+      const brier = rows => rows.length ? rows.reduce((sum, row) => sum + (row.probability - Number(row.outcome)) ** 2, 0) / rows.length : null;
+      const v1Brier = brier(v1), v2Brier = brier(v2), n = Math.min(v1.length, v2.length);
+      const useV2 = n >= 25 && v1Brier !== null && v2Brier !== null && (v1Brier - v2Brier) >= 0.01;
+      routingPolicy[league][market] = useV2 ? "v2" : "v1";
+      routingEvidence[league][market] = { n, v1Brier, v2Brier, v2BrierImprovement: v1Brier === null || v2Brier === null ? null : v1Brier - v2Brier, selected: routingPolicy[league][market] };
+    }
+  }
   return {
-    schema: "our-engine-v2-chronological-tuning-v1",
+    schema: "our-engine-v2-chronological-tuning-v2",
     tuningWindow: { start: START, end: END },
     selectionRule: "Minimum equal-weight mean Brier across Double Chance, 1X2, Goals and BTTS; ECE is tie-breaker. Candidate grid and earlier-window sample are fixed before the later evaluation window.",
+    routingRule: "Start with V1 for every competition/market. Route to V2 only when at least 25 earlier-window fixtures exist and V2 Brier is at least 0.01 lower than V1 Brier for that competition and market.",
     sample: { fixtures: sample.fixtures.length, perLeague: PER_LEAGUE, byCompetition: sample.coverage },
-    best: ranked[0],
+    best,
     candidates: candidates.sort((a, b) => (a.meanBrier ?? Infinity) - (b.meanBrier ?? Infinity)),
-    optionsFile: { model: ranked[0].model, minimumLeagueMatches: 50, minimumTeamMatches: 6 }
+    routingEvidence,
+    optionsFile: { model: best.model, routingPolicy, minimumLeagueMatches: 50, minimumTeamMatches: 6 }
   };
 }
 
