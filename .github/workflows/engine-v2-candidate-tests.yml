@@ -9,6 +9,7 @@ on:
       - "supabase/functions/_shared/football-model-v1-baseline.mjs"
       - "supabase/functions/_shared/football-market-router.mjs"
       - "supabase/functions/engine-model-v2/**"
+      - "supabase/functions/engine-prediction-archive/index.ts"
       - "tests/football-model-v2.test.cjs"
       - "scripts/evaluate-engine-v2.mjs"
       - "scripts/tune-engine-v2.mjs"
@@ -21,6 +22,7 @@ on:
       - "supabase/functions/_shared/football-model-v1-baseline.mjs"
       - "supabase/functions/_shared/football-market-router.mjs"
       - "supabase/functions/engine-model-v2/**"
+      - "supabase/functions/engine-prediction-archive/index.ts"
       - "tests/football-model-v2.test.cjs"
       - "scripts/evaluate-engine-v2.mjs"
       - "scripts/tune-engine-v2.mjs"
@@ -45,3 +47,5 @@ jobs:
         uses: denoland/setup-deno@v2
       - name: Type-check isolated shadow endpoint
         run: deno check --no-lock supabase/functions/engine-model-v2/index.ts
+      - name: Type-check immutable archive snapshot writer
+        run: deno check --no-lock supabase/functions/engine-prediction-archive/index.ts
