@@ -43,14 +43,14 @@ export function fitOpponentAdjustedPoisson(history, targetDate, options = {}) {
     appearances.set(match.home, (appearances.get(match.home) ?? 0) + 1);
     appearances.set(match.away, (appearances.get(match.away) ?? 0) + 1);
   }
-  if (!valid.length) return { modelVersion:MODEL_VERSION,targetDate,trainingMatchCount:0,attack,defence,appearances,muHome:0,muAway:0,options:{halfLifeDays,ridge,iterations,step} };
-  let muHome = Math.log(Math.max(0.2, average(valid.map(match=>match.home_score)) || 1.45));
-  let muAway = Math.log(Math.max(0.2, average(valid.map(match=>match.away_score)) || 1.15));
+  if (!valid.length) return { modelVersion:MODEL_VERSION,targetDate,trainingMatchCount:0,attack,defence,appearances,muHome:Math.log(priorHomeGoals),muAway:Math.log(priorAwayGoals),options:{halfLifeDays,ridge,iterations,step,interceptRidge,priorHomeGoals,priorAwayGoals} };
+  let muHome = Math.log(Math.max(0.2, average(valid.map(match=>match.home_score)) || priorHomeGoals));
+  let muAway = Math.log(Math.max(0.2, average(valid.map(match=>match.away_score)) || priorAwayGoals));
   const targetMs = Date.parse(targetDate+"T12:00:00Z");
   for (let iteration=0;iteration<iterations;iteration++) {
     const gradAttack=new Map(names.map(n=>[n,0])),hessAttack=new Map(names.map(n=>[n,ridge]));
     const gradDefence=new Map(names.map(n=>[n,0])),hessDefence=new Map(names.map(n=>[n,ridge]));
-    let gradHome=0,hessHome=.01,gradAway=0,hessAway=.01;
+    let gradHome=-interceptRidge*(muHome-Math.log(priorHomeGoals)),hessHome=interceptRidge+.01;\n    let gradAway=-interceptRidge*(muAway-Math.log(priorAwayGoals)),hessAway=interceptRidge+.01;
     for (const match of valid) {
       const ageDays=Math.max(0,(targetMs-Date.parse(match.date+"T12:00:00Z"))/86400000);
       const weight=Math.pow(.5,ageDays/halfLifeDays);
@@ -75,7 +75,7 @@ export function fitOpponentAdjustedPoisson(history, targetDate, options = {}) {
       defence.set(name,clamp(defence.get(name)+step*(gradDefence.get(name)-ridge*defence.get(name))/hessDefence.get(name),-.9,.9));
     }
   }
-  return {modelVersion:MODEL_VERSION,targetDate,trainingMatchCount:valid.length,attack,defence,appearances,muHome,muAway,options:{halfLifeDays,ridge,iterations,step}};
+  return {modelVersion:MODEL_VERSION,targetDate,trainingMatchCount:valid.length,attack,defence,appearances,muHome,muAway,options:{halfLifeDays,ridge,iterations,step,interceptRidge,priorHomeGoals,priorAwayGoals}};
 }
 
 function poissonProbabilities(lambda,maxGoals) {
