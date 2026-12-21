@@ -248,6 +248,25 @@ Deno.serve(async(req:Request)=>{
      const d=value.derived&&typeof value.derived==="object"?value.derived:{};
      return {schema,league_home_mean:optionalNumber(value.league_home_mean),league_away_mean:optionalNumber(value.league_away_mean),league_sample_count:optionalNumber(value.league_sample_count),home_recent_matches:Array.isArray(value.home_recent_matches)?value.home_recent_matches.slice(-12).map(snapshotMatch):[],away_recent_matches:Array.isArray(value.away_recent_matches)?value.away_recent_matches.slice(-12).map(snapshotMatch):[],parameters:{weight_decay:optionalNumber(p.weight_decay),prior_strength:optionalNumber(p.prior_strength),venue_sample_minimum:optionalNumber(p.venue_sample_minimum),team_history_limit:optionalNumber(p.team_history_limit),dixon_coles:p.dixon_coles===true},derived:{home_attack_base:optionalNumber(d.home_attack_base),home_defense_base:optionalNumber(d.home_defense_base),away_attack_base:optionalNumber(d.away_attack_base),away_defense_base:optionalNumber(d.away_defense_base),home_attack:optionalNumber(d.home_attack),home_defense:optionalNumber(d.home_defense),away_attack:optionalNumber(d.away_attack),away_defense:optionalNumber(d.away_defense)}};
     }
+    if(schema==="xkp-football-opp-adjusted-poisson-v2"){
+     const numericMap=(input:any)=>input&&typeof input==="object"?Object.fromEntries(Object.entries(input).map(([key,value])=>[String(key),optionalNumber(value)]).filter(([,value])=>value!==null)):{};
+     const target=value.target_fixture&&typeof value.target_fixture==="object"?value.target_fixture:{};
+     const policy=value.market_routing_policy&&typeof value.market_routing_policy==="object"?value.market_routing_policy:{};
+     return {
+      schema,
+      as_of_date_exclusive:String(value.as_of_date_exclusive??"").slice(0,10),
+      history_source:String(value.history_source??"ESPN"),
+      history_match_count:optionalNumber(value.history_match_count),
+      history_fingerprint:String(value.history_fingerprint??"").slice(0,64),
+      target_fixture:{id:String(target.id??""),league:String(target.league??""),home:String(target.home??""),away:String(target.away??""),date:String(target.date??"").slice(0,10)},
+      mu_home:optionalNumber(value.mu_home),mu_away:optionalNumber(value.mu_away),
+      attack:numericMap(value.attack),defence:numericMap(value.defence),appearances:numericMap(value.appearances),
+      parameters:{half_life_days:optionalNumber(p.halfLifeDays),ridge:optionalNumber(p.ridge),iterations:optionalNumber(p.iterations),step:optionalNumber(p.step),intercept_ridge:optionalNumber(p.interceptRidge),prior_home_goals:optionalNumber(p.priorHomeGoals),prior_away_goals:optionalNumber(p.priorAwayGoals)},
+      v1_model_version:String(value.v1_model_version??""),
+      market_router_version:String(value.market_router_version??""),
+      market_routing_policy:Object.fromEntries(Object.entries(policy).map(([key,source])=>[String(key),String(source)]))
+     };
+    }
     if(schema==="xkp-basketball-form-v1"){
      const form=(f:any)=>({played:optionalNumber(f?.played),points_for:optionalNumber(f?.points_for),points_against:optionalNumber(f?.points_against),margin:optionalNumber(f?.margin),margin_sd:optionalNumber(f?.margin_sd),recent_matches:Array.isArray(f?.recent_matches)?f.recent_matches.slice(-12).map(snapshotMatch):[]});
      return {schema,home_form:form(value.home_form),away_form:form(value.away_form),parameters:{home_court_adjustment:optionalNumber(p.home_court_adjustment),sigma_floor:optionalNumber(p.sigma_floor),sigma_ceiling:optionalNumber(p.sigma_ceiling),margin_sd_scale:optionalNumber(p.margin_sd_scale),min_team_games:optionalNumber(p.min_team_games),history_limit:optionalNumber(p.history_limit)}};
