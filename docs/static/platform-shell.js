@@ -59,6 +59,10 @@ const updateOverview = () => {
 };
 function renderRoute(route) {
   store.setState({ route });
+  const isPredictions = route === "predictions";
+  ["syncAllBtn","refreshBtn"].forEach(id => { const button = document.getElementById(id); if(button) button.hidden = !isPredictions; });
+  const topbarMeta = document.querySelector(".topbar-meta");
+  if(topbarMeta) topbarMeta.innerHTML = isPredictions ? '<span class="feed-indicator"></span> LIVE PREDICTIONS' : "ELITETIPS · PLATFORM WORKSPACE";
   overview.hidden = route !== "overview";
   enginePage.hidden = route !== "engine";
   workbench.forEach(node => { node.hidden = route !== "predictions"; });
