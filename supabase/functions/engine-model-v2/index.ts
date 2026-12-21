@@ -17,7 +17,7 @@ const cors=req=>{
 };
 const reply=(req,data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors(req),"content-type":"application/json","cache-control":"no-store"}});
 const isIsoDate=value=>{
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value??"")))return false;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value??"")))return false;
   const parsed=new Date(String(value)+"T00:00:00Z");
   return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===String(value);
 };
