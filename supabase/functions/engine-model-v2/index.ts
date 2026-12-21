@@ -172,11 +172,16 @@ Deno.serve(async (req:Request)=>{
         appearances:Object.fromEntries(fit.appearances),
         parameters:fit.options,
         v1_model_version:v1Prediction?.modelVersion??null,
+        v2_model_version:prediction?.modelVersion??null,
         market_router_version:routed?.modelVersion??null,
-        market_routing_policy:routed?.routingPolicy??null
+        market_routing_policy:routed?.routingPolicy??null,
+        market_model_versions:routed?.marketModelVersions??null
       }:null;
       return {fixture_id:fixture.id,league:fixture.league,league_slug:fixture.league_slug,date:fixture.date,kickoff:fixture.kickoff,
         home:fixture.home,away:fixture.away,model_version:routed?.modelVersion??MARKET_ROUTER_VERSION,
+        sport:"football",model:"our-engine-market-router-v1-candidate",history_source:"ESPN",
+        sample_quality:routed?"sufficient":"insufficient",home_venue_sample:null,away_venue_sample:null,
+        home_used_all_venues:true,away_used_all_venues:true,rho:prediction?.dixonColesRho??0,
         feature_snapshot_schema:"xkp-model-inputs-v1",model_inputs:modelInputs,
         component_model_versions:{v1:v1Prediction?.modelVersion??null,v2:prediction?.modelVersion??null},
         market_model_versions:routed?.marketModelVersions??null,market_routing_policy:routed?.routingPolicy??null,
