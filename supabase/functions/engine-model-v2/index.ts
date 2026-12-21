@@ -1,4 +1,6 @@
 import { MODEL_VERSION, fitOpponentAdjustedPoisson, predictFootballMarkets, normalizeTeamName } from "../_shared/football-model-v2.mjs";
+import { predictFootballMarketsV1Baseline } from "../_shared/football-model-v1-baseline.mjs";
+import { MARKET_ROUTER_VERSION, routeFootballMarkets } from "../_shared/football-market-router.mjs";
 
 // Shadow-only Our Engine endpoint. It reads ESPN data and returns candidate forecasts.
 // It does not call or write to the Elite Reference Feed or the production prediction archive.
@@ -9,6 +11,7 @@ const LEAGUES = {
   "Portugal League":"por.1","Scotland League":"sco.1","England Championship":"eng.2",
   "Germany 2 League":"ger.2"
 };
+const V2_OPTIONS = Object.freeze({ halfLifeDays: 90, ridge: 0.75, step: 0.45, iterations: 32, interceptRidge: 0 });
 const cors=(req:Request)=>{
   const origin=req.headers.get("origin")??"";
   return {"access-control-allow-origin":ALLOWED_ORIGINS.has(origin)?origin:"https://fyvstaz.github.io",
@@ -66,7 +69,7 @@ Deno.serve(async (req:Request)=>{
       }
     }
     const fixtures:any[]=[...fixturesById.values()].sort((a,b)=>a.kickoff.localeCompare(b.kickoff));
-    if(!fixtures.length)return reply(req,{source:"Our Engine",model_version:MODEL_VERSION,date,generated_at:new Date().toISOString(),fixture_count:0,prediction_count:0,predictions:[],message:"No upcoming fixtures for the requested date",scoreboard_errors:scoreboardErrors});
+    if(!fixtures.length)return reply(req,{source:"Our Engine",model_version:MARKET_ROUTER_VERSION,component_model_versions:{v1:"venue-aware-weighted-poisson-v1-frozen-baseline",v2:MODEL_VERSION},v2_options:V2_OPTIONS,date,generated_at:new Date().toISOString(),fixture_count:0,prediction_count:0,predictions:[],message:"No upcoming fixtures for the requested date",scoreboard_errors:scoreboardErrors});
     const groups=new Map<string,any>();
     for(const fixture of fixtures){
       if(!groups.has(fixture.league))groups.set(fixture.league,{slug:fixture.league_slug,fixtures:[],teams:new Set()});
@@ -112,17 +115,24 @@ Deno.serve(async (req:Request)=>{
     const histories=new Map<string,any[]>();
     for(const [league,map] of matchesByLeague){const rows=[...map.values()];histories.set(league,rows);coverage.get(league)!.completed_results=rows.length;}
     const fitByLeague=new Map<string,any>();
-    for(const [league,matches] of histories)fitByLeague.set(league,fitOpponentAdjustedPoisson(matches,date));
+    for(const [league,matches] of histories)fitByLeague.set(league,fitOpponentAdjustedPoisson(matches,date,V2_OPTIONS));
     const predictions:any[]=fixtures.map((fixture:any)=>{
-      const fit=fitByLeague.get(fixture.league),prediction=predictFootballMarkets(fit,fixture.home,fixture.away);
+      const fit=fitByLeague.get(fixture.league);
+      const prediction=predictFootballMarkets(fit,fixture.home,fixture.away,{minimumLeagueMatches:50,minimumMatches:6});
+      const allHistory=histories.get(fixture.league)??[];
+      const priorHistory=allHistory.filter((match:any)=>match.date<date);
+      const v1Prediction=prediction?predictFootballMarketsV1Baseline(priorHistory,fixture.home,fixture.away):null;
+      const routed=routeFootballMarkets(v1Prediction,prediction);
       const homeSample=fit?.appearances.get(normalizeTeamName(fixture.home))??0;
       const awaySample=fit?.appearances.get(normalizeTeamName(fixture.away))??0;
       return {fixture_id:fixture.id,league:fixture.league,league_slug:fixture.league_slug,date:fixture.date,kickoff:fixture.kickoff,
-        home:fixture.home,away:fixture.away,model_version:MODEL_VERSION,as_of_date_exclusive:date,
-        status:prediction?"shadow_candidate":"insufficient_history",
+        home:fixture.home,away:fixture.away,model_version:routed?.modelVersion??MARKET_ROUTER_VERSION,
+        component_model_versions:{v1:v1Prediction?.modelVersion??null,v2:prediction?.modelVersion??null},
+        market_model_versions:routed?.marketModelVersions??null,market_routing_policy:routed?.routingPolicy??null,
+        as_of_date_exclusive:date,status:routed?"shadow_candidate":"insufficient_history",
         expected_home_goals:prediction?.expectedHomeGoals??null,expected_away_goals:prediction?.expectedAwayGoals??null,
         home_sample:homeSample,away_sample:awaySample,training_match_count:fit?.trainingMatchCount??0,
-        markets:prediction?.markets??null};
+        markets:routed?.markets??null,raw_v1_markets:v1Prediction?.markets??null,raw_v2_markets:prediction?.markets??null};
     });
     return reply(req,{source:"Our Engine",model_version:MODEL_VERSION,date,generated_at:new Date().toISOString(),
       as_of_rule:"Only completed ESPN results with Africa/Lagos date strictly before the fixture date are used.",
