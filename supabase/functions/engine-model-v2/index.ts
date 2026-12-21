@@ -15,7 +15,7 @@ const V2_OPTIONS = Object.freeze({ halfLifeDays: 90, ridge: 0.75, step: 0.45, it
 const cors=(req:Request)=>{
   const origin=req.headers.get("origin")??"";
   return {"access-control-allow-origin":ALLOWED_ORIGINS.has(origin)?origin:"https://fyvstaz.github.io",
-    "access-control-allow-headers":"content-type","access-control-allow-methods":"POST, OPTIONS",
+    "access-control-allow-headers":"content-type, x-shadow-token","access-control-allow-methods":"POST, OPTIONS",
     "access-control-max-age":"86400","vary":"Origin"};
 };
 const reply=(req:Request,data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors(req),"content-type":"application/json","cache-control":"no-store"}});
@@ -42,6 +42,10 @@ Deno.serve(async (req:Request)=>{
   if(req.method!=="POST")return reply(req,{error:"POST required"},405);
   const origin=req.headers.get("origin")??"";
   if(origin&&!ALLOWED_ORIGINS.has(origin))return reply(req,{error:"Origin not allowed"},403);
+  const expectedToken=Deno.env.get("ENGINE_V2_SHADOW_TOKEN")??"";
+  if(expectedToken.length<32)return reply(req,{error:"Shadow endpoint is not configured"},503);
+  const suppliedToken=req.headers.get("x-shadow-token")??"";
+  if(suppliedToken!==expectedToken)return reply(req,{error:"Unauthorised shadow request"},401);
   try{
     const body:any=await req.json(),date=String(body?.date??"");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return reply(req,{error:"A Lagos-local YYYY-MM-DD date is required"},400);
