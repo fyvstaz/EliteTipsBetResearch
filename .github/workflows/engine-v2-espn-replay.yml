@@ -50,16 +50,16 @@ jobs:
             `Earlier tuning window: ${tune.tuningWindow.start} to ${tune.tuningWindow.end}; sample: ${tune.sample.fixtures} fixtures`,
             `Selected V2 parameters: \`${JSON.stringify(tune.best.model)}\``,
             "",
-            "| Market | V1 hit | Default V2 hit | Tuned V2 hit | V1 Brier | Default Brier | Tuned Brier | Tuned log loss | Tuned ECE |",
+            "| Market | V1 hit | Tuned V2 hit | Hybrid hit | V1 Brier | Tuned V2 Brier | Hybrid Brier | Hybrid log loss | Hybrid ECE |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"
           ];
           for (const market of Object.keys(t.comparison)) {
-            const a = d.comparison[market], b = t.comparison[market];
+            const b = t.comparison[market], h = t.byMarketHybrid[market];
             const f = v => v == null ? "—" : (v * 100).toFixed(2) + "%";
             const n = v => v == null ? "—" : v.toFixed(5);
-            lines.push(`| ${market} | ${f(b.v1.hitRate)} | ${f(a.v2.hitRate)} | ${f(b.v2.hitRate)} | ${n(b.v1.brier)} | ${n(a.v2.brier)} | ${n(b.v2.brier)} | ${n(b.v2.logLoss)} | ${f(b.v2.ece)} |`);
+            lines.push(`| ${market} | ${f(b.v1.hitRate)} | ${f(b.v2.hitRate)} | ${f(h.hitRate)} | ${n(b.v1.brier)} | ${n(b.v2.brier)} | ${n(h.brier)} | ${n(h.logLoss)} | ${f(h.ece)} |`);
           }
-          lines.push("", "> The tuning window precedes the later evaluation window. The later window has already been inspected in prior research, so this is chronological revalidation, not a pristine blind holdout. No ROI or CLV claim is made.");
+          lines.push("", "> Hybrid routing uses tuned V2 for 1X2 and Double Chance, and frozen V1 for Goals, BTTS and Correct Score. The later window has already been inspected in prior research, so this is chronological revalidation, not a pristine blind holdout. No ROI or CLV claim is made.");
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           NODE
       - name: Upload dataset, tuning report and paired evaluations
