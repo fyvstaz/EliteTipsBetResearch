@@ -50,7 +50,8 @@ export function fitOpponentAdjustedPoisson(history, targetDate, options = {}) {
   for (let iteration=0;iteration<iterations;iteration++) {
     const gradAttack=new Map(names.map(n=>[n,0])),hessAttack=new Map(names.map(n=>[n,ridge]));
     const gradDefence=new Map(names.map(n=>[n,0])),hessDefence=new Map(names.map(n=>[n,ridge]));
-    let gradHome=-interceptRidge*(muHome-Math.log(priorHomeGoals)),hessHome=interceptRidge+.01;\n    let gradAway=-interceptRidge*(muAway-Math.log(priorAwayGoals)),hessAway=interceptRidge+.01;
+    let gradHome=-interceptRidge*(muHome-Math.log(priorHomeGoals)),hessHome=interceptRidge+.01;
+    let gradAway=-interceptRidge*(muAway-Math.log(priorAwayGoals)),hessAway=interceptRidge+.01;
     for (const match of valid) {
       const ageDays=Math.max(0,(targetMs-Date.parse(match.date+"T12:00:00Z"))/86400000);
       const weight=Math.pow(.5,ageDays/halfLifeDays);
