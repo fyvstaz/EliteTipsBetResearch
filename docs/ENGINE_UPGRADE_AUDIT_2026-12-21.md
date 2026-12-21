@@ -131,3 +131,8 @@ Keep candidates in shadow mode until they pass:
 - Added an additive, unapplied migration at `supabase/migrations/20261221090000_engine_feature_snapshots.sql` for the two feature-snapshot columns expected by live archive function v34. Existing rows remain empty/legacy and are not fabricated into replayable snapshots.
 - Added tests for server endpoint isolation and request concurrency. The pure model module also has a 50-match minimum league-history gate; the replay cohort's minimum prior league history was 261 matches, so that gate would not change the 849-fixture comparison.
 - The candidate endpoint and migration have not been deployed or applied.
+
+## Production migration and endpoint safety status
+
+- The additive feature-snapshot migration was attempted against the identified `elitetips-production` project. Supabase rejected the DDL because the connection runs in a read-only transaction (`25006: cannot execute ALTER TABLE`). The migration was **not applied**; no production schema changed. The SQL remains in the branch for an authorised write-enabled migration run.
+- The shadow endpoint is source-only and is **not production-ready for public deployment**. It currently has no authenticated-user or per-client rate-limit layer. CORS is not authentication, and one forecast request can generate many ESPN calls. Before deployment, add a trusted invocation policy, rate limiting, and caching. Do not expose this endpoint publicly as-is.
