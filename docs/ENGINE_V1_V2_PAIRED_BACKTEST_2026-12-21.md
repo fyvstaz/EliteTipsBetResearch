@@ -26,7 +26,7 @@ Both models were scored on the exact same 849 fixtures. V1 is a frozen backtest-
 
 ## 2. Overall market results
 
-The evaluator selects the highest-probability outcome within each market and scores that binary event. Hit rate is therefore the accuracy of the model's top selection, not the accuracy of every possible outcome.
+The evaluator selects the highest-probability outcome within each market and scores that binary event. Hit rate is therefore the accuracy of the model's top selection, not the accuracy of every possible outcome. The table in section 2 is the default-parameter V2 comparison; section 3 reports the tuned V2 and hybrid route.
 
 | Market | V1 hit | V2 hit | Δ hit | V1 Brier | V2 Brier | Δ Brier | V1 log loss | V2 log loss | V1 ECE | V2 ECE |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -45,6 +45,32 @@ Lower Brier, log loss and ECE are better. Correct Score is a very low-probabilit
 - **Goals:** mixed. Brier and log loss improve slightly, but hit rate and ECE regress.
 - **BTTS:** mixed-to-negative. V2 has lower ECE but worse Brier and log loss, with a slightly lower hit rate.
 - **Correct Score:** do not promote V2. Hit rate rises modestly but Brier and log loss deteriorate.
+
+## 3. Earlier-window tuning and market-routed hybrid
+
+A separate tuning stage sampled **300 fixtures**, 30 evenly spaced fixtures per competition, from **1 January–10 September 2026**. It evaluated 12 V2 parameter combinations using equal-weight mean Brier across Double Chance, 1X2, Goals and BTTS. The selected V2 configuration was:
+
+```json
+{
+  "halfLifeDays": 90,
+  "ridge": 0.75,
+  "step": 0.45,
+  "iterations": 32,
+  "interceptRidge": 0
+}
+```
+
+The earlier tuning sample's pooled route suggestion was V2 for Double Chance and Goals, V1 for 1X2, BTTS and Correct Score. The later 849-fixture period did **not** confirm that Goals recommendation; it did show a Brier and hit-rate improvement for V2 1X2. The candidate route for the next forward shadow period therefore uses tuned V2 for **Double Chance and 1X2**, and frozen V1 for **Goals, BTTS and Correct Score**.
+
+| Market | V1 hit | Tuned V2 hit | Hybrid hit | V1 Brier | Tuned V2 Brier | Hybrid Brier |
+|---|---:|---:|---:|---:|---:|---:|
+| Double Chance | 75.15% | **77.62%** | **77.62%** | 0.18679 | **0.17102** | **0.17102** |
+| 1X2 | 49.00% | **51.94%** | **51.94%** | 0.23741 | **0.23428** | **0.23428** |
+| Goals O/U 2.5 | 56.42% | 56.54% | 56.42% | **0.25045** | 0.25087 | **0.25045** |
+| BTTS | **56.77%** | 56.07% | **56.77%** | **0.24402** | 0.24754 | **0.24402** |
+| Correct Score | 10.72% | **11.54%** | 10.72% | **0.09617** | 0.10216 | **0.09617** |
+
+The hybrid avoids the later-window regressions by retaining V1 in the three weaker markets. This is a candidate route informed by an already-inspected later period; it is not a fresh blind test and is not approved for production.
 
 ## 3. Double Chance by competition
 
@@ -88,9 +114,9 @@ The league split prevents a blanket promotion. England Premier League and Portug
 
 - Dataset collector: `scripts/fetch-espn-replay-data.mjs`
 - Paired evaluator: `scripts/evaluate-engine-v2.mjs`
-- Frozen V1 comparator: `supabase/functions/_shared/football-model-v1-baseline.mjs`
+- Frozen V1 comparator: `supabase/functions/_shared/football-model-v1-baseline.mjs`\n- Market router: `supabase/functions/_shared/football-market-router.mjs`\n- Earlier-window tuner: `scripts/tune-engine-v2.mjs`
 - V2 candidate: `supabase/functions/_shared/football-model-v2.mjs`
-- Artifact: [raw ESPN dataset and paired JSON report](https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50768521533/artifacts/17424200908)
-- Automated tests: [14 passing Node tests and Deno endpoint type-check](https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50768332685)
+- Artifact: [raw ESPN dataset, tuning report and paired evaluations](https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770251154/artifacts/17423529338)
+- Automated tests: [17 passing Node tests and Deno endpoint type-check](https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770142132)
 
 No production database, Reference Feed, or live endpoint was modified during this replay.
