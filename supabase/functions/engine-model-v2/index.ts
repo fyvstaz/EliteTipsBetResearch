@@ -1,0 +1,129 @@
+import { MODEL_VERSION, fitOpponentAdjustedPoisson, predictFootballMarkets } from "../_shared/football-model-v2.mjs";
+
+// Shadow-only Our Engine endpoint. It reads ESPN data and returns candidate forecasts.
+// It does not call or write to the Elite Reference Feed or the production prediction archive.
+const ALLOWED_ORIGINS = new Set(["https://fyvstaz.github.io"]);
+const LEAGUES = {
+  "England Premier League":"eng.1","Spain League":"esp.1","Germany League":"ger.1",
+  "Italy League":"ita.1","France League":"fra.1","Netherlands League":"ned.1",
+  "Portugal League":"por.1","Scotland League":"sco.1","England Championship":"eng.2",
+  "Germany 2 League":"ger.2"
+};
+const cors=req=>{
+  const origin=req.headers.get("origin")??"";
+  return {"access-control-allow-origin":ALLOWED_ORIGINS.has(origin)?origin:"https://fyvstaz.github.io",
+    "access-control-allow-headers":"content-type","access-control-allow-methods":"POST, OPTIONS",
+    "access-control-max-age":"86400","vary":"Origin"};
+};
+const reply=(req,data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors(req),"content-type":"application/json","cache-control":"no-store"}});
+const localDate=value=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
+const norm=value=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+const scoreValue=value=>value&&typeof value==="object"?value.value??value.displayValue??null:value??null;
+const getJson=async url=>{
+  const response=await fetch(url,{headers:{accept:"application/json","user-agent":"OurEngineV2Shadow/1.0"}});
+  if(!response.ok)throw new Error("ESPN HTTP "+response.status);
+  return await response.json();
+};
+async function mapLimit(items,limit,fn){
+  const out=new Array(items.length);let cursor=0;
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(true){const i=cursor++;if(i>=items.length)return;try{out[i]=await fn(items[i],i);}catch(error){out[i]={error:error instanceof Error?error.message:"Request failed"};}}
+  }));
+  return out;
+}
+function previousDate(date){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);}
+
+Deno.serve(async req=>{
+  if(req.method==="OPTIONS")return new Response("ok",{headers:cors(req)});
+  if(req.method!=="POST")return reply(req,{error:"POST required"},405);
+  const origin=req.headers.get("origin")??"";
+  if(origin&&!ALLOWED_ORIGINS.has(origin))return reply(req,{error:"Origin not allowed"},403);
+  try{
+    const body=await req.json(),date=String(body?.date??"");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+"T00:00:00Z")))return reply(req,{error:"A Lagos-local YYYY-MM-DD date is required"},400);
+    const targetYear=Number(date.slice(0,4));
+    const seasons=Array.isArray(body?.seasons)?[...new Set(body.seasons.map(Number))]:[targetYear-1,targetYear];
+    if(seasons.length<1||seasons.length>2||seasons.some(y=>!Number.isInteger(y)||y<2010||y>targetYear))return reply(req,{error:"Provide one or two valid season years"},400);
+    const base="https://site.api.espn.com/apis/site/v2/sports/soccer/";
+    const scoreboardJobs=Object.entries(LEAGUES).flatMap(([league,slug])=>[date,previousDate(date)].map(day=>({league,slug,day})));
+    const scoreboardResults=await mapLimit(scoreboardJobs,10,job=>getJson(base+job.slug+"/scoreboard?dates="+job.day.replace(/-/g,"")));
+    const fixturesById=new Map(),scoreboardErrors=[];
+    for(let i=0;i<scoreboardResults.length;i++){
+      const result=scoreboardResults[i],job=scoreboardJobs[i];
+      if(result?.error){scoreboardErrors.push({league:job.league,date:job.day,error:result.error});continue;}
+      for(const event of result?.events??[]){
+        const competition=event?.competitions?.[0]??{},competitors=competition.competitors??[];
+        const home=competitors.find(x=>x.homeAway==="home"),away=competitors.find(x=>x.homeAway==="away");
+        if(!home||!away)continue;
+        const kickoff=String(event.date??competition.date??"");
+        if(!kickoff||localDate(kickoff)!==date)continue;
+        const status=competition.status??event.status??{},type=status.type??{};
+        if(type.state!=="pre"||type.completed===true)continue;
+        const id=String(event.id??competition.id??"");if(!id)continue;
+        fixturesById.set(job.slug+"::"+id,{
+          id,league:job.league,league_slug:job.slug,date,kickoff,
+          home:String(home.team?.displayName??home.team?.name??""),
+          away:String(away.team?.displayName??away.team?.name??"")
+        });
+      }
+    }
+    const fixtures=[...fixturesById.values()].sort((a,b)=>a.kickoff.localeCompare(b.kickoff));
+    if(!fixtures.length)return reply(req,{source:"Our Engine",model_version:MODEL_VERSION,date,generated_at:new Date().toISOString(),fixture_count:0,prediction_count:0,predictions:[],message:"No upcoming fixtures for the requested date",scoreboard_errors:scoreboardErrors});
+    const groups=new Map();
+    for(const fixture of fixtures){
+      if(!groups.has(fixture.league))groups.set(fixture.league,{slug:fixture.league_slug,fixtures:[],teams:new Set()});
+      const group=groups.get(fixture.league);group.fixtures.push(fixture);group.teams.add(fixture.home);group.teams.add(fixture.away);
+    }
+    const histories=await Promise.all([...groups.entries()].map(async([league,group])=>{
+      try{
+        const directory=await getJson(base+group.slug+"/teams?limit=1000");
+        const directoryTeams=(directory?.sports?.[0]?.leagues?.[0]?.teams??[]).map(x=>x?.team).filter(Boolean);
+        const matched=[...group.teams].map(name=>{
+          const key=norm(name),exact=directoryTeams.find(t=>[t.displayName,t.name,t.location,t.shortDisplayName].some(v=>norm(v)===key));
+          const fuzzy=exact??directoryTeams.find(t=>[t.displayName,t.name,t.location,t.shortDisplayName].some(v=>{const n=norm(v);return n.length>=6&&(n.includes(key)||key.includes(n));}));
+          return {name,team:fuzzy??null};
+        });
+        const unique=[...new Map(matched.filter(x=>x.team).map(x=>[String(x.team.id),x.team])).values()];
+        const jobs=unique.flatMap(team=>seasons.map(season=>({team,season,slug:group.slug})));
+        const schedules=await mapLimit(jobs,10,job=>getJson(base+job.slug+"/teams/"+job.team.id+"/schedule?season="+job.season));
+        const matchMap=new Map(),scheduleErrors=[];
+        for(let i=0;i<schedules.length;i++){
+          const schedule=schedules[i],job=jobs[i];
+          if(schedule?.error){scheduleErrors.push({team:job.team.displayName??job.team.name,season:job.season,error:schedule.error});continue;}
+          for(const event of schedule?.events??[]){
+            const comp=event?.competitions?.[0]??{},competitors=comp.competitors??[];
+            const home=competitors.find(x=>x.homeAway==="home"),away=competitors.find(x=>x.homeAway==="away");
+            if(!home||!away)continue;
+            const kickoff=String(event.date??comp.date??"");if(!kickoff)continue;
+            const status=comp.status??event.status??{},type=status.type??{};
+            const hs=scoreValue(home.score),as=scoreValue(away.score);
+            if(!(type.completed===true||type.state==="post")||hs===null||as===null||!Number.isFinite(Number(hs))||!Number.isFinite(Number(as)))continue;
+            const id=String(event.id??comp.id??"");if(!id)continue;
+            matchMap.set(group.slug+"::"+id,{id,league,league_slug:group.slug,season:job.season,date:localDate(kickoff),
+              home:String(home.team?.displayName??home.team?.name??""),away:String(away.team?.displayName??away.team?.name??""),
+              home_score:Number(hs),away_score:Number(as)});
+          }
+        }
+        return {league,matches:[...matchMap.values()],coverage:{requested_teams:group.teams.size,matched_teams:unique.length,
+          schedule_requests:jobs.length,completed_results:matchMap.size,schedule_errors,unmatched_teams:matched.filter(x=>!x.team).map(x=>x.name)}};
+      }catch(error){return {league,matches:[],coverage:{requested_teams:group.teams.size,matched_teams:0,schedule_requests:0,completed_results:0,error:error instanceof Error?error.message:"History lookup failed"}};}
+    }));
+    const historyByLeague=new Map(histories.map(x=>[x.league,x.matches]));
+    const fitByLeague=new Map();
+    for(const [league,matches] of historyByLeague)fitByLeague.set(league,fitOpponentAdjustedPoisson(matches,date));
+    const predictions=fixtures.map(fixture=>{
+      const fit=fitByLeague.get(fixture.league),prediction=predictFootballMarkets(fit,fixture.home,fixture.away);
+      return {fixture_id:fixture.id,league:fixture.league,league_slug:fixture.league_slug,date:fixture.date,kickoff:fixture.kickoff,
+        home:fixture.home,away:fixture.away,model_version:MODEL_VERSION,as_of_date_exclusive:date,
+        status:prediction?"shadow_candidate":"insufficient_history",
+        ...(prediction?{expected_home_goals:prediction.expectedHomeGoals,expected_away_goals:prediction.expectedAwayGoals,
+          home_sample:prediction.homeSample,away_sample:prediction.awaySample,training_match_count:prediction.trainingMatchCount,markets:prediction.markets}:
+          {training_match_count:fit?.trainingMatchCount??0})};
+    });
+    return reply(req,{source:"Our Engine",model_version:MODEL_VERSION,date,generated_at:new Date().toISOString(),
+      as_of_rule:"Only completed ESPN results with Africa/Lagos date strictly before the fixture date are used.",
+      fixture_count:fixtures.length,prediction_count:predictions.filter(x=>x.status==="shadow_candidate").length,
+      history_coverage:histories.map(x=>({league:x.league,...x.coverage})),scoreboard_errors:scoreboardErrors,
+      persistence:"disabled: shadow-only endpoint; no production archive writes",predictions});
+  }catch(error){console.error("Our Engine v2 shadow forecast failed",error);return reply(req,{error:error instanceof Error?error.message:"Candidate forecast failed",source:"Our Engine",model_version:MODEL_VERSION},502);}
+});
