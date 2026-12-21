@@ -58,7 +58,17 @@ export function tuneParameters(dataset) {
   const routeEvaluation = evaluateDataset({ matches: dataset.matches, fixtures: sample.fixtures }, {
     model: best.model, minimumLeagueMatches: 50, minimumTeamMatches: 6
   });
-  const routingPolicy = { default: Object.fromEntries(["1X2","Double Chance","Goals","BTTS","Correct Score"].map(market => [market,"v1"])) };
+  const routingPolicy = { default: {} };
+  const globalRoutingEvidence = {};
+  for (const market of ["1X2","Double Chance","Goals","BTTS","Correct Score"]) {
+    const v1 = routeEvaluation.baselinePredictions.filter(x => x.market === market);
+    const v2 = routeEvaluation.predictions.filter(x => x.market === market);
+    const brier = rows => rows.length ? rows.reduce((sum, row) => sum + (row.probability - Number(row.outcome)) ** 2, 0) / rows.length : null;
+    const v1Brier = brier(v1), v2Brier = brier(v2), n = Math.min(v1.length, v2.length);
+    const useV2 = n >= 150 && v1Brier !== null && v2Brier !== null && (v1Brier - v2Brier) >= 0.003;
+    routingPolicy.default[market] = useV2 ? "v2" : "v1";
+    globalRoutingEvidence[market] = { n, v1Brier, v2Brier, v2BrierImprovement: v1Brier === null || v2Brier === null ? null : v1Brier - v2Brier, selected: routingPolicy.default[market] };
+  }
   const routingEvidence = {};
   const leagues = [...new Set(routeEvaluation.predictions.map(x => x.league))].sort();
   for (const league of leagues) {
@@ -82,7 +92,8 @@ export function tuneParameters(dataset) {
     sample: { fixtures: sample.fixtures.length, perLeague: PER_LEAGUE, byCompetition: sample.coverage },
     best,
     candidates: candidates.sort((a, b) => (a.meanBrier ?? Infinity) - (b.meanBrier ?? Infinity)),
-    routingEvidence,
+    globalRoutingEvidence,
+    diagnosticLeagueRoutingEvidence: routingEvidence,
     optionsFile: { model: best.model, routingPolicy, minimumLeagueMatches: 50, minimumTeamMatches: 6 }
   };
 }
