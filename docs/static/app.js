@@ -295,6 +295,13 @@ async function fetchBackupRows(filters,originalError){
   throw new Error(String(originalError?.message||originalError)+"; independent GitHub backup also unavailable: "+String(fallbackError.message||fallbackError));
  }
 }
+// Bound Supabase reads so a stalled API cannot leave the public feed loading forever.
+async function fetchWithTimeout(url,options={},timeoutMs=10000){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),timeoutMs);
+ try{return await fetch(url,{...options,signal:controller.signal});}
+ finally{clearTimeout(timeout);}
+}
 async function fetchRows(filters){
  let rows=[],offset=0;
  try{
@@ -302,7 +309,7 @@ async function fetchRows(filters){
    const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",offset:String(offset),order:"match_date.asc,id.asc"});
    Object.entries(filters).forEach(([k,v])=>params.set(k,v));
    const url=SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?"+params.toString();
-   const response=await fetch(url,{headers:apiHeaders()});
+   const response=await fetchWithTimeout(url,{headers:apiHeaders()},10000);
    if(response.status===416&&rows.length)break;
    if(!response.ok)throw new Error("Supabase data read failed ("+response.status+")");
    const batch=await response.json();rows.push(...batch);
