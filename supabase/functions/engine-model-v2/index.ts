@@ -16,6 +16,11 @@ const cors=req=>{
     "access-control-max-age":"86400","vary":"Origin"};
 };
 const reply=(req,data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors(req),"content-type":"application/json","cache-control":"no-store"}});
+const isIsoDate=value=>{
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value??"")))return false;
+  const parsed=new Date(String(value)+"T00:00:00Z");
+  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===String(value);
+};
 const localDate=value=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
 const norm=value=>String(value??"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
 const scoreValue=value=>value&&typeof value==="object"?value.value??value.displayValue??null:value??null;
