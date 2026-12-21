@@ -1,0 +1,35 @@
+name: Our Engine v2 candidate tests
+
+on:
+  push:
+    branches:
+      - engine/architecture-upgrade-audit
+    paths:
+      - "supabase/functions/_shared/football-model-v2.mjs"
+      - "supabase/functions/engine-model-v2/**"
+      - "tests/football-model-v2.test.cjs"
+      - ".github/workflows/engine-v2-candidate-tests.yml"
+  pull_request:
+    branches:
+      - engine/architecture-upgrade-audit
+    paths:
+      - "supabase/functions/_shared/football-model-v2.mjs"
+      - "supabase/functions/engine-model-v2/**"
+      - "tests/football-model-v2.test.cjs"
+      - ".github/workflows/engine-v2-candidate-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  model-and-isolation-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out candidate branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Our Engine v2 tests
+        run: node --test tests/football-model-v2.test.cjs
