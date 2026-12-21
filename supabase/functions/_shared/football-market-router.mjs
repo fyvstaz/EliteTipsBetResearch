@@ -13,7 +13,7 @@ const ROUTING = Object.freeze({
   "Correct Score": "v1"
 });
 
-export function routeFootballMarkets(v1Prediction, v2Prediction) {
+export function routeFootballMarkets(v1Prediction, v2Prediction, options = {}) {
   if (!v1Prediction?.markets || !v2Prediction?.markets) return null;
   const markets = {};
   const marketModelVersions = {};
