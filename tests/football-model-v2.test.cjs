@@ -26,7 +26,7 @@ test("v2 returns bounded probabilities and a normalised 1X2 distribution", async
     history.push({ date: "2026-09-" + day, home: "Gamma FC", away: "Beta FC", home_score: 0, away_score: 1 });
   }
   const fit = model.fitOpponentAdjustedPoisson(history, "2026-10-01");
-  const prediction = model.predictFootballMarkets(fit, "Alpha FC", "Beta FC");
+  const prediction = model.predictFootballMarkets(fit, "Alpha FC", "Beta FC", { minimumLeagueMatches: 20 });
   assert.ok(prediction);
   assert.ok(prediction.expectedHomeGoals > prediction.expectedAwayGoals);
   const oneXTwo = prediction.markets["1X2"];
@@ -77,4 +77,18 @@ test("v2 shadow service bounds concurrent ESPN schedule requests", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-model-v2", "index.ts"), "utf8");
   assert.match(source, /mapLimit\(scheduleJobs,12/);
   assert.match(source, /mapLimit\(scoreboardJobs,10/);
+});
+
+
+test("v2 requires a minimum league history before issuing a forecast", async () => {
+  const model = await import("../supabase/functions/_shared/football-model-v2.mjs");
+  const history = [];
+  for (let i = 0; i < 12; i += 1) {
+    const day = String(i + 1).padStart(2, "0");
+    history.push({ date: "2026-09-" + day, home: "Alpha FC", away: "Gamma FC", home_score: 2, away_score: 0 });
+    history.push({ date: "2026-09-" + day, home: "Gamma FC", away: "Beta FC", home_score: 0, away_score: 1 });
+  }
+  const fit = model.fitOpponentAdjustedPoisson(history, "2026-10-01");
+  assert.equal(model.predictFootballMarkets(fit, "Alpha FC", "Beta FC"), null);
+  assert.ok(model.predictFootballMarkets(fit, "Alpha FC", "Beta FC", { minimumLeagueMatches: 20 }));
 });
