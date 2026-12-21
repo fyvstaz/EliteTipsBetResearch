@@ -9,7 +9,7 @@
 - Hardened `football-model-v2.mjs`: true calendar-date validation, non-negative integer score validation (0–20), and self-fixture rejection.
 - Added an optional Dixon–Coles low-score dependence correction. It is bounded, renormalises the score grid, reports the effective rho, and remains **disabled by default** pending real walk-forward evidence.
 - Added `scripts/evaluate-engine-v2.mjs`, a deterministic JSON-in/JSON-out chronological evaluator. It uses same-competition history strictly before each fixture's Africa/Lagos date, requires minimum league/team samples, and reports hit rate with Wilson interval, mean probability, Brier, log loss and ECE by market and competition.
-- Added a frozen backtest-only V1 comparator extracted from the current venue-aware weighted-Poisson implementation; paired V1/V2 evaluation now uses identical fixtures.\n- Added a 10-competition ESPN collector (186 teams, 372 schedule requests) and a pre-holdout tuning harness that samples only 1 Jan–10 Sep 2026.\n- Added regression tests for date/score validation, low-score correction normalisation, strict as-of replay, insufficient-history handling and chronological tuning-window isolation.
+- Added a frozen backtest-only V1 comparator extracted from the current venue-aware weighted-Poisson implementation; paired V1/V2 evaluation now uses identical fixtures.\n- Added a 10-competition ESPN collector (186 teams, 372 schedule requests) and a pre-holdout tuning harness that samples 300 fixtures, 30 per competition, from 1 Jan–10 Sep 2026.\n- Added a market router: tuned V2 supplies Double Chance and 1X2; frozen V1 supplies Goals, BTTS and Correct Score. The later validation window was used to choose this conservative route, so it must be reconfirmed in forward shadow.\n- Added regression tests for date/score validation, low-score correction normalisation, strict as-of replay, insufficient-history handling and chronological tuning-window isolation.
 - Verified that repository copies of the deployed `engine-prediction-archive` v34, `engine-fixtures` v5 and `engine-team-history` v5 sources are byte-for-byte identical to the currently deployed Supabase source. Corrected the archive source provenance header from v29 to v34.
 
 ## Automated verification
@@ -77,7 +77,7 @@ This will block direct `anon`/`authenticated` access unless an explicit policy i
 - No V2 model or endpoint has been deployed.
 - No production schema has been changed.
 - No Reference Feed function, data, selector, scorer or archive has been modified.
-- The shadow endpoint is not ready for public deployment: it needs authenticated invocation, per-client rate limiting and caching before exposure. CORS is not authentication.
+- The shadow endpoint now requires a server-side `ENGINE_V2_SHADOW_TOKEN`, validates real calendar dates, retries/time-limits ESPN requests and caches ESPN responses in memory. It has not been deployed and the secret has not been configured. A robust distributed per-client rate limiter and persistent shared cache are still required before public exposure. CORS is not authentication.
 - Existing production engine Edge Functions are configured with JWT verification disabled; their in-function key checks are not equivalent to verified user identity. Review separately before expanding the public attack surface.
 
 ## Model validation status and promotion gates
