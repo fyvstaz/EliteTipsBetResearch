@@ -262,3 +262,31 @@ test("market router uses V2 for 1X2 and Double Chance and V1 for weaker markets"
   assert.deepEqual(routed.markets["Correct Score"], v1.markets["Correct Score"]);
   assert.equal(routeFootballMarkets(null, v2), null);
 });
+
+
+test("market router honors a competition-specific route override", async () => {
+  const { routeFootballMarkets } = await import("../supabase/functions/_shared/football-market-router.mjs");
+  const v1 = { modelVersion: "v1", markets: {
+    "1X2": { Home: 0.4, Draw: 0.3, Away: 0.3 },
+    "Double Chance": { "1X": 0.7, "X2": 0.6, "12": 0.7 },
+    Goals: { "Over 2.5": 0.45, "Under 2.5": 0.55 },
+    BTTS: { Yes: 0.6, No: 0.4 },
+    "Correct Score": { "1-0": 0.2 }
+  }};
+  const v2 = { modelVersion: "v2", markets: {
+    "1X2": { Home: 0.5, Draw: 0.25, Away: 0.25 },
+    "Double Chance": { "1X": 0.75, "X2": 0.5, "12": 0.75 },
+    Goals: { "Over 2.5": 0.5, "Under 2.5": 0.5 },
+    BTTS: { Yes: 0.5, No: 0.5 },
+    "Correct Score": { "2-0": 0.18 }
+  }};
+  const routed = routeFootballMarkets(v1, v2, {
+    league: "League A",
+    routingPolicy: { default: { "1X2": "v1" }, "League A": { "Double Chance": "v2", Goals: "v2" } }
+  });
+  assert.deepEqual(routed.markets["1X2"], v1.markets["1X2"]);
+  assert.deepEqual(routed.markets["Double Chance"], v2.markets["Double Chance"]);
+  assert.deepEqual(routed.markets.Goals, v2.markets.Goals);
+  assert.equal(routed.routingPolicy["1X2"], "v1");
+  assert.equal(routed.routingPolicy["Double Chance"], "v2");
+});
