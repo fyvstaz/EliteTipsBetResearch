@@ -36,7 +36,7 @@ Detailed paired report: [ENGINE_V1_V2_PAIRED_BACKTEST_2026-12-21.md](ENGINE_V1_V
 
 ## Automated verification
 
-- Candidate CI run: https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770995303 — 19 Node tests passed; Deno shadow-endpoint type-check and standalone feature-snapshot check passed.
+- Candidate CI run: https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50781455440 — 20 Node tests passed; Deno shadow-endpoint type-check and standalone feature-snapshot check passed.
 - Historical replay: https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770251154 — all collection, tuning, evaluation and artifact steps succeeded.
 - Replay artifact: https://github.com/fyvstaz/EliteTipsBetResearch/actions/runs/50770251154/artifacts/17423529338.
 
