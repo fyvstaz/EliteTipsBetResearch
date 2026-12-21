@@ -6,6 +6,11 @@
 export const MODEL_VERSION = "opp-adjusted-poisson-v2.0.0-candidate";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const isIsoDate = value => {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value ?? ""))) return false;
+  const parsed = new Date(String(value) + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === String(value);
+};
 const average = values => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 
 export function normalizeTeamName(value) {
@@ -99,6 +104,18 @@ export function predictFootballMarkets(fit,homeTeam,awayTeam,options={}) {
   const maxGoals=Math.max(8,Math.min(20,Math.floor(options.maxGoals??12)));
   const hp=poissonProbabilities(expectedHomeGoals,maxGoals),ap=poissonProbabilities(expectedAwayGoals,maxGoals);
   const grid=hp.map(x=>ap.map(y=>x*y));
+  // Optional Dixon-Coles low-score dependence correction. It is deliberately
+  // disabled by default and must be selected only by out-of-sample evidence.
+  const requestedRho=clamp(Number(options.dixonColesRho??0),-.15,.15);
+  const rho=requestedRho>0?Math.min(requestedRho,.99/(expectedHomeGoals*expectedAwayGoals)):requestedRho;
+  if(rho!==0){
+    grid[0][0]*=1-expectedHomeGoals*expectedAwayGoals*rho;
+    grid[0][1]*=1+expectedHomeGoals*rho;
+    grid[1][0]*=1+expectedAwayGoals*rho;
+    grid[1][1]*=1-rho;
+    const total=grid.reduce((sum,row)=>sum+row.reduce((a,b)=>a+b,0),0);
+    for(let h=0;h<=maxGoals;h++)for(let a=0;a<=maxGoals;a++)grid[h][a]/=total;
+  }
   let homeWin=0,draw=0,bttsYes=0,over25=0,best={probability:-1,homeGoals:0,awayGoals:0};
   for(let h=0;h<=maxGoals;h++)for(let a=0;a<=maxGoals;a++){
     const p=grid[h][a];if(h>a)homeWin+=p;else if(h===a)draw+=p;
@@ -108,7 +125,7 @@ export function predictFootballMarkets(fit,homeTeam,awayTeam,options={}) {
   const awayWin=Math.max(0,1-homeWin-draw);
   return {
     modelVersion:MODEL_VERSION,targetDate:fit.targetDate,trainingMatchCount:fit.trainingMatchCount,
-    homeSample,awaySample,expectedHomeGoals,expectedAwayGoals,
+    homeSample,awaySample,expectedHomeGoals,expectedAwayGoals,dixonColesRho:rho,
     markets:{
       "1X2":{Home:homeWin,Draw:draw,Away:awayWin},
       "Double Chance":{"1X":homeWin+draw,"X2":awayWin+draw,"12":homeWin+awayWin},
