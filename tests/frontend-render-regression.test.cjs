@@ -458,3 +458,17 @@ test("accumulator buttons are visible on all fixtures and only enable for future
   assert.match(source, /state\.day&&!state\.resultsOnly&&row\.result_status==="pending"/);
   assert.match(source, /return '<button type="button" class="slip-add-btn/);
 });
+
+
+test("stalled Supabase reads time out and enter the independent GitHub backup path", () => {
+  assert.match(source, /async function fetchWithTimeout\(url,options=\{\},timeoutMs=10000\)/);
+  assert.match(source, /const controller=new AbortController\(\)/);
+  assert.match(source, /setTimeout\(\(\)=>controller\.abort\(\),timeoutMs\)/);
+  assert.match(source, /fetchWithTimeout\(url,\{headers:apiHeaders\(\)\},10000\)/);
+  const start = source.indexOf("async function fetchRows(filters){");
+  const end = source.indexOf("const MAX_HISTORY_TEAMS_PER_REQUEST", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const fetchRowsSource = source.slice(start, end);
+  assert.match(fetchRowsSource, /catch\(error\)\{\s*return await fetchBackupRows\(filters,error\)/);
+});
