@@ -6,7 +6,7 @@ on:
       - engine/architecture-upgrade-audit
     paths:
       - "supabase/functions/_shared/football-model-v2.mjs"
-      - "supabase/functions/_shared/football-model-v1-baseline.mjs"
+      - "supabase/functions/_shared/football-model-v1-baseline.mjs"\n      - "supabase/functions/_shared/football-market-router.mjs"
       - "supabase/functions/engine-model-v2/**"
       - "tests/football-model-v2.test.cjs"
       - "scripts/evaluate-engine-v2.mjs"
