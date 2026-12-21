@@ -7,7 +7,7 @@ export const MODEL_VERSION = "opp-adjusted-poisson-v2.0.0-candidate";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const isIsoDate = value => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value ?? ""))) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ""))) return false;
   const parsed = new Date(String(value) + "T00:00:00Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === String(value);
 };
@@ -19,16 +19,18 @@ export function normalizeTeamName(value) {
 }
 
 function validMatch(match) {
-  return Boolean(match && /^\d{4}-\d{2}-\d{2}$/.test(String(match.date ?? "")) &&
+  return Boolean(match && isIsoDate(match.date) &&
     String(match.home ?? "").trim() && String(match.away ?? "").trim() &&
-    Number.isFinite(Number(match.home_score)) && Number.isFinite(Number(match.away_score)));
+    normalizeTeamName(match.home) !== normalizeTeamName(match.away) &&
+    Number.isInteger(Number(match.home_score)) && Number(match.home_score) >= 0 && Number(match.home_score) <= 20 &&
+    Number.isInteger(Number(match.away_score)) && Number(match.away_score) >= 0 && Number(match.away_score) <= 20);
 }
 
 /** Fit regularised, recency-weighted opponent-adjusted attack/defence strengths.
  * The function itself enforces match.date < targetDate to prevent look-ahead leakage.
  */
 export function fitOpponentAdjustedPoisson(history, targetDate, options = {}) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(targetDate ?? ""))) throw new TypeError("targetDate must be a Lagos-local YYYY-MM-DD date");
+  if (!isIsoDate(targetDate)) throw new TypeError("targetDate must be a real Lagos-local YYYY-MM-DD calendar date");
   const halfLifeDays = Math.max(30, Number(options.halfLifeDays ?? 180));
   const ridge = Math.max(0.01, Number(options.ridge ?? 1.5));
   const iterations = Math.max(1, Math.min(100, Math.floor(options.iterations ?? 32)));
