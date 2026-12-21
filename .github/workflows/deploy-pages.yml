@@ -1,6 +1,13 @@
 name: Deploy Elite Tips Supabase frontend to GitHub Pages
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "tests/**"
+      - ".github/workflows/deploy-pages.yml"
   push:
     branches:
       - main
@@ -29,10 +36,16 @@ jobs:
       - name: Validate frontend JavaScript, render regressions, and static files
         run: |
           node --check docs/static/app.js
-          node --test tests/frontend-render-regression.test.cjs
+          node --input-type=module --check < docs/static/platform-shell.js
+          node --test tests/frontend-render-regression.test.cjs tests/platform-architecture.test.cjs
           test -s docs/index.html
           test -s docs/static/styles.css
           test -s docs/static/app.js
+          test -s docs/static/platform-shell.js
+          test -s docs/static/platform/core/store.js
+          test -s docs/static/platform/core/event-bus.js
+          test -s docs/static/platform/domains/reference-feed.js
+          test -s docs/static/platform/domains/our-engine.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact
@@ -41,6 +54,7 @@ jobs:
           path: docs
 
   deploy:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
