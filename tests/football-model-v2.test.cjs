@@ -290,3 +290,47 @@ test("market router honors a competition-specific route override", async () => {
   assert.equal(routed.routingPolicy["1X2"], "v1");
   assert.equal(routed.routingPolicy["Double Chance"], "v2");
 });
+
+
+test("V2 immutable feature snapshot normaliser preserves reproducibility inputs", async () => {
+  const { normalizeV2ModelInputs } = await import("../supabase/functions/_shared/feature-snapshot-v2.mjs");
+  const raw = {
+    schema: "xkp-football-opp-adjusted-poisson-v2",
+    as_of_date_exclusive: "2026-12-20",
+    history_source: "ESPN",
+    history_match_count: 321,
+    history_fingerprint: "a".repeat(64),
+    target_fixture: { id: "event-1", league: "England Premier League", home: "Home FC", away: "Away FC", date: "2026-12-21" },
+    mu_home: 0.25, mu_away: 0.1,
+    attack: { "home fc": 0.12, "away fc": -0.08, bad: "not-a-number" },
+    defence: { "home fc": -0.03, "away fc": 0.04 },
+    appearances: { "home fc": 15, "away fc": 14 },
+    parameters: { halfLifeDays: 90, ridge: 0.75, iterations: 32, step: 0.45, interceptRidge: 0, priorHomeGoals: 1.45, priorAwayGoals: 1.15 },
+    v1_model_version: "v1", v2_model_version: "v2", market_router_version: "router",
+    market_routing_policy: { "1X2": "v2", Goals: "v1" },
+    market_model_versions: { "1X2": "v2", Goals: "v1" },
+    untrusted_extra: "must not be copied"
+  };
+  const snapshot = normalizeV2ModelInputs(raw);
+  assert.equal(snapshot.schema, "xkp-football-opp-adjusted-poisson-v2");
+  assert.equal(snapshot.history_match_count, 321);
+  assert.equal(snapshot.attack["home fc"], 0.12);
+  assert.equal(snapshot.attack.bad, undefined);
+  assert.equal(snapshot.parameters.half_life_days, 90);
+  assert.equal(snapshot.market_routing_policy["1X2"], "v2");
+  assert.equal(snapshot.untrusted_extra, undefined);
+  assert.equal(normalizeV2ModelInputs({ schema: "unknown" }), null);
+});
+
+test("V2 feature snapshot normaliser rejects non-finite coefficients", async () => {
+  const { normalizeV2ModelInputs } = await import("../supabase/functions/_shared/feature-snapshot-v2.mjs");
+  const snapshot = normalizeV2ModelInputs({
+    schema: "xkp-football-opp-adjusted-poisson-v2",
+    attack: { Alpha: "NaN", Beta: Infinity },
+    defence: { Alpha: 0.1 },
+    appearances: { Alpha: 12 },
+    parameters: { ridge: "Infinity" }
+  });
+  assert.deepEqual(snapshot.attack, {});
+  assert.equal(snapshot.parameters.ridge, null);
+});
