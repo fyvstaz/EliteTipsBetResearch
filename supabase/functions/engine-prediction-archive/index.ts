@@ -263,8 +263,10 @@ Deno.serve(async(req:Request)=>{
       attack:numericMap(value.attack),defence:numericMap(value.defence),appearances:numericMap(value.appearances),
       parameters:{half_life_days:optionalNumber(p.halfLifeDays),ridge:optionalNumber(p.ridge),iterations:optionalNumber(p.iterations),step:optionalNumber(p.step),intercept_ridge:optionalNumber(p.interceptRidge),prior_home_goals:optionalNumber(p.priorHomeGoals),prior_away_goals:optionalNumber(p.priorAwayGoals)},
       v1_model_version:String(value.v1_model_version??""),
+      v2_model_version:String(value.v2_model_version??""),
       market_router_version:String(value.market_router_version??""),
-      market_routing_policy:Object.fromEntries(Object.entries(policy).map(([key,source])=>[String(key),String(source)]))
+      market_routing_policy:Object.fromEntries(Object.entries(policy).map(([key,source])=>[String(key),String(source)])),
+      market_model_versions:Object.fromEntries(Object.entries(value.market_model_versions??{}).map(([key,version])=>[String(key),String(version)]))
      };
     }
     if(schema==="xkp-basketball-form-v1"){
