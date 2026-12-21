@@ -334,3 +334,11 @@ test("V2 feature snapshot normaliser rejects non-finite coefficients", async () 
   assert.deepEqual(snapshot.attack, {});
   assert.equal(snapshot.parameters.ridge, null);
 });
+
+test("archive writer parses and routes V2 feature snapshots through the shared normalizer", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "engine-prediction-archive", "index.ts"), "utf8");
+  assert.match(source, /if\(schema===\"xkp-football-opp-adjusted-poisson-v2\"\)return normalizeV2ModelInputs\(value\);\n\s+if\(schema===\"xkp-basketball-form-v1\"\)/);
+  assert.doesNotMatch(source, /return normalizeV2ModelInputs\(value\);\\n\s+if\(schema/);
+});
