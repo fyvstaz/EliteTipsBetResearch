@@ -72,3 +72,9 @@ An early exploratory calibration pass updated its training sample after each fix
 - No production frontend or Edge Function was switched.
 
 The 218-fixture holdout is useful but not large enough for final promotion, particularly by league. The production odds-snapshot table has zero observations, so ROI, CLV and value versus a complete no-vig bookmaker baseline remain unmeasured. A fresh future holdout with verified price capture is required before claiming a reliable betting edge.
+
+## Further tuning and promotion caution
+
+An exploratory hyperparameter scan was run on the 10 November–4 December temporal period after the initial candidate comparison. The ridge-4 / intercept-prior-5 variant improved holdout Brier for 1X2 (0.24344) and Goals (0.23995), while the current v2 configuration remained strongest on several calibration measures. No single parameter set dominated every market; BTTS and Correct Score remained weaker than v1.
+
+Because this period has now been used for exploratory hyperparameter comparison, it is no longer a blind holdout. Freeze the chosen configuration using training-window evidence only and evaluate it on a fresh future 90-day holdout before any promotion. The candidate defaults remain unchanged; the optional intercept prior is exposed for controlled experiments, not enabled in the shadow endpoint.
