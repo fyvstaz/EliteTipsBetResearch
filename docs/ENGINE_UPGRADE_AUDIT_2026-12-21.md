@@ -116,3 +116,10 @@ Keep candidates in shadow mode until they pass:
 3. Implement v2 as a separate candidate module and compare it with the frozen v1 model on the same fixtures.
 4. Add server-side forecast calculation and keep it disconnected from production selectors until the holdout test passes.
 5. Resolve the RLS finding with a deliberate service-only access policy.
+
+## Candidate implementation added after the audit
+
+- Added isolated pure module `supabase/functions/_shared/football-model-v2.mjs` implementing opponent-adjusted regularised Poisson strengths, probability generation and prior-only Platt calibration.
+- Added `tests/football-model-v2.test.cjs` with four tests for strict as-of cutoffs, minimum sample gating, probability normalisation/bounds and calibration gating.
+- Added `docs/ENGINE_V2_CANDIDATE_BACKTEST_2026-12-21.md` with the full-window and later-period holdout comparison, including the same-day calibration leakage correction.
+- These files are candidate-only. They are not imported by the production frontend or any deployed Edge Function.
