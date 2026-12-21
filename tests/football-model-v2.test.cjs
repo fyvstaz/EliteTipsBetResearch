@@ -92,3 +92,65 @@ test("v2 requires a minimum league history before issuing a forecast", async () 
   assert.equal(model.predictFootballMarkets(fit, "Alpha FC", "Beta FC"), null);
   assert.ok(model.predictFootballMarkets(fit, "Alpha FC", "Beta FC", { minimumLeagueMatches: 20 }));
 });
+
+
+test("v2 rejects impossible calendar dates instead of accepting regex-shaped dates", async () => {
+  const model = await import("../supabase/functions/_shared/football-model-v2.mjs");
+  assert.throws(() => model.fitOpponentAdjustedPoisson([], "2026-02-31"), /real Lagos-local/);
+  assert.throws(() => model.fitOpponentAdjustedPoisson([], "2026-13-01"), /real Lagos-local/);
+});
+
+test("v2 ignores invalid scores, self-fixtures and malformed dates", async () => {
+  const model = await import("../supabase/functions/_shared/football-model-v2.mjs");
+  const history = [
+    { date: "2026-09-01", home: "Alpha", away: "Beta", home_score: 2, away_score: 0 },
+    { date: "2026-09-02", home: "Alpha", away: "Alpha", home_score: 5, away_score: 0 },
+    { date: "2026-09-03", home: "Alpha", away: "Beta", home_score: -1, away_score: 0 },
+    { date: "2026-02-31", home: "Alpha", away: "Beta", home_score: 1, away_score: 0 },
+    { date: "2026-09-04", home: "Alpha", away: "Beta", home_score: 2.5, away_score: 0 }
+  ];
+  const fit = model.fitOpponentAdjustedPoisson(history, "2026-10-01");
+  assert.equal(fit.trainingMatchCount, 1);
+  assert.equal(fit.appearances.get("alpha"), 1);
+  assert.equal(fit.appearances.get("beta"), 1);
+});
+
+test("optional Dixon-Coles correction preserves bounded, normalised market probabilities", async () => {
+  const model = await import("../supabase/functions/_shared/football-model-v2.mjs");
+  const history = [];
+  for (let i = 0; i < 12; i += 1) {
+    const day = String(i + 1).padStart(2, "0");
+    history.push({ date: "2026-09-" + day, home: "Alpha", away: "Gamma", home_score: 1, away_score: 1 });
+    history.push({ date: "2026-09-" + day, home: "Gamma", away: "Beta", home_score: 0, away_score: 0 });
+  }
+  const fit = model.fitOpponentAdjustedPoisson(history, "2026-10-01");
+  const baseline = model.predictFootballMarkets(fit, "Alpha", "Beta", { minimumLeagueMatches: 20 });
+  const corrected = model.predictFootballMarkets(fit, "Alpha", "Beta", { minimumLeagueMatches: 20, dixonColesRho: 0.08 });
+  assert.equal(baseline.dixonColesRho, 0);
+  assert.ok(corrected.dixonColesRho > 0);
+  for (const result of [baseline, corrected]) {
+    const oneXTwo = result.markets["1X2"];
+    assert.ok(Math.abs(Object.values(oneXTwo).reduce((a, b) => a + b, 0) - 1) < 1e-10);
+    for (const market of Object.values(result.markets)) {
+      for (const probability of Object.values(market)) assert.ok(probability >= 0 && probability <= 1);
+    }
+  }
+  assert.notEqual(corrected.markets["1X2"].Draw, baseline.markets["1X2"].Draw);
+});
+
+test("Dixon-Coles correction is bounded to prevent negative low-score cell weights", async () => {
+  const model = await import("../supabase/functions/_shared/football-model-v2.mjs");
+  const history = [];
+  for (let i = 0; i < 12; i += 1) {
+    const day = String(i + 1).padStart(2, "0");
+    history.push({ date: "2026-09-" + day, home: "Alpha", away: "Gamma", home_score: 4, away_score: 0 });
+    history.push({ date: "2026-09-" + day, home: "Gamma", away: "Beta", home_score: 0, away_score: 4 });
+  }
+  const fit = model.fitOpponentAdjustedPoisson(history, "2026-10-01");
+  const result = model.predictFootballMarkets(fit, "Alpha", "Beta", { minimumLeagueMatches: 20, dixonColesRho: 0.15 });
+  assert.ok(result.dixonColesRho <= 0.15);
+  assert.ok(result.dixonColesRho >= 0);
+  for (const market of Object.values(result.markets)) {
+    for (const probability of Object.values(market)) assert.ok(probability >= 0 && probability <= 1);
+  }
+});
