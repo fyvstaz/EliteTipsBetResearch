@@ -134,7 +134,7 @@ Deno.serve(async (req:Request)=>{
         home_sample:homeSample,away_sample:awaySample,training_match_count:fit?.trainingMatchCount??0,
         markets:routed?.markets??null,raw_v1_markets:v1Prediction?.markets??null,raw_v2_markets:prediction?.markets??null};
     });
-    return reply(req,{source:"Our Engine",model_version:MODEL_VERSION,date,generated_at:new Date().toISOString(),
+    return reply(req,{source:"Our Engine",model_version:MARKET_ROUTER_VERSION,component_model_versions:{v1:"venue-aware-weighted-poisson-v1-frozen-baseline",v2:MODEL_VERSION},v2_options:V2_OPTIONS,date,generated_at:new Date().toISOString(),
       as_of_rule:"Only completed ESPN results with Africa/Lagos date strictly before the fixture date are used.",
       fixture_count:fixtures.length,prediction_count:predictions.filter(x=>x.status==="shadow_candidate").length,
       history_coverage:[...coverage.values()],scoreboard_errors:scoreboardErrors,
