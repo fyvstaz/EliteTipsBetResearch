@@ -110,6 +110,11 @@ export function evaluateDataset(input, options = {}) {
     }
   }
   const byMarket = Object.fromEntries([...new Set(rows.map(x => x.market))].sort().map(market => [market, summarize(rows.filter(x => x.market === market))]));
+  const hybridPredictions = [
+    ...rows.filter(x => x.market === "1X2" || x.market === "Double Chance").map(x => ({ ...x, modelSource: "v2" })),
+    ...baselineRows.filter(x => x.market !== "1X2" && x.market !== "Double Chance").map(x => ({ ...x, modelSource: "v1" }))
+  ];
+  const byMarketHybrid = Object.fromEntries([...new Set(hybridPredictions.map(x => x.market))].sort().map(market => [market, summarize(hybridPredictions.filter(x => x.market === market))]));
   const byMarketV1 = Object.fromEntries([...new Set(baselineRows.map(x => x.market))].sort().map(market => [market, summarize(baselineRows.filter(x => x.market === market))]));
   const comparison = Object.fromEntries([...new Set(rows.map(x => x.market))].sort().map(market => {
     const v1 = byMarketV1[market], v2 = byMarket[market];
@@ -127,7 +132,7 @@ export function evaluateDataset(input, options = {}) {
     rules: { sameLeagueHistoryOnly: true, strictPriorLocalDateOnly: true, minimumLeagueMatches: minLeagueMatches, minimumTeamMatches: minimumMatches,
       selection: "highest-probability outcome within each market", note: "This is model-selection accuracy and proper scoring, not ROI, CLV or bookmaker-relative skill." },
     fixtureWindow: { start: dates[0] ?? null, end: dates.at(-1) ?? null, requested: fixtures.length, evaluated: new Set(rows.map(x => x.fixture + "|" + x.date)).size },
-    skipped, byMarket, byMarketV1, comparison, byLeague, predictions: rows, baselinePredictions: baselineRows };
+    skipped, byMarket, byMarketV1, byMarketHybrid, comparison, byLeague, predictions: rows, baselinePredictions: baselineRows, hybridPredictions };
 }
 
 if (process.argv[1] && import.meta.url === new URL("file://" + resolve(process.argv[1])).href) {
