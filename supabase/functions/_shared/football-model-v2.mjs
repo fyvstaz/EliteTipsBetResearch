@@ -91,7 +91,8 @@ export function predictFootballMarkets(fit,homeTeam,awayTeam,options={}) {
   const home=normalizeTeamName(homeTeam),away=normalizeTeamName(awayTeam);
   const homeSample=fit.appearances.get(home)??0,awaySample=fit.appearances.get(away)??0;
   const minimumMatches=Math.max(1,Math.floor(options.minimumMatches??6));
-  if(homeSample<minimumMatches||awaySample<minimumMatches)return null;
+  const minimumLeagueMatches=Math.max(1,Math.floor(options.minimumLeagueMatches??50));
+  if(fit.trainingMatchCount<minimumLeagueMatches||homeSample<minimumMatches||awaySample<minimumMatches)return null;
   const expectedHomeGoals=clamp(Math.exp(fit.muHome+(fit.attack.get(home)??0)-(fit.defence.get(away)??0)),.05,5);
   const expectedAwayGoals=clamp(Math.exp(fit.muAway+(fit.attack.get(away)??0)-(fit.defence.get(home)??0)),.05,5);
   const maxGoals=Math.max(8,Math.min(20,Math.floor(options.maxGoals??12)));
