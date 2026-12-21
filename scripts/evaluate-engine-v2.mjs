@@ -131,14 +131,17 @@ export function evaluateDataset(input, options = {}) {
 }
 
 if (process.argv[1] && import.meta.url === new URL("file://" + resolve(process.argv[1])).href) {
-  const inputPath = resolve(process.argv[2] ?? "");
-  if (!process.argv[2]) {
-    process.stderr.write("Usage: node scripts/evaluate-engine-v2.mjs <input.json> [output.json]\n");
+  const positional = process.argv.slice(2).filter(x => !x.startsWith("--options-file="));
+  const inputPath = resolve(positional[0] ?? "");
+  const optionsArg = process.argv.find(x => x.startsWith("--options-file="));
+  const options = optionsArg ? JSON.parse(readFileSync(resolve(optionsArg.slice("--options-file=".length)), "utf8")) : {};
+  if (!positional[0]) {
+    process.stderr.write("Usage: node scripts/evaluate-engine-v2.mjs <input.json> [output.json] [--options-file=options.json]\\n");
     process.exitCode = 2;
   } else {
-    const result = evaluateDataset(JSON.parse(readFileSync(inputPath, "utf8")));
+    const result = evaluateDataset(JSON.parse(readFileSync(inputPath, "utf8")), options);
     const output = JSON.stringify(result, null, 2);
-    if (process.argv[3]) writeFileSync(resolve(process.argv[3]), output + "\n");
-    else process.stdout.write(output + "\n");
+    if (positional[1]) writeFileSync(resolve(positional[1]), output + "\\n");
+    else process.stdout.write(output + "\\n");
   }
 }
