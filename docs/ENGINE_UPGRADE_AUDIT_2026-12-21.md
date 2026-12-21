@@ -123,3 +123,11 @@ Keep candidates in shadow mode until they pass:
 - Added `tests/football-model-v2.test.cjs` with four tests for strict as-of cutoffs, minimum sample gating, probability normalisation/bounds and calibration gating.
 - Added `docs/ENGINE_V2_CANDIDATE_BACKTEST_2026-12-21.md` with the full-window and later-period holdout comparison, including the same-day calibration leakage correction.
 - These files are candidate-only. They are not imported by the production frontend or any deployed Edge Function.
+
+## Server-side shadow architecture prototype
+
+- Added `supabase/functions/engine-model-v2/index.ts`. It fetches ESPN fixtures and multi-season team schedules server-side, computes candidate probabilities through the pure shared module, applies an exclusive Lagos-local as-of cutoff, and returns coverage diagnostics.
+- The service is explicitly shadow-only: no archive writes, no production database writes, no Reference Feed calls. Schedule requests use a global concurrency limit of 12 to reduce upstream rate-limit risk.
+- Added an additive, unapplied migration at `supabase/migrations/20261221090000_engine_feature_snapshots.sql` for the two feature-snapshot columns expected by live archive function v34. Existing rows remain empty/legacy and are not fabricated into replayable snapshots.
+- Added tests for server endpoint isolation and request concurrency. The pure model module also has a 50-match minimum league-history gate; the replay cohort's minimum prior league history was 261 matches, so that gate would not change the 849-fixture comparison.
+- The candidate endpoint and migration have not been deployed or applied.
