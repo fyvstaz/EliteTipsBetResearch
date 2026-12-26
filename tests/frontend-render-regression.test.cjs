@@ -319,9 +319,14 @@ test("Fixed VIP renders linked probability scores and never fabricates missing e
   assert.match(source, /probability-chip/);
 });
 
-test("all-category refresh batches all 18 categories and preserves category-specific feeds", () => {
+test("all-category refresh is driven by the canonical registry and preserves category-specific feeds", () => {
   assert.match(source, /async function refreshAllEliteFeeds\(\)/);
-  assert.match(source, /const categories=\["Low Risk Tips","Football","Football VIP","Daily 10\+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under","Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP","Daily 50\+Odds VIP","All Sports VIP"\]/);
+  assert.match(source, /const categories=CATEGORY_REGISTRY,total=categories\.length/);
+  assert.match(source, /categoryEntry\.feedCategory/);
+  assert.match(source, /completed\+"\/"\+total/);
+  const registry = fs.readFileSync(path.join(__dirname, "..", "docs", "static", "categories.js"), "utf8");
+  assert.doesNotMatch(registry, /Correct Score VIP/);
+  assert.match(registry, /label: "Daily 50 Odds", feedCategory: "Daily 50\\+Odds VIP"/);
   assert.match(source, /action:"refresh_category",category:name,day:true/);
   assert.match(source, /probabilities_captured/);
   assert.match(source, /\$\("syncAllBtn"\)\.addEventListener\("click",refreshAllEliteFeeds\)/);
