@@ -6,6 +6,13 @@ on:
       - Deploy Elite Tips Supabase frontend to GitHub Pages
     types:
       - completed
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "tests/browser-audit.spec.cjs"
+      - "playwright.config.cjs"
+      - ".github/workflows/browser-audit.yml"
   workflow_dispatch:
 
 permissions:
