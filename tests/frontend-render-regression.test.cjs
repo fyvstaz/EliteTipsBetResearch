@@ -330,7 +330,7 @@ test("all-category refresh is driven by the canonical registry and preserves cat
   assert.match(source, /completed\+"\/"\+total/);
   const registry = fs.readFileSync(path.join(__dirname, "..", "docs", "static", "categories.js"), "utf8");
   assert.doesNotMatch(registry, /Correct Score VIP/);
-  assert.match(registry, /label: "Daily 50 Odds", feedCategory: "Daily 50\\+Odds VIP"/);
+  assert.ok(registry.includes('label: "Daily 50 Odds", feedCategory: "Daily 50+Odds VIP"'));
   assert.match(source, /action:"refresh_category",category:name,day:true/);
   assert.match(source, /probabilities_captured/);
   assert.match(source, /\$\("syncAllBtn"\)\.addEventListener\("click",refreshAllEliteFeeds\)/);
