@@ -1,4 +1,4 @@
-// Read-only UI adapter. It delegates all feed operations to the existing Reference Feed runtime.
+// Read-only UI adapter. It delegates all feed operations to the pre-existing Reference Feed runtime.
 export function createReferenceFeedAdapter(documentRef = document) {
   return {
     activate() {
@@ -8,6 +8,7 @@ export function createReferenceFeedAdapter(documentRef = document) {
     },
     snapshot() {
       return {
+        category: documentRef.getElementById("crumbCategory")?.textContent || "Selected category",
         picks: documentRef.getElementById("pickCount")?.textContent || "—",
         fixtures: documentRef.getElementById("fixtureCount")?.textContent || "—",
         wins: documentRef.getElementById("winsCount")?.textContent || "—",

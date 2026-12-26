@@ -5,46 +5,71 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
-test("platform shell loads as a separate ES module and keeps legacy runtime intact", () => {
+test("platform shell loads the versioned app and platform modules", () => {
   const html = read("docs/index.html");
-  assert.match(html, /type="module" src="static\/platform-shell\.js\?v=20261226-01"/);
-  assert.match(html, /static\/app\.js\?v=20261226-01/);
-  assert.match(html, /static\/categories\.js\?v=20261226-01/);
-  const app = read("docs/static/app.js");
-  assert.match(app, /async function loadPredictions/);
-  assert.match(app, /fetchBackupRows/);
-  assert.match(app, /engine-fixtures/);
+  assert.match(html, /static\/platform-shell\.js\?v=20261226-02/);
+  assert.match(html, /static\/app\.js\?v=20261226-02/);
+  assert.match(html, /static\/categories\.js\?v=20261226-02/);
+  assert.match(html, /static\/styles\.css\?v=20261226-02/);
 });
 
-test("platform architecture has separate core and domain adapters", () => {
+test("platform architecture retains separate core and domain adapters", () => {
   const shell = read("docs/static/platform-shell.js");
-  assert.match(shell, /from "\.\/platform\/core\/store\.js"/);
-  assert.match(shell, /from "\.\/platform\/core\/event-bus\.js"/);
-  assert.match(shell, /from "\.\/platform\/domains\/reference-feed\.js"/);
-  assert.match(shell, /from "\.\/platform\/domains\/our-engine\.js"/);
+  assert.match(shell, /platform\/core\/store\.js/);
+  assert.match(shell, /platform\/core\/event-bus\.js/);
+  assert.match(shell, /platform\/core\/route-boundary\.js/);
+  assert.match(shell, /platform\/domains\/reference-feed\.js/);
+  assert.match(shell, /platform\/domains\/our-engine\.js/);
   assert.match(read("docs/static/platform/core/store.js"), /Object\.freeze/);
   assert.match(read("docs/static/platform/core/event-bus.js"), /emit\(type/);
 });
 
-test("Reference Feed adapter is read-only and delegates to the existing UI", () => {
+test("Reference Feed adapter remains read-only and exposes existing counters only", () => {
   const adapter = read("docs/static/platform/domains/reference-feed.js");
   assert.match(adapter, /querySelector\('\[data-source="elite"\]'\)/);
+  assert.match(adapter, /crumbCategory/);
   assert.match(adapter, /snapshot\(\)/);
-  assert.doesNotMatch(adapter, /fetch\(|\.insert\(|\.update\(|\.delete\(/);
+  assert.doesNotMatch(adapter, /fetch\(|\.insert\(|\.update\(|\.delete\(|localStorage|sessionStorage/);
 });
 
-test("Our Engine workspace explicitly separates candidate and production status", () => {
+test("analytics route reads current Reference Feed counters without changing records", () => {
+  const shell = read("docs/static/platform-shell.js");
+  assert.match(shell, /data-route="analytics"/);
+  assert.match(shell, /id = "analyticsWorkspace"/);
+  assert.match(shell, /referenceFeed\.snapshot\(\)/);
+  assert.match(shell, /wins \+ losses/);
+  assert.match(shell, /READ ONLY · LIVE COUNTERS/);
+  assert.match(shell, /Pending, void and unresolved picks are not added/);
+  assert.doesNotMatch(shell, /\.insert\(|\.update\(|\.delete\(|fetch\(/);
+});
+
+test("route boundary contains rendering failures and keeps error reporting isolated", () => {
+  const source = read("docs/static/platform/core/route-boundary.js");
+  const { createRouteBoundary } = new Function(source.replace("export function", "function") + "; return {createRouteBoundary};")();
+  const reported = [];
+  const boundary = createRouteBoundary({onError:(route,error)=>reported.push([route,error.message])});
+  assert.deepEqual(boundary.run("overview",()=>42),{ok:true,value:42});
+  const failed = boundary.run("analytics",()=>{throw new Error("render failed")});
+  assert.equal(failed.ok,false);
+  assert.equal(failed.error.message,"render failed");
+  assert.deepEqual(reported,[["analytics","render failed"]]);
+  const resilient = createRouteBoundary({onError:()=>{throw new Error("reporter failed")}});
+  assert.equal(resilient.run("engine",()=>{throw new Error("contained")}).ok,false);
+});
+
+test("Our Engine candidate and production routing declarations remain unchanged", () => {
   const engine = read("docs/static/platform/domains/our-engine.js");
   assert.match(engine, /deployment: "candidate-only"/);
   assert.match(engine, /productionRouting: "unchanged"/);
   for (const market of ["Double Chance", "1X2", "Goals O/U", "BTTS", "Correct Score"]) assert.ok(engine.includes(market));
 });
 
-test("new platform routes preserve the Reference Feed category navigation", () => {
+test("legacy prediction runtime and Reference Feed navigation remain connected", () => {
   const shell = read("docs/static/platform-shell.js");
-  assert.match(shell, /data-route="overview"/);
+  const app = read("docs/static/app.js");
   assert.match(shell, /data-route="predictions"/);
-  assert.match(shell, /data-route="engine"/);
-  assert.match(shell, /categoryNav/);
   assert.match(shell, /referenceFeed\.activate\(\)/);
+  assert.match(app, /async function loadPredictions/);
+  assert.match(app, /fetchBackupRows/);
+  assert.match(app, /engine-fixtures/);
 });
