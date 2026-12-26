@@ -487,6 +487,8 @@ test("stalled Supabase reads time out and enter the independent GitHub backup pa
 test("Our Engine never treats internal fair prices as bookmaker odds or slip prices", () => {
   const renderers = makeRenderers("card");
   assert.equal(renderers.predictionOdds(fixture), null);
+  const feedRow = {...fixture, model: false, odds_type: "bookmaker", fair_odds: null, model_fair_odds: null, odds: "1.85"};
+  assert.equal(renderers.predictionOdds(feedRow), 1.85);
   assert.equal(renderers.slipEligible(fixture), false);
   assert.match(renderers.slipButton(fixture), /Bookmaker quote required/);
   assert.ok(!renderers.canonicalPredictionLine(fixture).includes("@") && !renderers.canonicalPredictionLine(fixture).includes("1.52"));
