@@ -86,3 +86,11 @@ test("analytics parses locale-formatted counters without truncating thousands", 
   assert.match(shell, /PREDICTION CENTRE/);
   assert.doesNotMatch(shell, /LIVE PREDICTIONS/);
 });
+
+
+test("overview status labels describe a current snapshot rather than claiming live feed connectivity", () => {
+  const shell = read("docs/static/platform-shell.js");
+  assert.match(shell, /REFERENCE FEED · CURRENT SNAPSHOT/);
+  assert.match(shell, /WORKSPACE READY/);
+  assert.doesNotMatch(shell, /LIVE SNAPSHOT|PLATFORM ONLINE/);
+});
