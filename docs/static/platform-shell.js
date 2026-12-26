@@ -2,10 +2,24 @@ import { createStore } from "./platform/core/store.js";
 import { createEventBus } from "./platform/core/event-bus.js";
 import { createReferenceFeedAdapter } from "./platform/domains/reference-feed.js";
 import { ENGINE_WORKSPACE } from "./platform/domains/our-engine.js";
+import { createRouteBoundary } from "./platform/core/route-boundary.js";
 
 const store = createStore({ route: "overview" });
 const bus = createEventBus();
 const referenceFeed = createReferenceFeedAdapter();
+const routeBoundary = createRouteBoundary({ onError: (route, error) => {
+  let panel = main?.querySelector("[data-platform-route-error]");
+  if (!panel && main) {
+    panel = document.createElement("div");
+    panel.dataset.platformRouteError = "true";
+    panel.className = "platform-route-error";
+    panel.setAttribute("role", "alert");
+    panel.setAttribute("aria-live", "assertive");
+    main.prepend(panel);
+  }
+  if (panel) { panel.hidden = false; panel.textContent = `The ${route} workspace could not be displayed. Your saved predictions have not been changed. Please try another workspace or reload the page.`; }
+  console.error("Platform route failed:", route, error);
+} });
 const main = document.querySelector("#mainContent");
 const sidebar = document.querySelector(".sidebar");
 const nav = document.createElement("nav");
@@ -16,6 +30,7 @@ nav.innerHTML = `
   <button type="button" data-route="overview" class="platform-nav-item is-active"><span>◫</span> Overview</button>
   <button type="button" data-route="predictions" class="platform-nav-item"><span>▤</span> Predictions</button>
   <button type="button" data-route="engine" class="platform-nav-item"><span>⌁</span> Our Engine</button>
+  <button type="button" data-route="analytics" class="platform-nav-item"><span>▥</span> Analytics</button>
   <div class="platform-nav-divider"></div>
   <div class="platform-nav-label">REFERENCE FEED</div>
 `;
@@ -50,14 +65,50 @@ enginePage.innerHTML = `
   </div>
   <div class="platform-panel platform-boundary-note"><strong>Reference Feed protection</strong><p>This workspace reads and displays Our Engine metadata only. It does not modify the Reference Feed source, scorer, refresh pipeline or settlement records.</p></div>
 `;
+const analyticsPage = document.createElement("section");
+analyticsPage.id = "analyticsWorkspace";
+analyticsPage.className = "platform-page";
+analyticsPage.innerHTML = `
+  <div class="platform-welcome"><div><span class="platform-kicker">PERFORMANCE / ANALYTICS</span><h1>Evidence before conclusions.</h1><p>A read-only view of the currently selected Reference Feed category. Figures are taken directly from the existing prediction centre.</p></div><div class="analytics-readonly-pill">READ ONLY · LIVE COUNTERS</div></div>
+  <article class="platform-panel analytics-panel">
+    <div class="analytics-heading"><div><div class="panel-eyebrow">REFERENCE FEED · CURRENT CATEGORY</div><h2 data-analytics="category">—</h2></div><span class="analytics-source">Existing settled outcomes only</span></div>
+    <div class="analytics-kpis">
+      <div><span>AVAILABLE PICKS</span><strong data-analytics="picks">—</strong><small>As shown in prediction centre</small></div>
+      <div><span>UNIQUE FIXTURES</span><strong data-analytics="fixtures">—</strong><small>As shown in prediction centre</small></div>
+      <div><span>WON</span><strong data-analytics="wins">—</strong><small>Settled wins</small></div>
+      <div><span>LOST</span><strong data-analytics="losses">—</strong><small>Settled losses</small></div>
+      <div><span>SETTLED SAMPLE</span><strong data-analytics="settled">—</strong><small>Wins + losses only</small></div>
+      <div><span>SETTLED HIT RATE</span><strong data-analytics="hitRate">—</strong><small>Existing platform calculation</small></div>
+    </div>
+    <div class="analytics-integrity"><strong>How to read these figures</strong><p>These are current category counters, not an all-time portfolio report. Pending, void and unresolved picks are not added to the settled sample. No historical records are reprocessed and no model probabilities are recalculated here.</p></div>
+    <button class="platform-primary-action" data-route="predictions">Open prediction centre <span>→</span></button>
+  </article>
+`;
 main?.insertBefore(overview, main.querySelector(".page-heading"));
 main?.insertBefore(enginePage, main.querySelector(".page-heading"));
+main?.insertBefore(analyticsPage, main.querySelector(".page-heading"));
 const workbench = [...main.children].filter(node => ["page-heading","toolbar","period-switch-row","stats-row","section-head","prediction-list","footer-note"].some(cls => node.classList?.contains(cls)) || node.id === "predictionList");
 const updateOverview = () => {
   const snapshot = referenceFeed.snapshot();
   Object.entries(snapshot).forEach(([key,value]) => { const node = overview.querySelector('[data-kpi="'+key+'"]'); if(node) node.textContent = value; });
 };
+const updateAnalytics = () => {
+  const snapshot = referenceFeed.snapshot();
+  const values = { ...snapshot, category: snapshot.category || "Selected category" };
+  const wins = Number.parseInt(snapshot.wins, 10);
+  const losses = Number.parseInt(snapshot.losses, 10);
+  values.settled = Number.isFinite(wins) && Number.isFinite(losses) ? String(wins + losses) : "—";
+  Object.entries(values).forEach(([key,value]) => {
+    const node = analyticsPage.querySelector('[data-analytics="'+key+'"]');
+    if (node) node.textContent = value;
+  });
+};
+const updateSummaryViews = () => routeBoundary.run("summary-refresh", () => { updateOverview(); updateAnalytics(); });
 function renderRoute(route) {
+  return routeBoundary.run(route, () => {
+  if (!["overview", "predictions", "engine", "analytics"].includes(route)) throw new Error("Unknown workspace route");
+  const errorPanel = main?.querySelector("[data-platform-route-error]");
+  if (errorPanel) errorPanel.hidden = true;
   store.setState({ route });
   const isPredictions = route === "predictions";
   ["syncAllBtn","refreshBtn"].forEach(id => { const button = document.getElementById(id); if(button) button.hidden = !isPredictions; });
@@ -65,6 +116,7 @@ function renderRoute(route) {
   if(topbarMeta) topbarMeta.innerHTML = isPredictions ? '<span class="feed-indicator"></span> LIVE PREDICTIONS' : "ELITETIPS · PLATFORM WORKSPACE";
   overview.hidden = route !== "overview";
   enginePage.hidden = route !== "engine";
+  analyticsPage.hidden = route !== "analytics";
   workbench.forEach(node => { node.hidden = route !== "predictions"; });
   const categories = sidebar?.querySelector("#categoryNav");
   if (categories) categories.hidden = route !== "predictions";
@@ -76,6 +128,8 @@ function renderRoute(route) {
   });
   if (route === "predictions") bus.emit("workspace:predictions");
   if (route === "overview") updateOverview();
+  if (route === "analytics") updateAnalytics();
+  });
 }
 nav.addEventListener("click", event => {
   const button = event.target.closest("[data-route]");
@@ -90,9 +144,9 @@ enginePage.querySelector("#engineMarketRoutes").innerHTML = ENGINE_WORKSPACE.mar
 document.querySelectorAll(".source-btn").forEach(button => button.addEventListener("click", () => {
   if (button.dataset.source === "engine" && store.getState().route === "overview") renderRoute("engine");
 }));
-const observer = new MutationObserver(updateOverview);
+const observer = new MutationObserver(updateSummaryViews);
 ["pickCount","fixtureCount","winsCount","lossesCount","hitRateCount","feedStatus"].forEach(id => {
   const node = document.getElementById(id); if(node) observer.observe(node,{childList:true,subtree:true,characterData:true});
 });
-bus.on("workspace:predictions", updateOverview);
+bus.on("workspace:predictions", updateSummaryViews);
 renderRoute("overview");
