@@ -92,11 +92,16 @@ const updateOverview = () => {
   const snapshot = referenceFeed.snapshot();
   Object.entries(snapshot).forEach(([key,value]) => { const node = overview.querySelector('[data-kpi="'+key+'"]'); if(node) node.textContent = value; });
 };
+function parseCounter(value) {
+  const normalized = String(value ?? "").replace(/,/g, "").trim();
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
 const updateAnalytics = () => {
   const snapshot = referenceFeed.snapshot();
   const values = { ...snapshot, category: snapshot.category || "Selected category" };
-  const wins = Number.parseInt(snapshot.wins, 10);
-  const losses = Number.parseInt(snapshot.losses, 10);
+  const wins = parseCounter(snapshot.wins);
+  const losses = parseCounter(snapshot.losses);
   values.settled = Number.isFinite(wins) && Number.isFinite(losses) ? String(wins + losses) : "—";
   Object.entries(values).forEach(([key,value]) => {
     const node = analyticsPage.querySelector('[data-analytics="'+key+'"]');
@@ -113,7 +118,7 @@ function renderRoute(route) {
   const isPredictions = route === "predictions";
   ["syncAllBtn","refreshBtn"].forEach(id => { const button = document.getElementById(id); if(button) button.hidden = !isPredictions; });
   const topbarMeta = document.querySelector(".topbar-meta");
-  if(topbarMeta) topbarMeta.innerHTML = isPredictions ? '<span class="feed-indicator"></span> LIVE PREDICTIONS' : "ELITETIPS · PLATFORM WORKSPACE";
+  if(topbarMeta) topbarMeta.innerHTML = isPredictions ? 'PREDICTION CENTRE' : "ELITETIPS · PLATFORM WORKSPACE";
   overview.hidden = route !== "overview";
   enginePage.hidden = route !== "engine";
   analyticsPage.hidden = route !== "analytics";
