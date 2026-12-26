@@ -24,7 +24,7 @@ function makeRenderers(view) {
   })[char]);
   const state = { view, source: "engine", day: true };
   const factory = new Function("state", "escapeHtml", "dateLabel", "outcomeMarkup",
-    rendererBlock + "; return { renderCard, renderListRow, renderDetail, renderCouponSummary };");
+    rendererBlock + "; return { renderCard, renderListRow, renderDetail, renderCouponSummary, predictionOdds, canonicalPredictionLine, slipEligible, slipButton };");
   return factory(state, escapeHtml, () => "07 Dec 2026", () => "<span>WON</span>");
 }
 
@@ -35,6 +35,7 @@ const fixture = {
   model_market: "1X2", model_selection: "Home", price_requirement: "Real entry quote required",
   prediction_version_id: "version-test-1", match_id: "fixture-test-1",
   home_sample: 8, away_sample: 8, expected_home_goals: 1.5, expected_away_goals: 0.8,
+  probability: 0.68, confidence_percent: 68, fair_odds: 1.52, odds_type: "model_fair",
   coupon_name: "DAILY 10+ · TEST", coupon_total_odds: 10.5, coupon_probability: 0.08
 };
 
@@ -44,6 +45,9 @@ test("renderer evaluates price gate and capture markup, never leaks template sou
     const output = view === "card" ? renderers.renderCard(fixture)
       : view === "list" ? renderers.renderListRow(fixture)
       : renderers.renderDetail(fixture, 0);
+    assert.match(output, /MODEL PROBABILITY/);
+    assert.match(output, /68\.0%/);
+    assert.ok(!output.includes("MODEL FAIR ODDS") && !output.includes("1.520") && !output.includes("1.52"));
     assert.match(output, /PRICE GATE · Real entry quote required/);
     assert.doesNotMatch(output, /\\?\$\{row\.price_requirement/);
     assert.doesNotMatch(output, /\\?\$\{renderPriceCapture\(row\)\}/);
@@ -319,9 +323,14 @@ test("Fixed VIP renders linked probability scores and never fabricates missing e
   assert.match(source, /probability-chip/);
 });
 
-test("all-category refresh batches all 18 categories and preserves category-specific feeds", () => {
+test("all-category refresh is driven by the canonical registry and preserves category-specific feeds", () => {
   assert.match(source, /async function refreshAllEliteFeeds\(\)/);
-  assert.match(source, /const categories=\["Low Risk Tips","Football","Football VIP","Daily 10\+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under","Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP","Daily 50\+Odds VIP","All Sports VIP"\]/);
+  assert.match(source, /const categories=CATEGORY_REGISTRY,total=categories\.length/);
+  assert.match(source, /categoryEntry\.feedCategory/);
+  assert.match(source, /completed\+"\/"\+total/);
+  const registry = fs.readFileSync(path.join(__dirname, "..", "docs", "static", "categories.js"), "utf8");
+  assert.doesNotMatch(registry, /Correct Score VIP/);
+  assert.ok(registry.includes('label: "Daily 50 Odds", feedCategory: "Daily 50+Odds VIP"'));
   assert.match(source, /action:"refresh_category",category:name,day:true/);
   assert.match(source, /probabilities_captured/);
   assert.match(source, /\$\("syncAllBtn"\)\.addEventListener\("click",refreshAllEliteFeeds\)/);
@@ -409,9 +418,9 @@ test("Reference Feed period tabs have a dedicated full-width row outside the cro
 
 test("prediction cards, list rows and detail rows expose one canonical match-pick-odds syntax", () => {
   assert.match(source, /function canonicalPredictionLine\(row\)/);
-  assert.match(source, /home\+" vs "\+away\+" - "\+market\+" @ "/);
+  assert.match(source, /base\+" @ "/);
   assert.match(source, /canonical-pick-line/);
-  assert.match(source, /MODEL FAIR ODDS/);
+  assert.match(source, /MODEL PROBABILITY/);
   assert.match(source, /\$\{slipButton\(row\)\}/);
 });
 
@@ -456,7 +465,7 @@ test("accumulator buttons are visible on all fixtures and only enable for future
   assert.match(source, /"\+ Add to Slip"/);
   assert.match(source, /"Upcoming fixtures only"/);
   assert.match(source, /"Odds unavailable"/);
-  assert.match(source, /state\.day&&!state\.resultsOnly&&row\.result_status==="pending"/);
+  assert.match(source, /!hasModelPrice\(row\)&&state\.day&&!state\.resultsOnly&&row\.result_status==="pending"/);
   assert.match(source, /return '<button type="button" class="slip-add-btn/);
 });
 
@@ -472,4 +481,16 @@ test("stalled Supabase reads time out and enter the independent GitHub backup pa
   assert.notEqual(end, -1);
   const fetchRowsSource = source.slice(start, end);
   assert.match(fetchRowsSource, /catch\(error\)\{\s*return await fetchBackupRows\(filters,error\)/);
+});
+
+
+test("Our Engine never treats internal fair prices as bookmaker odds or slip prices", () => {
+  const renderers = makeRenderers("card");
+  assert.equal(renderers.predictionOdds(fixture), null);
+  assert.equal(renderers.slipEligible(fixture), false);
+  assert.match(renderers.slipButton(fixture), /Bookmaker quote required/);
+  assert.ok(!renderers.canonicalPredictionLine(fixture).includes("@") && !renderers.canonicalPredictionLine(fixture).includes("1.52"));
+  const noProbability = renderers.renderCard({...fixture, probability: undefined, fair_odds: 1.52});
+  assert.match(noProbability, /MODEL PROBABILITY/);
+  assert.ok(!noProbability.includes("1.520") && !noProbability.includes("1.52") && !noProbability.includes("MODEL FAIR ODDS"));
 });

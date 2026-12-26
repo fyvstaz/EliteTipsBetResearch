@@ -1,4 +1,4 @@
-// Production build 20261211-12 · engine-only categories and visible model fair odds
+// Production build 20261226-03 · model-probability-first Engine presentation
 // Production build 20261209-73 · stricter VIP and quality-gated accumulators
 // Production build 20261207-61 · durable daily-date ingestion, History, and previous-day results
 // Production build 20261207-50
@@ -29,9 +29,10 @@ const $=id=>document.getElementById(id);
 const CATEGORY_REGISTRY=Array.isArray(window.ELITE_CATEGORY_REGISTRY)?window.ELITE_CATEGORY_REGISTRY:[];
 const ENGINE_CATEGORY_LABELS=Object.freeze(["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Big Risk Big Money"]);
 const CATEGORY_LABELS=CATEGORY_REGISTRY.map(item=>item.label);
+const syncAllButton=$("syncAllBtn");if(syncAllButton){syncAllButton.textContent="Sync all "+CATEGORY_REGISTRY.length;syncAllButton.title="Refresh all "+CATEGORY_REGISTRY.length+" Reference Feed categories";}
 function visibleCategoryRegistry(){return state.source==="engine"?CATEGORY_REGISTRY.filter(item=>ENGINE_CATEGORY_LABELS.includes(item.label)):CATEGORY_REGISTRY;}
 function renderCategoryNavigation(){
- if(CATEGORY_REGISTRY.length!==18)throw new Error("Prediction category registry must contain exactly 18 reference-feed categories.");
+ if(!CATEGORY_REGISTRY.length||new Set(CATEGORY_REGISTRY.map(item=>item.label)).size!==CATEGORY_REGISTRY.length||new Set(CATEGORY_REGISTRY.map(item=>item.feedCategory)).size!==CATEGORY_REGISTRY.length)throw new Error("Prediction category registry is empty or contains duplicate labels/feed mappings.");
  const visible=visibleCategoryRegistry();
  const nav=$("categoryNav");
  nav.innerHTML=visible.map(item=>'<button type="button" class="nav-item'+(item.label===state.category?' active':'')+'" data-category="'+escapeHtml(item.label)+'" aria-current="'+(item.label===state.category?'page':'false')+'"><span class="nav-dot"></span><span>'+escapeHtml(item.label)+'</span></button>').join("");
@@ -64,7 +65,7 @@ function renderCouponSummary(row,legCount){
  const probabilityLabel=Number.isFinite(probability)?(probability*100).toFixed(2)+"%":"not calculated";
  if(legs<2){
   const needed=Math.max(0,2-legs);
-  return '<section class="accumulator-summary accumulator-incomplete"><div class="accumulator-summary-head"><strong>'+escapeHtml(row.coupon_name)+'</strong><span class="accumulator-leg-count">'+legs+' '+(legs===1?'leg':'legs')+'</span></div><div class="accumulator-total"><span>ACCUMULATOR STATUS</span><strong>NOT FORMED</strong></div><div class="accumulator-meta"><span>'+legs+' qualifying '+(legs===1?'pick':'picks')+' found</span><span>'+needed+' more '+(needed===1?'pick':'picks')+' needed (minimum 2)</span></div><p>Individual match predictions are available below. This card summarizes a multi-pick accumulator; combined fair odds and probability are withheld until at least two eligible picks qualify.</p></section>';
+  return '<section class="accumulator-summary accumulator-incomplete"><div class="accumulator-summary-head"><strong>'+escapeHtml(row.coupon_name)+'</strong><span class="accumulator-leg-count">'+legs+' '+(legs===1?'leg':'legs')+'</span></div><div class="accumulator-total"><span>ACCUMULATOR STATUS</span><strong>NOT FORMED</strong></div><div class="accumulator-meta"><span>'+legs+' qualifying '+(legs===1?'pick':'picks')+' found</span><span>'+needed+' more '+(needed===1?'pick':'picks')+' needed (minimum 2)</span></div><p>Individual match predictions are available below. This card summarizes a multi-pick accumulator; combined model probability is withheld until at least two eligible picks qualify.</p></section>';
  }
  const oddsLabel=Number.isFinite(total)?total.toFixed(3):"NOT CALCULATED";
  return '<section class="accumulator-summary"><div class="accumulator-summary-head"><strong>'+escapeHtml(row.coupon_name)+'</strong><span class="accumulator-leg-count">'+legs+' legs</span></div><div class="accumulator-meta"><span>Combined model probability: '+escapeHtml(probabilityLabel)+'</span><span>Model estimate only · NOT bookmaker odds</span></div><p>Combined probability multiplies each selected model probability assuming independence. It is not independently calibrated; accumulator remains shadow research.</p></section>';
@@ -127,23 +128,31 @@ async function fetchEliteProbabilityScores(category){
  return Array.isArray(data.predictions)?data.predictions:[];
 }
 
+function hasModelPrice(row){
+ return Boolean(row.model)||row.odds_type==="model_fair"||row.fair_odds!==undefined||row.model_fair_odds!==undefined;
+}
+function modelProbabilityValue(row){
+ const probability=Number(row.probability);
+ return Number.isFinite(probability)&&probability>=0&&probability<=1?(probability*100).toFixed(1)+"%":"—";
+}
 function predictionOdds(row){
- const raw=row.fair_odds??row.odds??row.model_fair_odds,number=Number(raw);
+ if(hasModelPrice(row))return null;
+ const raw=row.bookmaker_odds??row.odds,number=Number(raw);
  return Number.isFinite(number)&&number>1?number:null;
 }
-function predictionOddsLabel(row){
- return row.model||row.fair_odds!==undefined||row.model_fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"DECIMAL ODDS";
-}
+function predictionOddsLabel(row){return "DECIMAL ODDS";}
 function canonicalPredictionLine(row){
- const home=String(row.home||"Home team"),away=String(row.away||"Away team"),market=String(row.selection||"Selection unavailable"),odds=predictionOdds(row);
- return home+" vs "+away+" - "+market+" @ "+(odds===null?"Odds unavailable":odds.toFixed(3));
+ const home=String(row.home||"Home team"),away=String(row.away||"Away team"),market=String(row.selection||"Selection unavailable"),base=home+" vs "+away+" - "+market;
+ if(hasModelPrice(row))return base;
+ const odds=predictionOdds(row);
+ return base+" @ "+(odds===null?"Odds unavailable":odds.toFixed(3));
 }
 function slipKey(row){
  const clean=value=>String(value??"").normalize("NFKC").trim().toLowerCase().replace(/\\s+/g," ");
  return [clean(row.home),clean(row.away),String(row.match_date||row.display_date||row.coupon_date||"").slice(0,10),clean(row.selection)].join("|");
 }
 function slipEligible(row){
- return state.day&&!state.resultsOnly&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
+ return !hasModelPrice(row)&&state.day&&!state.resultsOnly&&row.result_status==="pending"&&!row.is_stale&&predictionOdds(row)!==null;
 }
 function isCushionMarket(row){
  const market=String(row.selection||"").toLowerCase();
@@ -154,7 +163,7 @@ function isAwayWinRisk(row){
  return /away\s+win|match\s+winner\s*[:\-]?\s*2\b|1x2\s*[:\-]?\s*2\b/.test(market);
 }
 function slipButton(row){
- const key=slipKey(row),inSlip=(Array.isArray(state.slip)?state.slip:[]).some(leg=>leg.key===key),eligible=slipEligible(row),hasOdds=predictionOdds(row)!==null,label=inSlip?"✓ In Slip":eligible?"+ Add to Slip":!hasOdds?"Odds unavailable":"Upcoming fixtures only";
+ const key=slipKey(row),inSlip=(Array.isArray(state.slip)?state.slip:[]).some(leg=>leg.key===key),eligible=slipEligible(row),hasOdds=predictionOdds(row)!==null,label=inSlip?"✓ In Slip":hasModelPrice(row)?"Bookmaker quote required":eligible?"+ Add to Slip":!hasOdds?"Odds unavailable":"Upcoming fixtures only";
  return '<button type="button" class="slip-add-btn'+(inSlip?' in-slip':'')+'" data-slip-add="'+escapeHtml(key)+'" '+(!eligible&&!inSlip?'disabled':'')+' aria-pressed="'+String(inSlip)+'">'+label+'</button>'+
   (isCushionMarket(row)?'<span class="market-discipline safe-market">ACCUMULATOR CUSHION MARKET</span>':isAwayWinRisk(row)?'<span class="market-discipline risk-market">HIGH-VARIANCE AWAY WIN</span>':'');
 }
@@ -166,11 +175,11 @@ function renderSlipTray(){
  $("slipTotal").textContent=legs.length?("~"+total.toFixed(2)+"x"):"—";
  $("slipLegs").innerHTML=legs.length?legs.map((leg,index)=>'<li class="slip-leg"><div class="slip-leg-copy"><strong>'+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+'</strong><span>'+escapeHtml(leg.market)+'</span><small>@ '+leg.odds.toFixed(3)+' · '+escapeHtml(leg.oddsLabel)+'</small></div><button type="button" class="slip-remove-btn" data-slip-remove="'+escapeHtml(leg.key)+'" aria-label="Remove '+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+' from slip">Remove</button></li>').join(""):'<li class="slip-empty">No selections added yet. Add eligible upcoming picks from the fixture cards.</li>';
  $("copySlipBtn").disabled=!legs.length;$("clearSlipBtn").disabled=!legs.length;
- $("clearSlipBtn").textContent="Delete All";
+ $("clearSlipBtn").textContent="Clear slip";
 }
 function addSlipLeg(row){
  const key=slipKey(row);if(state.slip.some(leg=>leg.key===key)){renderSlipTray();toast("This selection is already in the slip.");return}
- const odds=predictionOdds(row);if(!slipEligible(row)||odds===null){toast("Only eligible upcoming selections with displayed decimal odds can be added.");return}
+ const odds=predictionOdds(row);if(!slipEligible(row)||odds===null){toast("Only upcoming selections with an actual displayed decimal price can be added; internal model estimates are never treated as bookmaker quotes.");return}
  state.slip.push({key,home:String(row.home||"Home team"),away:String(row.away||"Away team"),market:String(row.selection||"Selection unavailable"),odds,oddsLabel:predictionOddsLabel(row)});
  state.slipOpen=false;render();toast("Selection added. Continue adding picks; open View Bet Slip when ready.");
 }
@@ -186,7 +195,7 @@ async function copySlipSelections(){
  }
 }
 
-function renderCard(row){const oddsNumber=Number(row.fair_odds??row.odds),oddsText=Number.isFinite(oddsNumber)&&oddsNumber>1?oddsNumber.toFixed(3):"—",oddsLabel=row.model||row.fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"ODDS";return `<article class="prediction-card">
+function renderCard(row){const modelPrice=hasModelPrice(row),odds=predictionOdds(row),oddsText=modelPrice?modelProbabilityValue(row):(odds===null?"—":odds.toFixed(3)),oddsLabel=modelPrice?"MODEL PROBABILITY":predictionOddsLabel(row);return `<article class="prediction-card">
   <div class="card-top"><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span>${row.is_stale?'<span class="stale-chip" title="Not present in the latest fully completed upstream refresh">STALE · NOT IN LATEST FEED</span>':""}</div>
   <div class="canonical-pick-line">${escapeHtml(canonicalPredictionLine(row))}</div>
   <div class="teams"><div class="team team-home">${escapeHtml(row.home||"Home team")}</div><span class="versus">VS</span><div class="team team-away">${escapeHtml(row.away||"Away team")}</div></div>
@@ -195,14 +204,14 @@ function renderCard(row){const oddsNumber=Number(row.fair_odds??row.odds),oddsTe
   ${row.result_source?'<div class="coupon-line">Result source: '+escapeHtml(row.result_source)+'</div>':""}
   ${row.model?'<div class="coupon-line">Experimental · H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample)+' samples · '+(row.league==="ATP Tour"||row.league==="WTA Tour"?"player-form history":(row.league==="NBA"||row.league==="WNBA"?"expected points ":"xG ")+escapeHtml(row.expected_home_goals)+"–"+escapeHtml(row.expected_away_goals))+' · '+escapeHtml(row.history_source||"ESPN")+' history</div>':""}
  ${row.vip_qualification?'<div class="coupon-line vip-qualification">VIP STANDARD · '+escapeHtml(row.vip_qualification)+'</div>':""}${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} ${slipButton(row)} </article>`}
-function renderListRow(row){const oddsNumber=Number(row.fair_odds??row.odds),oddsText=Number.isFinite(oddsNumber)&&oddsNumber>1?oddsNumber.toFixed(3):"—",oddsLabel=row.model||row.fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"ODDS";return `<article class="prediction-list-row">
+function renderListRow(row){const modelPrice=hasModelPrice(row),odds=predictionOdds(row),oddsText=modelPrice?modelProbabilityValue(row):(odds===null?"—":odds.toFixed(3)),oddsLabel=modelPrice?"MODEL PROBABILITY":predictionOddsLabel(row);return `<article class="prediction-list-row">
   <div class="list-match"><span class="list-teams"><span class="team-home">${escapeHtml(row.home||"Home team")}</span> <i>vs</i> <span class="team-away">${escapeHtml(row.away||"Away team")}</span></span><span class="list-meta">${escapeHtml(row.league||"Football")} · ${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
   <div class="list-pick"><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderProbabilityScore(row)}${renderLeagueMarketPriority(row)}${row.vip_qualification?'<small class="coupon-line vip-qualification">VIP · '+escapeHtml(row.vip_qualification)+'</small>':""}</div>
   <div class="list-result">${outcomeMarkup(row)}${row.is_stale?'<span class="stale-chip">STALE</span>':""}${row.result_source?'<span class="list-meta">Score: '+escapeHtml(row.result_source)+'</span>':""}</div>
   <div class="list-odds"><strong>${escapeHtml(oddsText)}</strong><small>${oddsLabel}</small></div>
   <div class="list-actions">${row.price_requirement?'<small class="list-price-gate">PRICE GATE · '+escapeHtml(row.price_requirement)+'</small>':""}${slipButton(row)}</div>
 </article>`}
-function renderDetail(row,index){const oddsNumber=Number(row.fair_odds??row.odds),oddsText=Number.isFinite(oddsNumber)&&oddsNumber>1?oddsNumber.toFixed(3):"—",oddsLabel=row.model||row.fair_odds!==undefined||row.odds_type==="model_fair"?"MODEL FAIR ODDS":"ODDS";return `<article class="detail-card">
+function renderDetail(row,index){const modelPrice=hasModelPrice(row),odds=predictionOdds(row),oddsText=modelPrice?modelProbabilityValue(row):(odds===null?"—":odds.toFixed(3)),oddsLabel=modelPrice?"MODEL PROBABILITY":predictionOddsLabel(row);return `<article class="detail-card">
   <div class="detail-heading"><span class="detail-index">MATCH ${String(index+1).padStart(2,"0")}</span><span class="league">${escapeHtml(row.league||"Football")}</span><span class="date-chip">${escapeHtml(dateLabel(row.display_date||row.match_date||row.coupon_date,row.match_time))}</span></div>
   <div class="detail-teams"><div><span class="detail-team-label">HOME</span><strong class="team-home">${escapeHtml(row.home||"Home team")}</strong></div><span class="detail-versus">VS</span><div><span class="detail-team-label">AWAY</span><strong class="team-away">${escapeHtml(row.away||"Away team")}</strong></div></div>
   <div class="canonical-pick-line">${escapeHtml(canonicalPredictionLine(row))}</div><div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderProbabilityScore(row)}</div><div><span class="selection-label">${oddsLabel}</span><strong>${escapeHtml(oddsText)}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">${row.model?(row.league==="NBA"||row.league==="WNBA"?"EXPECTED POINTS":row.league==="ATP Tour"||row.league==="WTA Tour"?"PLAYER FORM":"EXPECTED GOALS (xG)"):"FINAL SCORE"}</span><strong>${row.model?(row.league==="ATP Tour"||row.league==="WTA Tour"?"H "+row.home_sample+" / A "+row.away_sample+" recent matches":escapeHtml(row.expected_home_goals+" – "+row.expected_away_goals)+(row.league==="NBA"||row.league==="WNBA"?" points":" goals")):escapeHtml(row.score||"Not available")}</strong></div></div>
@@ -653,7 +662,7 @@ function buildAccumulator(entries,options={}){
   totalOdds*=Number(entry.pick.fair_odds);combinedProbability*=Number(entry.pick.probability);
   if(chosen.length>=minLegs&&totalOdds>=targetOdds)break;
  }
- if(chosen.length<minLegs||totalOdds<targetOdds)return {chosen:[],totalOdds,combinedProbability,reason:"Only "+chosen.length+" diversified quality-qualified legs available; their combined model fair odds are "+totalOdds.toFixed(3)+" (target "+targetOdds.toFixed(3)+")."};
+ if(chosen.length<minLegs||totalOdds<targetOdds)return {chosen:[],totalOdds,combinedProbability,reason:"Only "+chosen.length+" diversified quality-qualified legs available; the internal combined-price threshold was not met."};
  return {chosen,totalOdds:Math.round(totalOdds*1000)/1000,combinedProbability,reason:""};
 }
 async function loadPredictions(autoRefresh=false){
@@ -754,18 +763,18 @@ async function loadPredictions(autoRefresh=false){
    }
    let categoryReason="";
    if(category==="Balanced Value"){
-    for(const item of evaluated){const picks=item.qualified.filter(p=>["1X2","Goals","BTTS"].includes(p.market)&&p.probability>=0.60&&p.fair_odds>=1.40&&p.fair_odds<=1.6667).sort((a,b)=>b.fair_odds-a.fair_odds);if(picks[0]){const row=asPrediction(item,picks[0]);row.price_requirement="Actual entry quote ≥1.40 and strictly above model fair odds";row.result_label="SHADOW · "+picks[0].confidence_percent.toFixed(1)+"%";row.warning="Balanced Value candidate. Requires a timestamped bookmaker entry price above model fair odds; not a published value bet.";predictions.push(row)}}
-    if(!predictions.length)categoryReason="No non-Double-Chance 1X2, Goals or BTTS market currently meets the six-match, 60% probability and 1.40–1.6667 fair-odds gates. Actual bookmaker value remains unproven until a quote is captured.";
+    for(const item of evaluated){const picks=item.qualified.filter(p=>["1X2","Goals","BTTS"].includes(p.market)&&p.probability>=0.60&&p.fair_odds>=1.40&&p.fair_odds<=1.6667).sort((a,b)=>b.fair_odds-a.fair_odds);if(picks[0]){const row=asPrediction(item,picks[0]);row.price_requirement="Actual entry quote ≥1.40 and above the internal model threshold";row.result_label="SHADOW · "+picks[0].confidence_percent.toFixed(1)+"%";row.warning="Balanced Value candidate. Requires a timestamped actual bookmaker entry quote above the internal model threshold; not a published value bet.";predictions.push(row)}}
+    if(!predictions.length)categoryReason="No non-Double-Chance 1X2, Goals or BTTS market currently meets the six-match, 60% probability and internal price-selection gates. Actual bookmaker value remains unproven until a quote is captured.";
    }else if(category==="Higher Odds"){
-    for(const item of evaluated){const picks=item.qualified.filter(p=>["1X2","Goals","BTTS"].includes(p.market)&&p.probability>=0.60).sort((a,b)=>b.probability-a.probability);if(picks[0]){const row=asPrediction(item,picks[0]);row.price_requirement="Actual entry quote ≥1.70 and strictly above model fair odds";row.result_label="SHADOW · "+picks[0].confidence_percent.toFixed(1)+"% · PRICE REQUIRED";row.warning="Higher Odds candidate only. It qualifies only if a real pre-match bookmaker quote is at least 1.70 and above model fair odds. No quote is inferred or fabricated.";predictions.push(row)}}
-    if(!predictions.length)categoryReason="No non-Double-Chance market currently meets the six-match and 60% probability gate. The profile remains shadow-only and requires an actual bookmaker entry quote of at least 1.70, above model fair odds.";
+    for(const item of evaluated){const picks=item.qualified.filter(p=>["1X2","Goals","BTTS"].includes(p.market)&&p.probability>=0.60).sort((a,b)=>b.probability-a.probability);if(picks[0]){const row=asPrediction(item,picks[0]);row.price_requirement="Actual entry quote ≥1.70 and above the internal model threshold";row.result_label="SHADOW · "+picks[0].confidence_percent.toFixed(1)+"% · PRICE REQUIRED";row.warning="Higher Odds candidate only. It qualifies only if a real pre-match bookmaker quote is at least 1.70 and above the internal model threshold. No quote is inferred or fabricated.";predictions.push(row)}}
+    if(!predictions.length)categoryReason="No non-Double-Chance market currently meets the six-match and 60% probability gate. The profile remains shadow-only and requires an actual bookmaker entry quote of at least 1.70, above the internal model threshold.";
    }else if(category==="Daily 10+ Odds"){
     const entries=evaluated.map(item=>{const picks=item.qualified.filter(p=>["1X2","Goals","BTTS"].includes(p.market)&&p.probability>=0.70&&p.fair_odds>=1.30&&p.fair_odds<=1.54).sort((a,b)=>b.probability-a.probability);return picks.length?{item,pick:picks[0]}:null}).filter(Boolean);
     const accumulator=buildAccumulator(entries,{targetOdds:10,minLegs:7,maxLegs:10,minProbability:0.70,uniqueLeague:true});
     if(accumulator.chosen.length){
-     for(const entry of accumulator.chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="DAILY 10+ · QUALITY-GATED 7–10 LEG ACCUMULATOR";row.coupon_total_odds=accumulator.totalOdds;row.coupon_probability=accumulator.combinedProbability;row.coupon_legs=accumulator.chosen.length;row.warning="Each leg passed a 70% model-probability floor and league diversification. Combined probability is a naive product assuming independent legs; it is not calibrated. Displayed total is model fair odds, not a bookmaker quote. Shadow mode only.";predictions.push(row)}
-     categoryReason="Quality-gated accumulator: "+accumulator.chosen.length+" distinct-league legs, each at least 70% model probability and fair odds 1.30–1.54. Combined model fair odds "+accumulator.totalOdds.toFixed(3)+" (10.000+). Naive independent-leg probability "+(accumulator.combinedProbability*100).toFixed(2)+"%; not independently calibrated. Actual bookmaker odds are not available.";
-    }else categoryReason="Daily 10+ withheld rather than padded with weak legs. "+accumulator.reason+" Required: 7–10 distinct-league legs, each at least 70% model probability, fair odds 1.30–1.54, and a combined model fair-odds total of at least 10.000. The historical coupon replay was 0 wins from 23 settled coupons, so this stricter rule remains shadow-only pending a new chronological test.";
+     for(const entry of accumulator.chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="DAILY 10+ · QUALITY-GATED 7–10 LEG ACCUMULATOR";row.coupon_total_odds=accumulator.totalOdds;row.coupon_probability=accumulator.combinedProbability;row.coupon_legs=accumulator.chosen.length;row.warning="Each leg passed a 70% model-probability floor and league diversification. Combined probability is a naive product assuming independent legs; it is not calibrated. The displayed combined probability is a model estimate, not a bookmaker quote. Shadow mode only.";predictions.push(row)}
+     categoryReason="Quality-gated accumulator: "+accumulator.chosen.length+" distinct-league legs, each at least 70% model probability and the internal price-selection filter. The internal combined-price threshold was met. Naive independent-leg probability "+(accumulator.combinedProbability*100).toFixed(2)+"%; not independently calibrated. Actual bookmaker odds are not available.";
+    }else categoryReason="Daily 10+ withheld rather than padded with weak legs. "+accumulator.reason+" Required: 7–10 distinct-league legs, each at least 70% model probability, the internal price-selection filter and a combined internal price threshold. The historical coupon replay was 0 wins from 23 settled coupons, so this stricter rule remains shadow-only pending a new chronological test.";
 }else if(category==="Low Risk Tips"){
     for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Double Chance").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
     if(!predictions.length)categoryReason="No Double Chance selections currently meet the six-match and 60% gates.";
@@ -773,15 +782,15 @@ async function loadPredictions(autoRefresh=false){
     for(const item of evaluated){const pick=item.qualified.filter(p=>["1X2","Goals"].includes(p.market)).sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
     if(!predictions.length)categoryReason="No 1X2 or goals-market selections currently meet the six-match and 60% gates.";
    }else if(category==="Football VIP"){
-    for(const item of evaluated){const picks=item.qualified.filter(p=>p.market==="BTTS"&&p.probability>=0.75&&p.fair_odds>=1.25&&p.fair_odds<=1.40&&item.model.home_sample>=8&&item.model.away_sample>=8).sort((a,b)=>b.probability-a.probability);if(picks[0]){const row=asPrediction(item,picks[0]);row.vip_qualification="BTTS only · ≥75% model probability · 8+ recent matches per team · 1.25–1.40 model fair odds";row.warning="VIP is a stricter research shortlist, not a certified edge. Historical BTTS validation remains overconfident and has negative Brier skill; this rule is shadow-only.";predictions.push(row)}}
-    categoryReason=predictions.length?"VIP standard: BTTS only; at least 75% model probability; 8+ recent matches per team; model fair odds 1.25–1.40. This is a stricter research shortlist, not a proven edge.":"No BTTS selection currently meets the VIP standard: at least 75% model probability, 8+ recent matches per team, and 1.25–1.40 model fair odds. No weaker selection is promoted to VIP. Historical BTTS validation is still WITHHOLD.";
+    for(const item of evaluated){const picks=item.qualified.filter(p=>p.market==="BTTS"&&p.probability>=0.75&&p.fair_odds>=1.25&&p.fair_odds<=1.40&&item.model.home_sample>=8&&item.model.away_sample>=8).sort((a,b)=>b.probability-a.probability);if(picks[0]){const row=asPrediction(item,picks[0]);row.vip_qualification="BTTS only · ≥75% model probability · 8+ recent matches per team";row.warning="VIP is a stricter research shortlist, not a certified edge. Historical BTTS validation remains overconfident and has negative Brier skill; this rule is shadow-only.";predictions.push(row)}}
+    categoryReason=predictions.length?"VIP standard: BTTS only; at least 75% model probability; 8+ recent matches per team; the internal price-selection filter. This is a stricter research shortlist, not a proven edge.":"No BTTS selection currently meets the VIP standard: at least 75% model probability, 8+ recent matches per team, and the internal price-selection filter. No weaker selection is promoted to VIP. Historical BTTS validation is still WITHHOLD.";
 }else if(category==="Big Risk Big Money"){
     const entries=evaluated.map(item=>{const picks=item.qualified.filter(p=>["1X2","Goals","BTTS"].includes(p.market)&&p.probability>=0.75&&p.fair_odds>=1.25&&p.fair_odds<=1.40).sort((a,b)=>b.probability-a.probability);return picks.length?{item,pick:picks[0]}:null}).filter(Boolean);
     const accumulator=buildAccumulator(entries,{targetOdds:2,minLegs:3,maxLegs:4,minProbability:0.75,uniqueLeague:true});
     if(accumulator.chosen.length){
-     for(const entry of accumulator.chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="BIG RISK · QUALITY-GATED 2.00+ COMBO";row.coupon_total_odds=accumulator.totalOdds;row.coupon_probability=accumulator.combinedProbability;row.coupon_legs=accumulator.chosen.length;row.warning="Three to four distinct-league legs; each passed a 75% model-probability floor. Combined probability is a naive independent-leg product and is not calibrated. Model fair odds only, not bookmaker odds. Shadow mode only.";predictions.push(row)}
-     categoryReason="Rebuilt Big Risk combo: "+accumulator.chosen.length+" distinct-league legs selected by highest probability (not highest odds), each at least 75% model probability and 1.25–1.40 fair odds. Combined model fair odds "+accumulator.totalOdds.toFixed(3)+"; naive combined probability "+(accumulator.combinedProbability*100).toFixed(2)+"%. This is an uncalibrated independence estimate; shadow-only.";
-    }else categoryReason="No Big Risk combo published. "+accumulator.reason+" Required: 3–4 distinct-league legs, each at least 75% model probability and 1.25–1.40 fair odds, with combined model fair odds of at least 2.000. No lower-quality legs are added to force a coupon.";
+     for(const entry of accumulator.chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="BIG RISK · QUALITY-GATED 2.00+ COMBO";row.coupon_total_odds=accumulator.totalOdds;row.coupon_probability=accumulator.combinedProbability;row.coupon_legs=accumulator.chosen.length;row.warning="Three to four distinct-league legs; each passed a 75% model-probability floor. Combined probability is a naive independent-leg product and is not calibrated. Internal price filters are not displayed as bookmaker odds. Shadow mode only.";predictions.push(row)}
+     categoryReason="Rebuilt Big Risk combo: "+accumulator.chosen.length+" distinct-league legs selected by highest probability (not highest odds), each at least 75% model probability and the internal price-selection filter. The internal combined-price threshold was met; naive combined probability "+(accumulator.combinedProbability*100).toFixed(2)+"%. This is an uncalibrated independence estimate; shadow-only.";
+    }else categoryReason="No Big Risk combo published. "+accumulator.reason+" Required: 3–4 distinct-league legs, each at least 75% model probability and the internal price-selection filter and a qualifying combined-price threshold. No lower-quality legs are added to force a coupon.";
 }else if(category==="Basketball Tips"||category==="Tennis Tips"){
     categoryReason="No picks by design: the independent engine has a verified soccer data pipeline only. Basketball and tennis require separate sport-specific history and settlement pipelines; football predictions are never copied into this section.";
    }else{
@@ -798,7 +807,7 @@ async function loadPredictions(autoRefresh=false){
    catch(error){data.notice+=" Archive save warning: "+error.message}
   }
   if(source==="elite"&&backupSnapshotActive){data.updated_at=backupSnapshotMeta?.generated_at||data.updated_at;data.notice=(data.notice?data.notice+" ":"")+"BACKUP MODE · Loaded from GitHub Pages snapshot independent of Supabase. Snapshot generated "+(backupSnapshotMeta?.generated_at||"at an unknown time")+"; it may be delayed. No new results are invented.";}
-  if(source==="engine"&&day)data.notice+=" Displayed odds are model fair prices, not bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
+  if(source==="engine"&&day)data.notice+=" Our Engine displays model probability only; internal price estimates are not displayed as bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
   if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=backupSnapshotActive?"Backup mode":state.rows.length?(state.source==="engine"?"Model ready":"Data loaded"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));$("feedHint").hidden=true;render();
@@ -813,14 +822,14 @@ async function refreshAllEliteFeeds(){
  const button=$("syncAllBtn"),category=state.category,day=state.day,source=state.source;
  if(source!=="elite"){toast("Switch to Reference Feed to sync Elite categories.");return}
  if(backupSnapshotActive){toast("Supabase is unavailable. The independent GitHub backup refreshes automatically every 30 minutes.");return}
- const categories=["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under","Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP","Daily 50+Odds VIP","All Sports VIP"];
+ const categories=CATEGORY_REGISTRY,total=categories.length;
  button.disabled=true;$("feedStatus").textContent="Syncing all categories";
- $("feedHint").hidden=false;$("feedHint").textContent="Refreshing 18 categories in safe batches. Each selection is checked for a pre-kickoff model record; existing records are preserved.";
+ $("feedHint").hidden=false;$("feedHint").textContent="Refreshing "+total+" categories in safe batches. Each selection is checked for a pre-kickoff model record; existing records are preserved.";
  let completed=0,captured=0,ineligible=0;const failures=[];
  try{
   for(let i=0;i<categories.length;i++){
-   const name=categories[i];button.textContent="Syncing "+(i+1)+"/18…";
-   $("feedStatus").textContent="Syncing "+(i+1)+"/18 · "+name;
+   const categoryEntry=categories[i],name=categoryEntry.feedCategory;button.textContent="Syncing "+(i+1)+"/"+total+"…";
+   $("feedStatus").textContent="Syncing "+(i+1)+"/"+total+" · "+categoryEntry.label;
    let response,data={},attempt=0;
    do{
     response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{
@@ -837,11 +846,11 @@ async function refreshAllEliteFeeds(){
    }else{
     failures.push(name+": "+String(data.error||recorder.error||"incomplete refresh/recording"));
    }
-   $("feedHint").textContent="Completed "+completed+"/18 · "+captured+" new probabilities recorded · "+failures.length+" category errors.";
+   $("feedHint").textContent="Completed "+completed+"/"+total+" · "+captured+" new probabilities recorded · "+failures.length+" category errors.";
    if(i<categories.length-1)await new Promise(resolve=>setTimeout(resolve,13000));
   }
   if(category===state.category&&day===state.day&&source===state.source)await loadPredictions(false);
-  const summary="Elite sync · "+completed+"/18 categories · "+captured+" new probabilities recorded · "+failures.length+" failed";
+  const summary="Elite sync · "+completed+"/"+total+" categories · "+captured+" new probabilities recorded · "+failures.length+" failed";
   $("feedHint").hidden=false;$("feedHint").textContent=summary+(failures.length?" · "+failures.join(" · "):"");
   $("feedStatus").textContent=failures.length?"Partially synced":"All categories synced";
   toast(summary);
@@ -849,7 +858,7 @@ async function refreshAllEliteFeeds(){
   $("feedStatus").textContent="Sync failed";$("feedHint").hidden=false;$("feedHint").textContent=String(error.message||error);
   toast(String(error.message||"All-category sync failed"));
  }finally{
-  button.disabled=false;button.textContent="Sync all 18";
+  button.disabled=false;button.textContent="Sync all "+total;
  }
 }
 async function refreshFeed(showToast=true){

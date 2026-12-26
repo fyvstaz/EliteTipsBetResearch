@@ -7,10 +7,10 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("platform shell loads the versioned app and platform modules", () => {
   const html = read("docs/index.html");
-  assert.match(html, /static\/platform-shell\.js\?v=20261226-02/);
-  assert.match(html, /static\/app\.js\?v=20261226-02/);
-  assert.match(html, /static\/categories\.js\?v=20261226-02/);
-  assert.match(html, /static\/styles\.css\?v=20261226-02/);
+  assert.match(html, /static\/platform-shell\.js\?v=20261226-05/);
+  assert.match(html, /static\/app\.js\?v=20261226-05/);
+  assert.match(html, /static\/categories\.js\?v=20261226-05/);
+  assert.match(html, /static\/styles\.css\?v=20261226-05/);
 });
 
 test("platform architecture retains separate core and domain adapters", () => {
@@ -72,4 +72,17 @@ test("legacy prediction runtime and Reference Feed navigation remain connected",
   assert.match(app, /async function loadPredictions/);
   assert.match(app, /fetchBackupRows/);
   assert.match(app, /engine-fixtures/);
+});
+
+
+test("analytics parses locale-formatted counters without truncating thousands", () => {
+  const shell = read("docs/static/platform-shell.js");
+  const match = shell.match(/function parseCounter\(value\) \{[\s\S]*?\n\}/);
+  assert.ok(match, "analytics counter parser must exist");
+  const parseCounter = new Function(match[0] + "; return parseCounter;")();
+  assert.equal(parseCounter("1,234"), 1234);
+  assert.equal(parseCounter("56"), 56);
+  assert.ok(Number.isNaN(parseCounter("—")));
+  assert.match(shell, /PREDICTION CENTRE/);
+  assert.doesNotMatch(shell, /LIVE PREDICTIONS/);
 });
