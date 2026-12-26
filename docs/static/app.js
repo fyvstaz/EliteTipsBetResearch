@@ -175,7 +175,7 @@ function renderSlipTray(){
  $("slipTotal").textContent=legs.length?("~"+total.toFixed(2)+"x"):"—";
  $("slipLegs").innerHTML=legs.length?legs.map((leg,index)=>'<li class="slip-leg"><div class="slip-leg-copy"><strong>'+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+'</strong><span>'+escapeHtml(leg.market)+'</span><small>@ '+leg.odds.toFixed(3)+' · '+escapeHtml(leg.oddsLabel)+'</small></div><button type="button" class="slip-remove-btn" data-slip-remove="'+escapeHtml(leg.key)+'" aria-label="Remove '+escapeHtml(leg.home)+' vs '+escapeHtml(leg.away)+' from slip">Remove</button></li>').join(""):'<li class="slip-empty">No selections added yet. Add eligible upcoming picks from the fixture cards.</li>';
  $("copySlipBtn").disabled=!legs.length;$("clearSlipBtn").disabled=!legs.length;
- $("clearSlipBtn").textContent="Delete All";
+ $("clearSlipBtn").textContent="Clear slip";
 }
 function addSlipLeg(row){
  const key=slipKey(row);if(state.slip.some(leg=>leg.key===key)){renderSlipTray();toast("This selection is already in the slip.");return}
