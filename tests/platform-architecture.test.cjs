@@ -7,9 +7,9 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("platform shell loads as a separate ES module and keeps legacy runtime intact", () => {
   const html = read("docs/index.html");
-  assert.match(html, /type="module" src="static\/platform-shell\.js\?v=20261221-04"/);
-  assert.match(html, /static\/app\.js\?v=20261221-04/);
-  assert.match(html, /static\/categories\.js\?v=20261221-04/);
+  assert.match(html, /type="module" src="static\/platform-shell\.js\?v=20261226-01"/);
+  assert.match(html, /static\/app\.js\?v=20261226-01/);
+  assert.match(html, /static\/categories\.js\?v=20261226-01/);
   const app = read("docs/static/app.js");
   assert.match(app, /async function loadPredictions/);
   assert.match(app, /fetchBackupRows/);
