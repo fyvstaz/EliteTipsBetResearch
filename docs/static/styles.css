@@ -958,3 +958,139 @@ body:has(#platformOverview:not([hidden])) .sidebar .category-nav{display:none}
 @keyframes platform-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:1000px){.platform-overview-grid,.engine-architecture-grid{grid-template-columns:1fr}.platform-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:700px){.sidebar{position:sticky;top:0;padding:10px 11px 8px}.platform-primary-nav{display:flex;overflow-x:auto;gap:5px;margin:0 0 8px;padding:0 0 5px}.platform-nav-label,.platform-nav-divider{display:none}.platform-nav-item{flex:0 0 auto;min-height:34px;padding:8px 11px;font-size:10px}.sidebar .nav-caption{display:none}.platform-welcome{display:block;padding:20px 17px;border-radius:13px}.platform-welcome h1{font-size:26px}.platform-welcome p{font-size:11px}.platform-live,.engine-candidate-pill{display:inline-flex;margin-top:15px}.platform-panel{padding:17px}.platform-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.platform-section-heading{display:block}.platform-section-heading p{margin-top:8px;text-align:left}.platform-domain-grid{grid-template-columns:1fr}.platform-domain-grid article{min-height:0}.platform-domain-grid p{min-height:0}.main{padding:10px 13px 30px}}
+
+
+/* Phase 2 workspace redesign — one coherent, accessible product system. */
+:root{
+ color-scheme:light;
+ --bg:#eef3f7;--panel:#fff;--panel2:#f7fafc;--line:#dce5ec;
+ --muted:#62758a;--text:#172d42;--accent:#087f8c;--green:#12805c;--loss:#bd4054;
+}
+html{background:var(--bg);scroll-behavior:smooth}
+body{background:linear-gradient(135deg,#edf3f8 0%,#e7f0f5 55%,#f3f7fa 100%) fixed;color:var(--text);font-family:'DM Sans',Inter,system-ui,sans-serif}
+.sidebar{background:linear-gradient(180deg,#10263a,#0c1c2d);border-right:1px solid #1e3b51;box-shadow:5px 0 22px #122c4010}
+.brand,.brand strong{color:#f4f8fb}.brand small{color:#a9bdcd}
+.nav-caption,.platform-nav-label{color:#8ea6b8}
+.platform-nav-item{color:#c3d1dc;border-radius:9px}
+.platform-nav-item:hover{background:#1b3850;color:#fff}
+.platform-nav-item.is-active{background:linear-gradient(100deg,#174d5a,#17374b);border-color:#2b6470;color:#fff;box-shadow:inset 3px 0 #36b6b0}
+.platform-nav-item.is-active span{color:#70d4cb}
+.nav-item{color:#bfd0dc;border-radius:8px}
+.nav-item:hover{background:#19354a;color:#fff}
+.nav-item.active{background:#1c3b4d;color:#f4d38a;box-shadow:inset 3px 0 #e6b85c}
+.nav-dot{background:#658195}.nav-item.active .nav-dot{background:#e6b85c;box-shadow:none}
+.sidebar-foot{color:#9bb0bf;border-color:#294255}
+.main{max-width:1800px;padding:22px clamp(18px,3vw,46px) 42px}
+.topbar{height:52px;margin-bottom:12px;border-color:#d8e2e9}
+.topbar-meta{color:#597187;font-weight:800;letter-spacing:1.25px}
+.refresh-btn{min-height:38px;border:1px solid #087f8c;border-radius:9px;background:#087f8c;color:#fff;box-shadow:0 4px 12px #087f8c20}
+.refresh-btn:hover{background:#066b76}
+#syncAllBtn{background:#fff;color:#087f8c;border-color:#b8d5d9;box-shadow:none}
+.page-heading{padding:25px 0 20px;align-items:center}
+.page-heading h1{color:#172d42;font-size:clamp(24px,2.5vw,34px)}
+.page-heading p,.section-head p{color:#62758a;line-height:1.6}
+.eyebrow,.updated-label{color:#73869a}
+.updated-block{padding:10px 13px;border:1px solid #dce5ec;border-radius:10px;background:#fff;box-shadow:0 5px 18px #17334b08}
+.updated-block strong{color:#29475e}
+.toolbar{align-items:center;flex-wrap:wrap;justify-content:flex-start;gap:10px;padding:11px;border:1px solid #dce5ec;border-radius:12px;background:#fff;box-shadow:0 6px 20px #17334b08}
+.source-switch,.view-switch{background:#f1f5f8;border-color:#dce5ec}
+.source-btn,.view-btn,.mode-btn{color:#5e7388;font-weight:700}
+.source-btn.active{background:#087f8c;color:#fff}
+.view-btn.active{background:#dceff0;color:#075f69;box-shadow:inset 0 0 0 1px #b8dcdd}
+.mode-btn.active{background:#fff;color:#08717b;box-shadow:0 1px 5px #18344b18}
+.search-box{min-height:40px;background:#f8fafc;border-color:#dce5ec;color:#62758a}
+.search-box input{color:#172d42}.search-box input::placeholder{color:#91a1af}
+.model-profile-control{background:#f8fafc;border-color:#dce5ec;color:#62758a}
+.model-profile-control select{color:#172d42}.model-profile-control select option{background:#fff;color:#172d42}
+.period-switch-row{background:#e5edf3;border-color:#d7e1e8}
+.stats-row{gap:10px;margin:15px 0 25px}
+.stat-card,.prediction-card,.detail-card{background:#fff;border:1px solid #dce5ec;border-radius:12px;box-shadow:0 5px 18px #17334b0a}
+.stat-card{padding:15px 16px}
+.stat-card>span{color:#73869a}.stat-card strong{color:#172d42;font-variant-numeric:tabular-nums}
+.stat-card small{color:#8192a2}.stat-card.stat-wins strong,.stat-card.stat-wins>span{color:#12805c}
+.stat-card.stat-losses strong,.stat-card.stat-losses>span{color:#bd4054}
+.section-head h2{color:#172d42}.count-pill{background:#e2f1f2;border:1px solid #c6e2e3;color:#086a73}
+.prediction-card:hover,.detail-card:hover{border-color:#a9cdd0;box-shadow:0 10px 26px #17334b14}
+.league,.list-meta,.final-score{color:#65798d}
+.date-chip{background:#fff5df;border:1px solid #f0dfb7;color:#855b13}
+.team-home,.list-teams .team-home,.detail-teams .team-home{color:#176b9c;text-shadow:none}
+.team-away,.list-teams .team-away,.detail-teams .team-away{color:#66539a;text-shadow:none}
+.versus,.detail-versus{background:#eef3f6;color:#74879a}
+.card-bottom,.detail-heading{border-color:#e4ebf0}
+.selection-label,.detail-team-label{color:#08717b;font-weight:800}
+.selection,.market-value,.list-pick>strong{color:#075f69}
+.odds strong,.list-odds strong{color:#926313}
+.odds small,.coupon-line,.list-odds small{color:#75889a}
+.prediction-list.view-list .prediction-list-row{background:#fff;border-color:#dce5ec;box-shadow:0 3px 12px #17334b08}
+.detail-grid{background:#f6f9fb;border-color:#dce5ec}
+.detail-grid>div>strong{color:#172d42}
+.odds-capture{background:#f7fafc;border-color:#dce5ec}
+.odds-capture>strong{color:#08717b}.odds-capture label,.odds-capture small{color:#62758a}
+.odds-capture input,.odds-capture select{background:#fff;color:#172d42;border-color:#cbd8e1}
+.odds-capture button{background:#087f8c;border-color:#087f8c;color:#fff}
+.outcome-won{color:#087653;background:#e4f5ed;border-color:#bfe7d2}
+.outcome-lost{color:#ad3549;background:#fff0f2;border-color:#f0cbd2}
+.outcome-void{color:#665096;background:#f1edfa;border-color:#ddd4f0}
+.outcome-pending{color:#855d13;background:#fff6e5;border-color:#eddfbd}
+.outcome-unresolved{color:#596e82;background:#eff3f6;border-color:#dce5ec}
+.empty-state{background:#fff;border-color:#cbd9e2;color:#62758a}
+.empty-state h3{color:#172d42}.footer-note{color:#8192a2}
+.toast{background:#10263a;border-color:#2c5068;color:#fff;box-shadow:0 8px 24px #17334b25}
+.platform-page{padding:18px 0 38px}
+.platform-welcome{position:relative;overflow:hidden;padding:30px clamp(20px,3vw,34px);border:1px solid #cfe0e8;border-radius:17px;background:radial-gradient(ellipse at 85% 0%,#d9f0ef 0,transparent 42%),linear-gradient(120deg,#fff,#f3f8fa);box-shadow:0 12px 34px #17334b0c}
+.platform-kicker,.panel-eyebrow{color:#087f8c}
+.platform-welcome h1{color:#172d42;max-width:790px}
+.platform-welcome p{color:#62758a}
+.platform-live{background:#e6f6ef;border-color:#c8ead9;color:#11704f}
+.platform-live i{background:#16a36d;box-shadow:0 0 0 4px #16a36d18}
+.platform-overview-grid,.engine-architecture-grid{gap:14px}
+.platform-panel{padding:22px;border:1px solid #dce5ec;border-radius:14px;background:#fff;box-shadow:0 7px 22px #17334b0a}
+.platform-panel h2{color:#172d42}
+.panel-copy{color:#62758a;line-height:1.7}
+.platform-kpis>div{padding:12px;border:1px solid #e1e9ef;border-radius:9px;background:#f7fafc}
+.platform-kpis span{color:#71859a}.platform-kpis strong{color:#172d42}
+.platform-primary-action{border-color:#087f8c;background:linear-gradient(110deg,#0b8e98,#08717b);color:#fff}
+.platform-primary-action:hover{filter:brightness(.96)}
+.platform-secondary-action{border-color:#cbdde4;background:#eff6f8;color:#17566a}
+.engine-status-row{border-color:#e5edf2;color:#62758a}
+.engine-status-row strong{color:#8a6218}
+.platform-section-heading h2{color:#172d42}
+.platform-section-heading p{color:#71859a}
+.platform-domain-grid article{min-height:165px;border-color:#dce5ec;background:#fff;box-shadow:0 5px 18px #17334b08}
+.domain-index{color:#087f8c}.platform-domain-grid h3{color:#172d42}
+.platform-domain-grid p{color:#62758a}
+.domain-tag{background:#edf3f6;color:#60758a}
+.domain-tag-accent{background:#fff3d9;color:#815a16}
+.engine-candidate-pill{background:#fff5df;border-color:#ecd9aa;color:#815a16}
+.engine-pipeline li{border-color:#e5edf2}
+.engine-pipeline li>b{border-color:#c9dce3;color:#087f8c}
+.engine-pipeline li strong{color:#172d42}.engine-pipeline li small{color:#71859a}
+.engine-route-row{border-color:#e5edf2}
+.engine-route-row strong{color:#172d42}.engine-route-row small{color:#71859a}
+.engine-route-row em{background:#edf3f6;color:#526b80}
+.engine-note{border-color:#ecd9aa;background:#fff9ed}
+.engine-note strong{color:#815a16}.engine-note p{color:#79643d}
+.platform-boundary-note strong{color:#08717b}.platform-boundary-note p{color:#62758a}
+body:has(#platformOverview:not([hidden])) .sidebar .category-nav{display:none}
+@media(max-width:1000px){.stats-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){
+ .sidebar{padding:9px 10px 7px;background:linear-gradient(90deg,#10263a,#0c1c2d)}
+ .platform-primary-nav{gap:5px;margin-bottom:7px}
+ .platform-nav-item{min-height:35px;padding:8px 10px}
+ .main{padding:9px 12px 28px}
+ .topbar{height:44px;margin-bottom:5px}
+ .page-heading{padding:18px 0 14px}
+ .page-heading h1{font-size:23px}
+ .updated-block{background:#fff}
+ .toolbar{padding:8px}
+ .stats-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0 18px}
+ .stat-card{padding:11px 10px}
+ .platform-welcome{padding:20px 16px;border-radius:13px}
+ .platform-welcome h1{font-size:25px}
+ .platform-panel{padding:16px}
+ .platform-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .platform-domain-grid{grid-template-columns:1fr}
+ .platform-domain-grid article{min-height:0}
+ .platform-domain-grid p{min-height:0}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
