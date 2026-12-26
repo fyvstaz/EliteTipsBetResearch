@@ -7,10 +7,10 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("platform shell loads the versioned app and platform modules", () => {
   const html = read("docs/index.html");
-  assert.match(html, /static\/platform-shell\.js\?v=20261226-07/);
-  assert.match(html, /static\/app\.js\?v=20261226-07/);
-  assert.match(html, /static\/categories\.js\?v=20261226-07/);
-  assert.match(html, /static\/styles\.css\?v=20261226-07/);
+  assert.match(html, /static\/platform-shell\.js\?v=20261226-08/);
+  assert.match(html, /static\/app\.js\?v=20261226-08/);
+  assert.match(html, /static\/categories\.js\?v=20261226-08/);
+  assert.match(html, /static\/styles\.css\?v=20261226-08/);
 });
 
 test("platform architecture retains separate core and domain adapters", () => {
@@ -92,5 +92,5 @@ test("overview status labels describe a current snapshot rather than claiming li
   const shell = read("docs/static/platform-shell.js");
   assert.match(shell, /REFERENCE FEED · CURRENT SNAPSHOT/);
   assert.match(shell, /WORKSPACE READY/);
-  assert.doesNotMatch(shell, /LIVE SNAPSHOT|PLATFORM ONLINE/);
+  assert.doesNotMatch(shell, /LIVE SNAPSHOT|PLATFORM ONLINE|Live figures from/);
 });
