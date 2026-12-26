@@ -139,6 +139,7 @@ nav.addEventListener("click", event => {
   renderRoute(button.dataset.route);
 });
 overview.addEventListener("click", event => { const button = event.target.closest("[data-route]"); if(button) nav.querySelector('[data-route="'+button.dataset.route+'"]')?.click(); });
+analyticsPage.addEventListener("click", event => { const button = event.target.closest("[data-route]"); if(button) nav.querySelector('[data-route="'+button.dataset.route+'"]')?.click(); });
 enginePage.querySelector("#openEnginePredictions")?.addEventListener("click", () => { document.querySelector('[data-source="engine"]')?.click(); renderRoute("predictions"); });
 enginePage.querySelector("#engineMarketRoutes").innerHTML = ENGINE_WORKSPACE.marketRouting.map(item => `<div class="engine-route-row"><span><strong>${item.market}</strong><small>${item.model}</small></span><em>${item.state}</em></div>`).join("");
 document.querySelectorAll(".source-btn").forEach(button => button.addEventListener("click", () => {
