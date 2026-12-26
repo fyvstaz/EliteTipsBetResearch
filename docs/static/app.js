@@ -129,7 +129,8 @@ async function fetchEliteProbabilityScores(category){
 }
 
 function hasModelPrice(row){
- return Boolean(row.model)||row.odds_type==="model_fair"||row.fair_odds!==undefined||row.model_fair_odds!==undefined;
+ const fair=Number(row.fair_odds),modelFair=Number(row.model_fair_odds);
+ return Boolean(row.model)||row.odds_type==="model_fair"||(Number.isFinite(fair)&&fair>1)||(Number.isFinite(modelFair)&&modelFair>1);
 }
 function modelProbabilityValue(row){
  const probability=Number(row.probability);
