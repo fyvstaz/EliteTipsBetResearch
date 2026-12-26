@@ -44,7 +44,7 @@ overview.className = "platform-page";
 overview.innerHTML = `
   <div class="platform-welcome"><div><span class="platform-kicker">ELITETIPS INTELLIGENCE / OVERVIEW</span><h1>Good football decisions start with better evidence.</h1><p>Your prediction workspace, model operations and verified results in one place.</p></div><div class="platform-live"><i></i> WORKSPACE READY</div></div>
   <div class="platform-overview-grid">
-    <article class="platform-panel platform-main-panel"><div class="panel-eyebrow">REFERENCE FEED · CURRENT SNAPSHOT</div><h2>Prediction performance</h2><p class="panel-copy">Live figures from the selected Reference Feed category. This view does not alter its source data or settlement logic.</p>
+    <article class="platform-panel platform-main-panel"><div class="panel-eyebrow">REFERENCE FEED · CURRENT SNAPSHOT</div><h2>Prediction performance</h2><p class="panel-copy">Current figures shown for the selected Reference Feed category. This view does not alter its source data or settlement logic.</p>
       <div class="platform-kpis">
         <div><span>AVAILABLE PICKS</span><strong data-kpi="picks">—</strong></div><div><span>FIXTURES</span><strong data-kpi="fixtures">—</strong></div><div><span>WON</span><strong data-kpi="wins">—</strong></div><div><span>LOST</span><strong data-kpi="losses">—</strong></div><div><span>HIT RATE</span><strong data-kpi="hitRate">—</strong></div>
       </div><button class="platform-primary-action" data-route="predictions">Open prediction centre <span>→</span></button>
