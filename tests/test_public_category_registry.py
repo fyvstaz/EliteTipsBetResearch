@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 
 
-def test_public_category_registry_has_exactly_all_18_categories():
+def test_public_category_registry_has_the_agreed_public_categories():
     source = (DOCS / "static" / "categories.js").read_text(encoding="utf-8")
     labels = re.findall(r'Object\.freeze\(\{ label: "([^"]+)"', source)
     expected = [
@@ -13,7 +13,6 @@ def test_public_category_registry_has_exactly_all_18_categories():
         "Football",
         "Football VIP",
         "Daily 10+ Odds",
-        "Correct Score VIP",
         "Big Risk Big Money",
         "Basketball Tips",
         "Tennis Tips",
@@ -25,11 +24,12 @@ def test_public_category_registry_has_exactly_all_18_categories():
         "Special VIP",
         "Fixed VIP",
         "HT-FT VIP",
-        "Daily 50+Odds VIP",
+        "Daily 50 Odds",
         "All Sports VIP",
     ]
     assert labels == expected
-    assert len(labels) == 18
+    assert len(labels) == 17
+    assert "Correct Score VIP" not in labels
 
 
 def test_sidebar_is_generated_from_the_registry_not_hard_coded():
@@ -56,3 +56,9 @@ def test_reference_and_engine_sources_remain_separate():
     assert 'fetchEngineArchive("list",category' in app
     assert 'data-source="engine"' in (DOCS / "index.html").read_text(encoding="utf-8")
     assert 'source==="engine"' in app
+
+
+
+def test_daily_50_display_label_maps_to_existing_feed_category():
+    source = (DOCS / "static" / "categories.js").read_text(encoding="utf-8")
+    assert 'label: "Daily 50 Odds", feedCategory: "Daily 50+Odds VIP"' in source
