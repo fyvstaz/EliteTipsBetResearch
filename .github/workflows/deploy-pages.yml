@@ -37,6 +37,7 @@ jobs:
         run: |
           node --check docs/static/app.js
           node --input-type=module --check < docs/static/platform-shell.js
+          node --input-type=module --check < docs/static/platform/core/route-boundary.js
           node --test tests/frontend-render-regression.test.cjs tests/platform-architecture.test.cjs
           test -s docs/index.html
           test -s docs/static/styles.css
@@ -44,6 +45,7 @@ jobs:
           test -s docs/static/platform-shell.js
           test -s docs/static/platform/core/store.js
           test -s docs/static/platform/core/event-bus.js
+          test -s docs/static/platform/core/route-boundary.js
           test -s docs/static/platform/domains/reference-feed.js
           test -s docs/static/platform/domains/our-engine.js
       - name: Configure Pages
