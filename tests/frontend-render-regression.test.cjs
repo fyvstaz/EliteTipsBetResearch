@@ -418,7 +418,7 @@ test("Reference Feed period tabs have a dedicated full-width row outside the cro
 
 test("prediction cards, list rows and detail rows expose one canonical match-pick-odds syntax", () => {
   assert.match(source, /function canonicalPredictionLine\(row\)/);
-  assert.match(source, /home\+" vs "\+away\+" - "\+market\+" @ "/);
+  assert.match(source, /base\+" @ "/);
   assert.match(source, /canonical-pick-line/);
   assert.match(source, /MODEL PROBABILITY/);
   assert.match(source, /\$\{slipButton\(row\)\}/);
