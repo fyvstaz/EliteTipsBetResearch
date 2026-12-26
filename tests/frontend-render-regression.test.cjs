@@ -501,7 +501,7 @@ test("Our Engine never treats internal fair prices as bookmaker odds or slip pri
 test("initial page and accumulator copy do not claim live odds or equate model estimates with bookmaker prices", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
   const shell = fs.readFileSync(path.join(__dirname, "..", "docs", "static", "platform-shell.js"), "utf8");
-  assert.match(html, /<div class="topbar-meta">PREDICTION CENTRE<\\/div>/);
+  assert.ok(html.includes('<div class="topbar-meta">PREDICTION CENTRE</div>'));
   assert.doesNotMatch(html, /LIVE PREDICTIONS|Model fair odds are estimates/);
   assert.match(html, /Model probabilities are estimates, not bookmaker prices/);
   assert.match(html, /Skip to main content/);
