@@ -179,7 +179,7 @@ function renderSlipTray(){
 }
 function addSlipLeg(row){
  const key=slipKey(row);if(state.slip.some(leg=>leg.key===key)){renderSlipTray();toast("This selection is already in the slip.");return}
- const odds=predictionOdds(row);if(!slipEligible(row)||odds===null){toast("Only upcoming selections with an actual displayed decimal price can be added; model fair prices are never treated as bookmaker quotes.");return}
+ const odds=predictionOdds(row);if(!slipEligible(row)||odds===null){toast("Only upcoming selections with an actual displayed decimal price can be added; internal model estimates are never treated as bookmaker quotes.");return}
  state.slip.push({key,home:String(row.home||"Home team"),away:String(row.away||"Away team"),market:String(row.selection||"Selection unavailable"),odds,oddsLabel:predictionOddsLabel(row)});
  state.slipOpen=false;render();toast("Selection added. Continue adding picks; open View Bet Slip when ready.");
 }
@@ -662,7 +662,7 @@ function buildAccumulator(entries,options={}){
   totalOdds*=Number(entry.pick.fair_odds);combinedProbability*=Number(entry.pick.probability);
   if(chosen.length>=minLegs&&totalOdds>=targetOdds)break;
  }
- if(chosen.length<minLegs||totalOdds<targetOdds)return {chosen:[],totalOdds,combinedProbability,reason:"Only "+chosen.length+" diversified quality-qualified legs available; their internal combined-price estimate are "+totalOdds.toFixed(3)+" (target "+targetOdds.toFixed(3)+")."};
+ if(chosen.length<minLegs||totalOdds<targetOdds)return {chosen:[],totalOdds,combinedProbability,reason:"Only "+chosen.length+" diversified quality-qualified legs available; the internal combined-price threshold was not met."};
  return {chosen,totalOdds:Math.round(totalOdds*1000)/1000,combinedProbability,reason:""};
 }
 async function loadPredictions(autoRefresh=false){
