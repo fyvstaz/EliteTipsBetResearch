@@ -46,7 +46,7 @@ test("prediction controls respond: categories, source, layouts, periods, and sea
   await page.locator('.source-btn[data-source="engine"]').click();
   await expect(page.locator('.source-btn[data-source="engine"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#modelProfileWrap")).toBeVisible();
-  await expect(page.locator("#categoryNav [data-category]')).toHaveCount(5);
+  await expect(page.locator('#categoryNav [data-category]')).toHaveCount(5);
 
   await page.locator("#searchInput").fill("__browser_qa_no_match__");
   await expect(page.locator("#visibleCount")).toHaveText("0 PICKS");
