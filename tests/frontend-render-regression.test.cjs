@@ -47,7 +47,7 @@ test("renderer evaluates price gate and capture markup, never leaks template sou
       : renderers.renderDetail(fixture, 0);
     assert.match(output, /MODEL PROBABILITY/);
     assert.match(output, /68\.0%/);
-    assert.doesNotMatch(output, /MODEL FAIR ODDS|1\.520|1\.52/);
+    assert.ok(!output.includes("MODEL FAIR ODDS") && !output.includes("1.520") && !output.includes("1.52"));
     assert.match(output, /PRICE GATE · Real entry quote required/);
     assert.doesNotMatch(output, /\\?\$\{row\.price_requirement/);
     assert.doesNotMatch(output, /\\?\$\{renderPriceCapture\(row\)\}/);
@@ -465,7 +465,7 @@ test("accumulator buttons are visible on all fixtures and only enable for future
   assert.match(source, /"\+ Add to Slip"/);
   assert.match(source, /"Upcoming fixtures only"/);
   assert.match(source, /"Odds unavailable"/);
-  assert.match(source, /state\.day&&!state\.resultsOnly&&row\.result_status==="pending"/);
+  assert.match(source, /!hasModelPrice\(row\)&&state\.day&&!state\.resultsOnly&&row\.result_status==="pending"/);
   assert.match(source, /return '<button type="button" class="slip-add-btn/);
 });
 
@@ -489,8 +489,8 @@ test("Our Engine never treats internal fair prices as bookmaker odds or slip pri
   assert.equal(renderers.predictionOdds(fixture), null);
   assert.equal(renderers.slipEligible(fixture), false);
   assert.match(renderers.slipButton(fixture), /Bookmaker quote required/);
-  assert.doesNotMatch(renderers.canonicalPredictionLine(fixture), /@|1\\.52/);
+  assert.ok(!renderers.canonicalPredictionLine(fixture).includes("@") && !renderers.canonicalPredictionLine(fixture).includes("1.52"));
   const noProbability = renderers.renderCard({...fixture, probability: undefined, fair_odds: 1.52});
   assert.match(noProbability, /MODEL PROBABILITY/);
-  assert.doesNotMatch(noProbability, /1\\.520|MODEL FAIR ODDS/);
+  assert.ok(!noProbability.includes("1.520") && !noProbability.includes("1.52") && !noProbability.includes("MODEL FAIR ODDS"));
 });
