@@ -496,3 +496,16 @@ test("Our Engine never treats internal fair prices as bookmaker odds or slip pri
   assert.match(noProbability, /MODEL PROBABILITY/);
   assert.ok(!noProbability.includes("1.520") && !noProbability.includes("1.52") && !noProbability.includes("MODEL FAIR ODDS"));
 });
+
+
+test("initial page and accumulator copy do not claim live odds or equate model estimates with bookmaker prices", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "docs", "index.html"), "utf8");
+  const shell = fs.readFileSync(path.join(__dirname, "..", "docs", "static", "platform-shell.js"), "utf8");
+  assert.ok(html.includes('<div class="topbar-meta">PREDICTION CENTRE</div>'));
+  assert.doesNotMatch(html, /LIVE PREDICTIONS|Model fair odds are estimates/);
+  assert.match(html, /Model probabilities are estimates, not bookmaker prices/);
+  assert.match(html, /Skip to main content/);
+  assert.match(shell, /REFERENCE FEED · CURRENT SNAPSHOT/);
+  assert.match(shell, /WORKSPACE READY/);
+  assert.doesNotMatch(shell, /LIVE SNAPSHOT|PLATFORM ONLINE/);
+});
