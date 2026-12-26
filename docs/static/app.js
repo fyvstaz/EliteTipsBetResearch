@@ -29,9 +29,10 @@ const $=id=>document.getElementById(id);
 const CATEGORY_REGISTRY=Array.isArray(window.ELITE_CATEGORY_REGISTRY)?window.ELITE_CATEGORY_REGISTRY:[];
 const ENGINE_CATEGORY_LABELS=Object.freeze(["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Big Risk Big Money"]);
 const CATEGORY_LABELS=CATEGORY_REGISTRY.map(item=>item.label);
+const syncAllButton=$("syncAllBtn");if(syncAllButton){syncAllButton.textContent="Sync all "+CATEGORY_REGISTRY.length;syncAllButton.title="Refresh all "+CATEGORY_REGISTRY.length+" Reference Feed categories";}
 function visibleCategoryRegistry(){return state.source==="engine"?CATEGORY_REGISTRY.filter(item=>ENGINE_CATEGORY_LABELS.includes(item.label)):CATEGORY_REGISTRY;}
 function renderCategoryNavigation(){
- if(CATEGORY_REGISTRY.length!==18)throw new Error("Prediction category registry must contain exactly 18 reference-feed categories.");
+ if(!CATEGORY_REGISTRY.length||new Set(CATEGORY_REGISTRY.map(item=>item.label)).size!==CATEGORY_REGISTRY.length||new Set(CATEGORY_REGISTRY.map(item=>item.feedCategory)).size!==CATEGORY_REGISTRY.length)throw new Error("Prediction category registry is empty or contains duplicate labels/feed mappings.");
  const visible=visibleCategoryRegistry();
  const nav=$("categoryNav");
  nav.innerHTML=visible.map(item=>'<button type="button" class="nav-item'+(item.label===state.category?' active':'')+'" data-category="'+escapeHtml(item.label)+'" aria-current="'+(item.label===state.category?'page':'false')+'"><span class="nav-dot"></span><span>'+escapeHtml(item.label)+'</span></button>').join("");
@@ -813,14 +814,14 @@ async function refreshAllEliteFeeds(){
  const button=$("syncAllBtn"),category=state.category,day=state.day,source=state.source;
  if(source!=="elite"){toast("Switch to Reference Feed to sync Elite categories.");return}
  if(backupSnapshotActive){toast("Supabase is unavailable. The independent GitHub backup refreshes automatically every 30 minutes.");return}
- const categories=["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under","Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP","Daily 50+Odds VIP","All Sports VIP"];
+ const categories=CATEGORY_REGISTRY,total=categories.length;
  button.disabled=true;$("feedStatus").textContent="Syncing all categories";
- $("feedHint").hidden=false;$("feedHint").textContent="Refreshing 18 categories in safe batches. Each selection is checked for a pre-kickoff model record; existing records are preserved.";
+ $("feedHint").hidden=false;$("feedHint").textContent="Refreshing "+total+" categories in safe batches. Each selection is checked for a pre-kickoff model record; existing records are preserved.";
  let completed=0,captured=0,ineligible=0;const failures=[];
  try{
   for(let i=0;i<categories.length;i++){
-   const name=categories[i];button.textContent="Syncing "+(i+1)+"/18…";
-   $("feedStatus").textContent="Syncing "+(i+1)+"/18 · "+name;
+   const categoryEntry=categories[i],name=categoryEntry.feedCategory;button.textContent="Syncing "+(i+1)+"/"+total+"…";
+   $("feedStatus").textContent="Syncing "+(i+1)+"/"+total+" · "+categoryEntry.label;
    let response,data={},attempt=0;
    do{
     response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-feed-refresh",{
@@ -837,11 +838,11 @@ async function refreshAllEliteFeeds(){
    }else{
     failures.push(name+": "+String(data.error||recorder.error||"incomplete refresh/recording"));
    }
-   $("feedHint").textContent="Completed "+completed+"/18 · "+captured+" new probabilities recorded · "+failures.length+" category errors.";
+   $("feedHint").textContent="Completed "+completed+"/"+total+" · "+captured+" new probabilities recorded · "+failures.length+" category errors.";
    if(i<categories.length-1)await new Promise(resolve=>setTimeout(resolve,13000));
   }
   if(category===state.category&&day===state.day&&source===state.source)await loadPredictions(false);
-  const summary="Elite sync · "+completed+"/18 categories · "+captured+" new probabilities recorded · "+failures.length+" failed";
+  const summary="Elite sync · "+completed+"/"+total+" categories · "+captured+" new probabilities recorded · "+failures.length+" failed";
   $("feedHint").hidden=false;$("feedHint").textContent=summary+(failures.length?" · "+failures.join(" · "):"");
   $("feedStatus").textContent=failures.length?"Partially synced":"All categories synced";
   toast(summary);
@@ -849,7 +850,7 @@ async function refreshAllEliteFeeds(){
   $("feedStatus").textContent="Sync failed";$("feedHint").hidden=false;$("feedHint").textContent=String(error.message||error);
   toast(String(error.message||"All-category sync failed"));
  }finally{
-  button.disabled=false;button.textContent="Sync all 18";
+  button.disabled=false;button.textContent="Sync all "+total;
  }
 }
 async function refreshFeed(showToast=true){
