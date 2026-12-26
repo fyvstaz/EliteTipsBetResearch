@@ -1,0 +1,55 @@
+name: Free Playwright browser audit
+
+on:
+  workflow_run:
+    workflows:
+      - Deploy Elite Tips Supabase frontend to GitHub Pages
+    types:
+      - completed
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "tests/browser-audit.spec.cjs"
+      - "playwright.config.cjs"
+      - ".github/workflows/browser-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-audit:
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout audit source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright test runner
+        run: npm install --no-save --no-package-lock @playwright/test@1.58.2
+
+      - name: Install free Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Audit published GitHub Pages site
+        env:
+          BASE_URL: https://fyvstaz.github.io/EliteTipsBetResearch/
+        run: npx playwright test
+
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elite-tips-browser-audit
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

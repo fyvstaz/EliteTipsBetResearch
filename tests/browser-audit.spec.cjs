@@ -1,0 +1,84 @@
+const { test, expect } = require("@playwright/test");
+
+const baseURL = process.env.BASE_URL || "https://fyvstaz.github.io/EliteTipsBetResearch/";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".platform-primary-nav")).toBeVisible({ timeout: 20000 });
+  await expect(page.locator("#platformOverview")).toBeVisible();
+});
+
+test("workspace routes render and preserve the two-domain boundary", async ({ page }) => {
+  await page.locator('.platform-nav-item[data-route="analytics"]').click();
+  await expect(page.locator("#analyticsWorkspace")).toBeVisible();
+  await expect(page.locator("#platformOverview")).toBeHidden();
+
+  await page.locator('.platform-nav-item[data-route="engine"]').click();
+  await expect(page.locator("#engineWorkspace")).toBeVisible();
+  await expect(page.locator("#categoryNav")).toBeHidden();
+
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+  await expect(page.locator("#categoryNav")).toBeVisible();
+  await expect(page.locator(".page-heading")).toBeVisible();
+  await expect(page.locator("#predictionList")).toBeVisible();
+  await expect(page.locator('.source-btn[data-source="elite"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("prediction controls respond: categories, source, layouts, periods, and search", async ({ page }) => {
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+
+  await page.locator('#categoryNav [data-category="Football"]').click();
+  await expect(page.locator("#pageTitle")).toHaveText("Football");
+
+  await page.locator('.view-btn[data-view="card"]').click();
+  await expect(page.locator('.view-btn[data-view="card"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('.view-btn[data-view="detail"]').click();
+  await expect(page.locator('.view-btn[data-view="detail"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('.view-btn[data-view="list"]').click();
+  await expect(page.locator('.view-btn[data-view="list"]')).toHaveAttribute("aria-pressed", "true");
+
+  await page.locator('.mode-btn:has-text("History")').click();
+  await expect(page.locator('.mode-btn:has-text("History")')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('.mode-btn:has-text("Previous Day Results")').click();
+  await expect(page.locator('.mode-btn:has-text("Previous Day Results")')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('.mode-btn:has-text("Today\'s tips")').click();
+
+  await page.locator('.source-btn[data-source="engine"]').click();
+  await expect(page.locator('.source-btn[data-source="engine"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#modelProfileWrap")).toBeVisible();
+  await expect(page.locator('#categoryNav [data-category]')).toHaveCount(5);
+
+  await page.locator("#searchInput").fill("__browser_qa_no_match__");
+  await expect(page.locator("#visibleCount")).toHaveText("0 PICKS");
+  await page.locator("#searchInput").fill("");
+});
+
+test("accumulator tray opens and closes without adding an ineligible selection", async ({ page }) => {
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+  const toggle = page.locator("#slipToggle");
+  await toggle.click();
+  await expect(page.locator("#slipPanel")).toBeVisible();
+  await expect(page.locator("#slipLegs .slip-empty")).toBeVisible();
+  await expect(page.locator("#copySlipBtn")).toBeDisabled();
+  await expect(page.locator("#clearSlipBtn")).toBeDisabled();
+  await toggle.click();
+  await expect(page.locator("#slipPanel")).toBeHidden();
+});
+
+test("mobile layout keeps core navigation and controls within the viewport", async ({ page }, testInfo) => {
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+  await expect(page.locator("#pageTitle")).toBeVisible();
+  await expect(page.locator("#searchInput")).toBeVisible();
+
+  const metrics = await page.evaluate(() => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    bodyWidth: document.body.scrollWidth,
+    horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
+  }));
+  await testInfo.attach("viewport-metrics.json", {
+    body: Buffer.from(JSON.stringify(metrics, null, 2)),
+    contentType: "application/json"
+  });
+  expect(metrics.horizontalOverflow, JSON.stringify(metrics)).toBe(false);
+});
