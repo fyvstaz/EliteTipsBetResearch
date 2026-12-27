@@ -202,7 +202,7 @@ test("Our Engine archive and forecast versions are inspected with read-only REST
     if (!row.category) archiveFindings.missingCategory++;
     const p = Number(row.probability);
     if (!Number.isFinite(p) || p < 0 || p > 1) archiveFindings.invalidProbability++;
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(row.match_date || ""))) archiveFindings.invalidMatchDate++;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.match_date || ""))) archiveFindings.invalidMatchDate++;
     if (["WON", "LOST"].includes(status) &&
       (row.home_score === null || row.home_score === undefined || row.away_score === null || row.away_score === undefined)) archiveFindings.settledWithoutScores++;
     if (row.home_score !== null && row.home_score !== undefined &&
