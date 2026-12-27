@@ -13,6 +13,7 @@ on:
       - "tests/browser-audit.spec.cjs"
       - "playwright.config.cjs"
       - ".github/workflows/browser-audit.yml"
+      - "tests/production-data-audit.spec.cjs"
   workflow_dispatch:
 
 permissions:
@@ -41,6 +42,7 @@ jobs:
       - name: Audit published GitHub Pages site
         env:
           BASE_URL: https://fyvstaz.github.io/EliteTipsBetResearch/
+          PRODUCTION_DATA_AUDIT: ${{ github.event_name != 'pull_request' }}
         run: npx playwright test
 
       - name: Preserve browser evidence
