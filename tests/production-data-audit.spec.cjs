@@ -69,7 +69,7 @@ test("downloaded production HTML and static assets match the checked-in build", 
     if (/^(?:https?:|#|data:|mailto:)/i.test(value)) continue;
     const pathname = new URL(value, baseURL).pathname;
     const prefix = new URL(baseURL).pathname;
-    if (pathname.startsWith(prefix)) assets.add(pathname.slice(prefix.length));
+    if (pathname.startsWith(prefix)) { const relative = pathname.slice(prefix.length); if (relative) assets.add(relative); }
   }
   const results = [];
   for (const asset of [...assets].sort()) {
