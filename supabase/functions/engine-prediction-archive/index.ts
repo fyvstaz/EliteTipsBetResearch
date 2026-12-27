@@ -1,4 +1,4 @@
-// Verified byte-for-byte against Supabase production Edge Function version 34 on 2026-12-21.
+// Repository source includes V2 model-input normalization. Production Edge Function v34 was audited on 2026-12-27 and is missing this branch; redeployment is required for source parity.
 import { normalizeV2ModelInputs } from "../_shared/feature-snapshot-v2.mjs";
 const ALLOWED_ORIGINS=new Set(["https://fyvstaz.github.io"]);
 const CATEGORIES=new Set(["Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP","Big Risk Big Money","Basketball Tips","Tennis Tips","Balanced Value","Higher Odds"]);

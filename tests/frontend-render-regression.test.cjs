@@ -190,6 +190,12 @@ test("archive Edge Function captures structured model inputs with a safe legacy 
 });
 
 
+test("archive Edge Function normalizes V2 football model inputs before snapshot persistence", () => {
+  assert.match(archiveSource, /normalizeV2ModelInputs/);
+  assert.match(archiveSource, /schema==="xkp-football-opp-adjusted-poisson-v2"/);
+  assert.match(archiveSource, /feature_snapshot:featureSnapshot\(p\)/);
+});
+
 test("verified ESPN competitions are consistent across fixtures, history and archive validation", () => {
   const mappings = [
     ["Argentina League", "arg.1", "argentina league"],
