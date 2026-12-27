@@ -141,8 +141,20 @@ test("published Reference Feed records receive a historical-integrity audit", as
     new Set(records.map(record => record.score).filter(Boolean)).size > 1
   );
   findings.conflictingSettledFixtureScores = conflicts.length;
+  const lastSeenFreshness = { within24h: 0, within7d: 0, within14d: 0, olderThan14d: 0, missingOrInvalid: 0 };
+  const snapshotTime = Date.parse(payload.generated_at);
+  for (const row of rows) {
+    const seen = Date.parse(row.last_seen_at || "");
+    if (!Number.isFinite(seen) || !Number.isFinite(snapshotTime)) { lastSeenFreshness.missingOrInvalid++; continue; }
+    const ageDays = Math.max(0, (snapshotTime - seen) / 86400000);
+    if (ageDays <= 1) lastSeenFreshness.within24h++;
+    else if (ageDays <= 7) lastSeenFreshness.within7d++;
+    else if (ageDays <= 14) lastSeenFreshness.within14d++;
+    else lastSeenFreshness.olderThan14d++;
+  }
   const report = {
     generated_at: payload.generated_at, lagos_date: payload.lagos_date, source: payload.source,
+    last_seen_freshness: lastSeenFreshness,
     row_count: rows.length, category_count: payload.categories?.length || 0,
     scopes_failed: payload.scopes_failed || [], status_counts: statusCounts, findings,
     conflicting_fixtures_sample: conflicts.slice(0, 12).map(([fixture, records]) => ({ fixture, records })),
