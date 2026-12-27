@@ -104,7 +104,7 @@ test("published Reference Feed records receive a historical-integrity audit", as
   const scopeKeys = new Set();
   const settledByFixture = new Map();
   const validDate = value => {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ""))) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
     const date = new Date(value + "T00:00:00Z");
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   };
@@ -129,7 +129,7 @@ test("published Reference Feed records receive a historical-integrity audit", as
     if (scopeKeys.has(scopeKey)) findings.duplicateScopeKeys++;
     scopeKeys.add(scopeKey);
     if (won || lost) {
-      const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const fixtureKey = [normalize(row.league), row.match_date, normalize(row.home), normalize(row.away)].join("|");
       if (!settledByFixture.has(fixtureKey)) settledByFixture.set(fixtureKey, []);
       settledByFixture.get(fixtureKey).push({ category: row.api_category, match_id: row.match_id, selection: row.selection,
@@ -141,8 +141,20 @@ test("published Reference Feed records receive a historical-integrity audit", as
     new Set(records.map(record => record.score).filter(Boolean)).size > 1
   );
   findings.conflictingSettledFixtureScores = conflicts.length;
+  const lastSeenFreshness = { within24h: 0, within7d: 0, within14d: 0, olderThan14d: 0, missingOrInvalid: 0 };
+  const snapshotTime = Date.parse(payload.generated_at);
+  for (const row of rows) {
+    const seen = Date.parse(row.last_seen_at || "");
+    if (!Number.isFinite(seen) || !Number.isFinite(snapshotTime)) { lastSeenFreshness.missingOrInvalid++; continue; }
+    const ageDays = Math.max(0, (snapshotTime - seen) / 86400000);
+    if (ageDays <= 1) lastSeenFreshness.within24h++;
+    else if (ageDays <= 7) lastSeenFreshness.within7d++;
+    else if (ageDays <= 14) lastSeenFreshness.within14d++;
+    else lastSeenFreshness.olderThan14d++;
+  }
   const report = {
     generated_at: payload.generated_at, lagos_date: payload.lagos_date, source: payload.source,
+    last_seen_freshness: lastSeenFreshness,
     row_count: rows.length, category_count: payload.categories?.length || 0,
     scopes_failed: payload.scopes_failed || [], status_counts: statusCounts, findings,
     conflicting_fixtures_sample: conflicts.slice(0, 12).map(([fixture, records]) => ({ fixture, records })),

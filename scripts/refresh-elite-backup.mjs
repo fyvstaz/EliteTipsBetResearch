@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { mergeSnapshotRecord } from "./backup-snapshot-merge.mjs";
 
 const API_URL = "https://bettingtips-api.azurewebsites.net/Mobile/WithPage";
 const APP_ID = "16A4C3A1-9EBC-4D31-8555-9B16C106CA27";
@@ -169,19 +170,8 @@ for (const category of CATEGORIES) {
       for (const row of result.rows) {
         const key = [row.api_category, String(row.api_day), row.api_page, row.coupon_id, row.match_id].join("|");
         const prior = previousScope.get(key);
-        if (prior) {
-          const comparable = value => {
-            const copy = { ...value };
-            delete copy.retrieved_at;
-            delete copy.last_seen_at;
-            return JSON.stringify(copy);
-          };
-          if (comparable(prior) === comparable(row)) {
-            row.retrieved_at = prior.retrieved_at;
-            row.last_seen_at = prior.last_seen_at;
-          }
-        }
-        records.set(key, row);
+        const mergedRow = mergeSnapshotRecord(prior, row);
+        records.set(key, mergedRow);
       }
       successful.push({ scope, pages: result.pages, records: result.rows.length });
       console.log("OK", scope, "pages", result.pages, "records", result.rows.length);
