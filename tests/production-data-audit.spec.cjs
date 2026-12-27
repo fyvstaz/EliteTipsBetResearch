@@ -100,7 +100,7 @@ test("published Reference Feed records receive a historical-integrity audit", as
   const statusCounts = { pending_or_other: 0, won: 0, lost: 0, void: 0 };
   const findings = { missingMatchId: 0, missingTeams: 0, missingSelection: 0, invalidMatchDate: 0,
     invalidScores: 0, settledWithoutScores: 0, pendingWithNonzeroScores: 0, duplicateScopeKeys: 0,
-    staleRows: 0, conflictingSettledFixtureScores: 0, zeroZeroSettledRows: 0 };
+    staleRows: 0, conflictingSettledFixtureScores: 0, zeroZeroSettledRows: 0, impossibleBasketballZeroZeroRows: 0 };
   const scopeKeys = new Set();
   const settledByFixture = new Map();
   const validDate = value => {
@@ -134,7 +134,10 @@ test("published Reference Feed records receive a historical-integrity audit", as
       if (!settledByFixture.has(fixtureKey)) settledByFixture.set(fixtureKey, []);
       settledByFixture.get(fixtureKey).push({ category: row.api_category, match_id: row.match_id, selection: row.selection,
         status: won ? "won" : "lost", score: hasScores ? hs + "-" + as : null });
-      if (hasScores && hs === 0 && as === 0) findings.zeroZeroSettledRows++;
+      if (hasScores && hs === 0 && as === 0) {
+        findings.zeroZeroSettledRows++;
+        if (/basketball|nba|wnba|euroleague|eurocup/i.test(String(row.league || ""))) findings.impossibleBasketballZeroZeroRows++;
+      }
     }
   }
   const conflicts = [...settledByFixture.entries()].filter(([, records]) =>
@@ -167,4 +170,70 @@ test("published Reference Feed records receive a historical-integrity audit", as
   expect(findings.missingMatchId + findings.missingTeams + findings.missingSelection + findings.invalidMatchDate +
     findings.invalidScores + findings.settledWithoutScores + findings.pendingWithNonzeroScores +
     findings.duplicateScopeKeys).toBe(0);
+});
+
+
+test("Our Engine archive and forecast versions are inspected with read-only REST requests", async ({ request }, testInfo) => {
+  test.skip(!productionAudit, "Runs after a production deployment or manual audit, not on pull requests.");
+  const appSource = read("docs/static/app.js").toString("utf8");
+  const projectUrl = appSource.match(/const SUPABASE_URL="([^"]+)"/)?.[1];
+  const publicKey = appSource.match(/const SUPABASE_PUBLIC_KEY="([^"]+)"/)?.[1];
+  expect(projectUrl, "Supabase project URL must be present in the public app configuration").toBeTruthy();
+  expect(publicKey, "Supabase publishable key must be present in the public app configuration").toBeTruthy();
+  const headers = { apikey: publicKey, Authorization: "Bearer " + publicKey, Accept: "application/json" };
+  const [archiveResponse, versionsResponse] = await Promise.all([
+    request.get(projectUrl + "/rest/v1/engine_prediction_archive?select=*&order=match_date.desc&limit=1000", { headers }),
+    request.get(projectUrl + "/rest/v1/engine_prediction_versions?select=*&order=prediction_timestamp.desc&limit=1000", { headers })
+  ]);
+  const inspect = async response => {
+    if (!response.ok()) return { http_status: response.status(), readable: false, rows: null };
+    const data = await response.json();
+    return { http_status: response.status(), readable: Array.isArray(data), rows: Array.isArray(data) ? data : null };
+  };
+  const archive = await inspect(archiveResponse);
+  const versions = await inspect(versionsResponse);
+  const archiveRows = archive.rows || [];
+  const versionRows = versions.rows || [];
+  const statusCounts = {};
+  const archiveFindings = { missingId: 0, missingMatchId: 0, missingCategory: 0, invalidProbability: 0,
+    invalidMatchDate: 0, settledWithoutScores: 0, invalidScores: 0 };
+  for (const row of archiveRows) {
+    const status = String(row.status || "unknown").toUpperCase();
+    statusCounts[status] = (statusCounts[status] || 0) + 1;
+    if (!row.id) archiveFindings.missingId++;
+    if (!row.match_id) archiveFindings.missingMatchId++;
+    if (!row.category) archiveFindings.missingCategory++;
+    const p = Number(row.probability);
+    if (!Number.isFinite(p) || p < 0 || p > 1) archiveFindings.invalidProbability++;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.match_date || ""))) archiveFindings.invalidMatchDate++;
+    if (["WON", "LOST"].includes(status) &&
+      (row.home_score === null || row.home_score === undefined || row.away_score === null || row.away_score === undefined)) archiveFindings.settledWithoutScores++;
+    if (row.home_score !== null && row.home_score !== undefined &&
+      (!Number.isInteger(Number(row.home_score)) || Number(row.home_score) < 0)) archiveFindings.invalidScores++;
+    if (row.away_score !== null && row.away_score !== undefined &&
+      (!Number.isInteger(Number(row.away_score)) || Number(row.away_score) < 0)) archiveFindings.invalidScores++;
+  }
+  const versionFindings = { missingId: 0, missingArchiveLink: 0, invalidProbability: 0, invalidTimestamp: 0 };
+  for (const row of versionRows) {
+    if (!row.id) versionFindings.missingId++;
+    if (!row.archive_prediction_id) versionFindings.missingArchiveLink++;
+    const p = Number(row.probability);
+    if (!Number.isFinite(p) || p < 0 || p > 1) versionFindings.invalidProbability++;
+    if (!Number.isFinite(Date.parse(row.prediction_timestamp || ""))) versionFindings.invalidTimestamp++;
+  }
+  const report = {
+    method: "Direct Supabase REST GET only; no Edge Function archive list action was called because that action also invokes settlement writes.",
+    archive: { http_status: archive.http_status, readable: archive.readable, row_count: archiveRows.length, status_counts: statusCounts, findings: archiveFindings },
+    forecast_versions: { http_status: versions.http_status, readable: versions.readable, row_count: versionRows.length, findings: versionFindings },
+    interpretation: "A 401/403/404 means browser-role access is not available for this direct read-only audit; it is not evidence that the tables are empty."
+  };
+  await testInfo.attach("our-engine-readonly-record-audit.json", {
+    body: Buffer.from(JSON.stringify(report, null, 2)), contentType: "application/json"
+  });
+  console.log("OUR_ENGINE_READONLY_RECORD_AUDIT " + JSON.stringify({
+    archive: { status: archive.http_status, rows: archiveRows.length, findings: archiveFindings },
+    versions: { status: versions.http_status, rows: versionRows.length, findings: versionFindings }
+  }));
+  expect([200, 401, 403, 404]).toContain(archive.http_status);
+  expect([200, 401, 403, 404]).toContain(versions.http_status);
 });
