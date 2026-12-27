@@ -414,7 +414,7 @@ function findEspnScore(row,scoreIndex){
  const pair=[...scores][0].split("|").map(Number);return {home_score:pair[0],away_score:pair[1],source:"ESPN"}
 }
 function annotateReferenceScoreIntegrity(rows,contextRows=rows){
- const normalize=value=>String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
  const dateOf=row=>String(row.match_date||row.coupon_date||"").trim().slice(0,10);
  const isSettled=row=>{
   const status=String(row.status||"").toLowerCase();
