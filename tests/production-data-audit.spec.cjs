@@ -134,7 +134,10 @@ test("published Reference Feed records receive a historical-integrity audit", as
       if (!settledByFixture.has(fixtureKey)) settledByFixture.set(fixtureKey, []);
       settledByFixture.get(fixtureKey).push({ category: row.api_category, match_id: row.match_id, selection: row.selection,
         status: won ? "won" : "lost", score: hasScores ? hs + "-" + as : null });
-      if (hasScores && hs === 0 && as === 0) {\n        findings.zeroZeroSettledRows++;\n        if (/basketball|nba|wnba|euroleague|eurocup/i.test(String(row.league || ""))) findings.impossibleBasketballZeroZeroRows++;\n      }
+      if (hasScores && hs === 0 && as === 0) {
+        findings.zeroZeroSettledRows++;
+        if (/basketball|nba|wnba|euroleague|eurocup/i.test(String(row.league || ""))) findings.impossibleBasketballZeroZeroRows++;
+      }
     }
   }
   const conflicts = [...settledByFixture.entries()].filter(([, records]) =>
