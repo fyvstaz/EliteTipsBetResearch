@@ -183,7 +183,7 @@ test("Our Engine historical archive is audited through its read-only audit_repor
   expect(publicKey).toBeTruthy();
   const feed = JSON.parse(read("docs/data/elite-feed.json").toString("utf8"));
   const categories = ["Low Risk Tips", "Football", "Football VIP", "Daily 10+ Odds", "Big Risk Big Money"];
-  const endpoint = projectUrl.replace(/\\/$/, "") + "/functions/v1/engine-prediction-archive";
+  const endpoint = projectUrl.replace(/\/$/, "") + "/functions/v1/engine-prediction-archive";
   const headers = { apikey: publicKey, Authorization: "Bearer " + publicKey,
     Origin: "https://fyvstaz.github.io", "Content-Type": "application/json", Accept: "application/json" };
   const results = [];
