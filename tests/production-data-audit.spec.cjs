@@ -1,0 +1,158 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+const baseURL = process.env.BASE_URL || "https://fyvstaz.github.io/EliteTipsBetResearch/";
+const productionAudit = process.env.PRODUCTION_DATA_AUDIT === "true";
+const root = path.join(__dirname, "..");
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const read = file => fs.readFileSync(path.join(root, file));
+
+test("Our Engine and Reference Feed use disjoint data request paths", async ({ page }) => {
+  const requests = [];
+  page.on("request", request => requests.push(request.url()));
+  await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".platform-primary-nav")).toBeVisible({ timeout: 20000 });
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+  await expect(page.locator('.source-btn[data-source="elite"]')).toBeVisible();
+  await page.waitForTimeout(1200);
+
+  requests.length = 0;
+  const engineCall = page.waitForRequest(request =>
+    request.url().includes("/functions/v1/engine-fixtures"), { timeout: 20000 });
+  await page.locator('.source-btn[data-source="engine"]').click();
+  await engineCall;
+  await page.waitForTimeout(1200);
+  const engineRequests = [...requests];
+  expect(engineRequests.some(url => url.includes("/functions/v1/engine-fixtures"))).toBe(true);
+  expect(engineRequests.some(url =>
+    url.includes("/rest/v1/elite_tips_public_predictions") ||
+    url.includes("/rest/v1/elite_tips_predictions") ||
+    url.includes("data/elite-feed.json")
+  ), "Our Engine must not read Reference Feed tables or the Reference Feed backup").toBe(false);
+
+  requests.length = 0;
+  const referenceCall = page.waitForRequest(request =>
+    request.url().includes("/rest/v1/elite_tips_public_predictions") ||
+    request.url().includes("data/elite-feed.json"), { timeout: 20000 });
+  await page.locator('.source-btn[data-source="elite"]').click();
+  await referenceCall;
+  await page.waitForTimeout(1000);
+  const referenceRequests = [...requests];
+  expect(referenceRequests.some(url =>
+    url.includes("/rest/v1/elite_tips_public_predictions") ||
+    url.includes("data/elite-feed.json")
+  )).toBe(true);
+  expect(referenceRequests.some(url => url.includes("/functions/v1/engine-fixtures")),
+    "Reference Feed must not invoke Our Engine fixture generation").toBe(false);
+});
+
+test("downloaded production HTML and static assets match the checked-in build", async ({ request }, testInfo) => {
+  test.skip(!productionAudit, "Runs after a production deployment or manual audit, not on pull requests.");
+  const cacheBust = "audit=" + Date.now();
+  const indexResponse = await request.get(baseURL + (baseURL.includes("?") ? "&" : "?") + cacheBust);
+  expect(indexResponse.status()).toBe(200);
+  const publishedHTML = await indexResponse.body();
+  expect(sha256(publishedHTML)).toBe(sha256(read("docs/index.html")));
+
+  const html = publishedHTML.toString("utf8");
+  const assets = new Set(["data/elite-feed.json",
+    "static/platform/core/store.js",
+    "static/platform/core/event-bus.js",
+    "static/platform/core/route-boundary.js",
+    "static/platform/domains/reference-feed.js",
+    "static/platform/domains/our-engine.js"
+  ]);
+  for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const value = match[1];
+    if (/^(?:https?:|#|data:|mailto:)/i.test(value)) continue;
+    const pathname = new URL(value, baseURL).pathname;
+    const prefix = new URL(baseURL).pathname;
+    if (pathname.startsWith(prefix)) { const relative = pathname.slice(prefix.length); if (relative) assets.add(relative); }
+  }
+  const results = [];
+  for (const asset of [...assets].sort()) {
+    const url = new URL(asset + (asset.includes("?") ? "&" : "?") + cacheBust, baseURL).toString();
+    const response = await request.get(url);
+    expect(response.status(), asset + " must be downloadable from production").toBe(200);
+    const published = await response.body();
+    const source = read(path.join("docs", asset.split("?")[0]));
+    const result = { asset, bytes: published.length, published_sha256: sha256(published), repository_sha256: sha256(source), exact_match: sha256(published) === sha256(source) };
+    results.push(result);
+    expect(result.exact_match, asset + " differs from the checked-in production asset").toBe(true);
+  }
+  await testInfo.attach("production-asset-integrity.json", {
+    body: Buffer.from(JSON.stringify({ production_url: baseURL, index_sha256: sha256(publishedHTML), assets: results }, null, 2)),
+    contentType: "application/json"
+  });
+});
+
+test("published Reference Feed records receive a historical-integrity audit", async ({ request }, testInfo) => {
+  test.skip(!productionAudit, "Runs after a production deployment or manual audit, not on pull requests.");
+  const response = await request.get(new URL("data/elite-feed.json?audit=" + Date.now(), baseURL).toString());
+  expect(response.status()).toBe(200);
+  const payload = await response.json();
+  expect(payload.schema).toBe("xkp-elite-feed-backup-v1");
+  expect(Array.isArray(payload.predictions)).toBe(true);
+
+  const rows = payload.predictions;
+  const statusCounts = { pending_or_other: 0, won: 0, lost: 0, void: 0 };
+  const findings = { missingMatchId: 0, missingTeams: 0, missingSelection: 0, invalidMatchDate: 0,
+    invalidScores: 0, settledWithoutScores: 0, pendingWithNonzeroScores: 0, duplicateScopeKeys: 0,
+    staleRows: 0, conflictingSettledFixtureScores: 0, zeroZeroSettledRows: 0 };
+  const scopeKeys = new Set();
+  const settledByFixture = new Map();
+  const validDate = value => {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ""))) return false;
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  for (const row of rows) {
+    const status = String(row.status || "").toLowerCase();
+    const won = status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24") || status === "won";
+    const lost = status.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da") || status === "lost";
+    const isVoid = status.includes("8026c19e") || status === "void";
+    statusCounts[won ? "won" : lost ? "lost" : isVoid ? "void" : "pending_or_other"]++;
+    if (!row.match_id) findings.missingMatchId++;
+    if (!String(row.home || "").trim() || !String(row.away || "").trim()) findings.missingTeams++;
+    if (!String(row.selection || "").trim()) findings.missingSelection++;
+    if (!validDate(row.match_date)) findings.invalidMatchDate++;
+    const hasScores = row.home_score !== null && row.home_score !== undefined && String(row.home_score).trim() !== "" &&
+      row.away_score !== null && row.away_score !== undefined && String(row.away_score).trim() !== "";
+    const hs = Number(row.home_score), as = Number(row.away_score);
+    if (hasScores && (!Number.isInteger(hs) || !Number.isInteger(as) || hs < 0 || as < 0)) findings.invalidScores++;
+    if ((won || lost) && !hasScores) findings.settledWithoutScores++;
+    if (!won && !lost && !isVoid && hasScores && (hs !== 0 || as !== 0)) findings.pendingWithNonzeroScores++;
+    if (row.is_stale) findings.staleRows++;
+    const scopeKey = [row.api_category, row.api_day, row.api_page, row.coupon_id, row.match_id].join("|");
+    if (scopeKeys.has(scopeKey)) findings.duplicateScopeKeys++;
+    scopeKeys.add(scopeKey);
+    if (won || lost) {
+      const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const fixtureKey = [normalize(row.league), row.match_date, normalize(row.home), normalize(row.away)].join("|");
+      if (!settledByFixture.has(fixtureKey)) settledByFixture.set(fixtureKey, []);
+      settledByFixture.get(fixtureKey).push({ category: row.api_category, match_id: row.match_id, selection: row.selection,
+        status: won ? "won" : "lost", score: hasScores ? hs + "-" + as : null });
+      if (hasScores && hs === 0 && as === 0) findings.zeroZeroSettledRows++;
+    }
+  }
+  const conflicts = [...settledByFixture.entries()].filter(([, records]) =>
+    new Set(records.map(record => record.score).filter(Boolean)).size > 1
+  );
+  findings.conflictingSettledFixtureScores = conflicts.length;
+  const report = {
+    generated_at: payload.generated_at, lagos_date: payload.lagos_date, source: payload.source,
+    row_count: rows.length, category_count: payload.categories?.length || 0,
+    scopes_failed: payload.scopes_failed || [], status_counts: statusCounts, findings,
+    conflicting_fixtures_sample: conflicts.slice(0, 12).map(([fixture, records]) => ({ fixture, records })),
+    interpretation: "Conflicting scores for the same league/date/home/away identity require authoritative reconciliation before historical accuracy or settlement claims are trusted. Zero-zero scores alone are not treated as errors."
+  };
+  await testInfo.attach("reference-feed-data-integrity.json", {
+    body: Buffer.from(JSON.stringify(report, null, 2)), contentType: "application/json"
+  });
+  console.log("REFERENCE_FEED_DATA_INTEGRITY " + JSON.stringify({ row_count: rows.length, status_counts: statusCounts, findings }));
+  expect(findings.missingMatchId + findings.missingTeams + findings.missingSelection + findings.invalidMatchDate +
+    findings.invalidScores + findings.settledWithoutScores + findings.pendingWithNonzeroScores +
+    findings.duplicateScopeKeys).toBe(0);
+});
