@@ -104,7 +104,7 @@ test("published Reference Feed records receive a historical-integrity audit", as
   const scopeKeys = new Set();
   const settledByFixture = new Map();
   const validDate = value => {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ""))) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
     const date = new Date(value + "T00:00:00Z");
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   };
@@ -129,7 +129,7 @@ test("published Reference Feed records receive a historical-integrity audit", as
     if (scopeKeys.has(scopeKey)) findings.duplicateScopeKeys++;
     scopeKeys.add(scopeKey);
     if (won || lost) {
-      const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const fixtureKey = [normalize(row.league), row.match_date, normalize(row.home), normalize(row.away)].join("|");
       if (!settledByFixture.has(fixtureKey)) settledByFixture.set(fixtureKey, []);
       settledByFixture.get(fixtureKey).push({ category: row.api_category, match_id: row.match_id, selection: row.selection,
