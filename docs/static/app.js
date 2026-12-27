@@ -413,6 +413,34 @@ function findEspnScore(row,scoreIndex){
  if(scores.size!==1)return null;
  const pair=[...scores][0].split("|").map(Number);return {home_score:pair[0],away_score:pair[1],source:"ESPN"}
 }
+function annotateReferenceScoreIntegrity(rows,contextRows=rows){
+ const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ const dateOf=row=>String(row.match_date||row.coupon_date||"").trim().slice(0,10);
+ const isSettled=row=>{
+  const status=String(row.status||"").toLowerCase();
+  return status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24")||status==="won"||
+   status.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da")||status==="lost";
+ };
+ const fixtureKey=row=>[String(row.league||"").trim().toLowerCase(),dateOf(row),normalize(row.home),normalize(row.away)].join("|");
+ const scoresByFixture=new Map();
+ for(const row of contextRows){
+  if(!isSettled(row))continue;
+  const hs=Number(row.home_score),as=Number(row.away_score);
+  if(!dateOf(row)||!Number.isInteger(hs)||!Number.isInteger(as)||hs<0||as<0)continue;
+  const key=fixtureKey(row);if(!scoresByFixture.has(key))scoresByFixture.set(key,new Set());
+  scoresByFixture.get(key).add(hs+"|"+as);
+ }
+ const conflicts=new Set([...scoresByFixture.entries()].filter(([,scores])=>scores.size>1).map(([key])=>key));
+ return rows.map(row=>{
+  if(!isSettled(row))return row;
+  const key=fixtureKey(row),hs=Number(row.home_score),as=Number(row.away_score);
+  if(conflicts.has(key))return {...row,score_integrity:"conflicting_cross_category_scores"};
+  if(/basketball|nba|wnba|euroleague|eurocup|fiba/i.test(String(row.league||""))&&hs===0&&as===0)
+   return {...row,score_integrity:"impossible_zero_zero_basketball"};
+  return row;
+ });
+}
+
 function settledImageOutcome(row){
  const status=String(row.status||"").toLowerCase();
  if(status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24")||status==="won")return "won";
@@ -433,6 +461,7 @@ function findCrossCategoryScore(row,scoreRows){
  const pair=[...scores][0].split("|").map(Number);return {home_score:pair[0],away_score:pair[1]};
 }
 async function enrichHistoricalResults(rows,allRows=rows){
+ rows=annotateReferenceScoreIntegrity(rows,allRows);
  const scoreRows=new Map();
  for(const row of allRows){
   if(!settledImageOutcome(row))continue;
@@ -522,7 +551,8 @@ function normalizeFeedRow(row){
  else if(sourceStatus.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da"))result="lost";
  else if(["won","lost","void"].includes(sourceStatus))result=sourceStatus;
  const labels={won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"AWAITING VERIFIED RESULT"};
- return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:labels[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
+ const scoreSuppressed=["conflicting_cross_category_scores","impossible_zero_zero_basketball"].includes(row.score_integrity);
+ return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:labels[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending&&!scoreSuppressed?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
 function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
 function sortFeedRows(rows,currentDay=false){
