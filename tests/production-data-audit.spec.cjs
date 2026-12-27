@@ -100,7 +100,7 @@ test("published Reference Feed records receive a historical-integrity audit", as
   const statusCounts = { pending_or_other: 0, won: 0, lost: 0, void: 0 };
   const findings = { missingMatchId: 0, missingTeams: 0, missingSelection: 0, invalidMatchDate: 0,
     invalidScores: 0, settledWithoutScores: 0, pendingWithNonzeroScores: 0, duplicateScopeKeys: 0,
-    staleRows: 0, conflictingSettledFixtureScores: 0, zeroZeroSettledRows: 0 };
+    staleRows: 0, conflictingSettledFixtureScores: 0, zeroZeroSettledRows: 0, impossibleBasketballZeroZeroRows: 0 };
   const scopeKeys = new Set();
   const settledByFixture = new Map();
   const validDate = value => {
@@ -134,7 +134,7 @@ test("published Reference Feed records receive a historical-integrity audit", as
       if (!settledByFixture.has(fixtureKey)) settledByFixture.set(fixtureKey, []);
       settledByFixture.get(fixtureKey).push({ category: row.api_category, match_id: row.match_id, selection: row.selection,
         status: won ? "won" : "lost", score: hasScores ? hs + "-" + as : null });
-      if (hasScores && hs === 0 && as === 0) findings.zeroZeroSettledRows++;
+      if (hasScores && hs === 0 && as === 0) {\n        findings.zeroZeroSettledRows++;\n        if (/basketball|nba|wnba|euroleague|eurocup/i.test(String(row.league || ""))) findings.impossibleBasketballZeroZeroRows++;\n      }
     }
   }
   const conflicts = [...settledByFixture.entries()].filter(([, records]) =>
