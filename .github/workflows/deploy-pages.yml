@@ -38,7 +38,7 @@ jobs:
           node --check docs/static/app.js
           node --input-type=module --check < docs/static/platform-shell.js
           node --input-type=module --check < docs/static/platform/core/route-boundary.js
-          node --test tests/frontend-render-regression.test.cjs tests/platform-architecture.test.cjs
+          node --test tests/frontend-render-regression.test.cjs tests/platform-architecture.test.cjs tests/backup-snapshot-merge.test.cjs
           test -s docs/index.html
           test -s docs/static/styles.css
           test -s docs/static/app.js
