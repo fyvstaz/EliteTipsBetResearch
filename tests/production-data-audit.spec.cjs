@@ -173,69 +173,49 @@ test("published Reference Feed records receive a historical-integrity audit", as
 });
 
 
-test("Our Engine archive and forecast versions are inspected with read-only REST requests", async ({ request }, testInfo) => {
+test("Our Engine historical archive is audited through its read-only audit_report action", async ({ request }, testInfo) => {
   test.skip(!productionAudit, "Runs after a production deployment or manual audit, not on pull requests.");
-  test.skip(testInfo.project.name === "mobile-chromium", "Database record inspection is viewport-independent; run once.");
+  test.skip(testInfo.project.name === "mobile-chromium", "Database audit is viewport-independent; run once.");
   const appSource = read("docs/static/app.js").toString("utf8");
   const projectUrl = appSource.match(/const SUPABASE_URL="([^"]+)"/)?.[1];
   const publicKey = appSource.match(/const SUPABASE_PUBLIC_KEY="([^"]+)"/)?.[1];
-  expect(projectUrl, "Supabase project URL must be present in the public app configuration").toBeTruthy();
-  expect(publicKey, "Supabase publishable key must be present in the public app configuration").toBeTruthy();
-  const headers = { apikey: publicKey, Authorization: "Bearer " + publicKey, Accept: "application/json" };
-  const [archiveResponse, versionsResponse] = await Promise.all([
-    request.get(projectUrl + "/rest/v1/engine_prediction_archive?select=*&order=match_date.desc&limit=1000", { headers }),
-    request.get(projectUrl + "/rest/v1/engine_prediction_versions?select=*&order=prediction_timestamp.desc&limit=1000", { headers })
-  ]);
-  const inspect = async response => {
-    if (!response.ok()) return { http_status: response.status(), readable: false, rows: null };
-    const data = await response.json();
-    return { http_status: response.status(), readable: Array.isArray(data), rows: Array.isArray(data) ? data : null };
-  };
-  const archive = await inspect(archiveResponse);
-  const versions = await inspect(versionsResponse);
-  const archiveRows = archive.rows || [];
-  const versionRows = versions.rows || [];
-  const statusCounts = {};
-  const archiveFindings = { missingId: 0, missingMatchId: 0, missingCategory: 0, invalidProbability: 0,
-    invalidMatchDate: 0, settledWithoutScores: 0, invalidScores: 0 };
-  for (const row of archiveRows) {
-    const status = String(row.status || "unknown").toUpperCase();
-    statusCounts[status] = (statusCounts[status] || 0) + 1;
-    if (!row.id) archiveFindings.missingId++;
-    if (!row.match_id) archiveFindings.missingMatchId++;
-    if (!row.category) archiveFindings.missingCategory++;
-    const p = Number(row.probability);
-    if (!Number.isFinite(p) || p < 0 || p > 1) archiveFindings.invalidProbability++;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.match_date || ""))) archiveFindings.invalidMatchDate++;
-    if (["WON", "LOST"].includes(status) &&
-      (row.home_score === null || row.home_score === undefined || row.away_score === null || row.away_score === undefined)) archiveFindings.settledWithoutScores++;
-    if (row.home_score !== null && row.home_score !== undefined &&
-      (!Number.isInteger(Number(row.home_score)) || Number(row.home_score) < 0)) archiveFindings.invalidScores++;
-    if (row.away_score !== null && row.away_score !== undefined &&
-      (!Number.isInteger(Number(row.away_score)) || Number(row.away_score) < 0)) archiveFindings.invalidScores++;
-  }
-  const versionFindings = { missingId: 0, missingArchiveLink: 0, invalidProbability: 0, invalidTimestamp: 0 };
-  for (const row of versionRows) {
-    if (!row.id) versionFindings.missingId++;
-    if (!row.archive_prediction_id) versionFindings.missingArchiveLink++;
-    const p = Number(row.probability);
-    if (!Number.isFinite(p) || p < 0 || p > 1) versionFindings.invalidProbability++;
-    if (!Number.isFinite(Date.parse(row.prediction_timestamp || ""))) versionFindings.invalidTimestamp++;
+  expect(projectUrl).toBeTruthy();
+  expect(publicKey).toBeTruthy();
+  const feed = JSON.parse(read("docs/data/elite-feed.json").toString("utf8"));
+  const categories = ["Low Risk Tips", "Football", "Football VIP", "Daily 10+ Odds", "Big Risk Big Money"];
+  const endpoint = projectUrl.replace(/\\/$/, "") + "/functions/v1/engine-prediction-archive";
+  const headers = { apikey: publicKey, Authorization: "Bearer " + publicKey,
+    Origin: "https://fyvstaz.github.io", "Content-Type": "application/json", Accept: "application/json" };
+  const results = [];
+  for (const category of categories) {
+    const response = await request.post(endpoint, {
+      headers, timeout: 25000,
+      data: { action: "audit_report", category, today: feed.lagos_date }
+    });
+    const body = await response.json().catch(() => ({}));
+    expect(response.status(), category + " historical archive audit must succeed").toBe(200);
+    expect(body.category).toBe(category);
+    expect(Number.isFinite(Number(body.settled_count))).toBe(true);
+    expect(Array.isArray(body.markets)).toBe(true);
+    results.push(body);
   }
   const report = {
-    method: "Direct Supabase REST GET only; no Edge Function archive list action was called because that action also invokes settlement writes.",
-    archive: { http_status: archive.http_status, readable: archive.readable, row_count: archiveRows.length, status_counts: statusCounts, findings: archiveFindings },
-    forecast_versions: { http_status: versions.http_status, readable: versions.readable, row_count: versionRows.length, findings: versionFindings },
-    interpretation: "A 401/403/404 means browser-role access is not available; a 5xx (including Cloudflare 522) means the REST gateway did not return a usable table response. Neither case means the tables are empty. The app Edge Function archive route is audited separately in its own request logs."
+    method: "Read-only engine-prediction-archive action=audit_report; no list/settlement action invoked.",
+    audit_date: feed.lagos_date,
+    category_count: results.length,
+    total_settled_records: results.reduce((sum, item) => sum + Number(item.settled_count || 0), 0),
+    total_odds_snapshots: results.reduce((sum, item) => sum + Number(item.odds_snapshot_count || 0), 0),
+    categories: results
   };
-  await testInfo.attach("our-engine-readonly-record-audit.json", {
+  await testInfo.attach("our-engine-historical-audit.json", {
     body: Buffer.from(JSON.stringify(report, null, 2)), contentType: "application/json"
   });
-  console.log("OUR_ENGINE_READONLY_RECORD_AUDIT " + JSON.stringify({
-    archive: { status: archive.http_status, rows: archiveRows.length, findings: archiveFindings },
-    versions: { status: versions.http_status, rows: versionRows.length, findings: versionFindings }
+  console.log("OUR_ENGINE_HISTORICAL_AUDIT " + JSON.stringify({
+    total_settled_records: report.total_settled_records,
+    total_odds_snapshots: report.total_odds_snapshots,
+    categories: results.map(item => ({ category: item.category, settled_count: item.settled_count,
+      markets: item.markets.map(m => ({ market: m.market, sample_size: m.sample_size, hit_rate: m.hit_rate,
+        brier_score: m.brier_score, log_loss: m.log_loss, evidence_status: m.evidence_status,
+        gating_reasons: m.gating_reasons })) }))
   }));
-  const reportableStatus = status => status === 200 || status === 401 || status === 403 || status === 404 || (status >= 500 && status < 600);
-  expect(reportableStatus(archive.http_status), "Unexpected archive REST status").toBe(true);
-  expect(reportableStatus(versions.http_status), "Unexpected versions REST status").toBe(true);
 });
