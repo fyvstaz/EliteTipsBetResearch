@@ -14,6 +14,7 @@ on:
       - main
     paths:
       - "docs/**"
+      - "!docs/data/elite-feed.json"
       - "tests/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
