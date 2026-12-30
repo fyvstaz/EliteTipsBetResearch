@@ -545,7 +545,8 @@ test("stale Supabase feed yields to a newer independent backup snapshot", () => 
   assert.equal(shouldUseFreshBackup(dbStale, backupFresh, "2026-12-30T18:56:00Z", now), true);
   const dbCurrent = [{ last_seen_at: "2026-12-30T18:55:00Z", is_stale: false }];
   assert.equal(shouldUseFreshBackup(dbCurrent, backupFresh, "2026-12-30T18:56:00Z", now), false);
-  assert.equal(shouldUseFreshBackup(dbStale, [], "2026-12-30T18:56:00Z", now), false);\n  assert.equal(shouldUseFreshBackup(dbStale, backupFresh, "2026-12-30T18:56:00Z", now, true), false);
+  assert.equal(shouldUseFreshBackup(dbStale, [], "2026-12-30T18:56:00Z", now), false);
+  assert.equal(shouldUseFreshBackup(dbStale, backupFresh, "2026-12-30T18:56:00Z", now, true), false);
   assert.equal(shouldUseFreshBackup([], backupFresh, "2026-12-30T18:56:00Z", now), true);
   const staleRows = [
     { last_seen_at: "2026-12-30T18:55:00Z", is_stale: true },
