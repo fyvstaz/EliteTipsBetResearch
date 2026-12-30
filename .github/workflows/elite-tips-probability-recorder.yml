@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           categories=(
             "Low Risk Tips" "Football" "Football VIP" "Daily 10+ Odds"
-            "Correct Score VIP" "Big Risk Big Money" "Basketball Tips" "Tennis Tips"
+            "Big Risk Big Money" "Basketball Tips" "Tennis Tips"
             "Combo Tips" "Over-Under" "Popular Bets" "Single Game"
             "Elite VIP" "Special VIP" "Fixed VIP" "HT-FT VIP"
             "Daily 50+Odds VIP" "All Sports VIP"

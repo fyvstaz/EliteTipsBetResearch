@@ -127,3 +127,11 @@ test("every public category maps to an accepted backend feed category", () => {
   assert.deepEqual(feedCategories.filter(category => !allowed.includes(category)), []);
   assert.doesNotMatch(registry, /label:\s*"Correct Score VIP"/);
 });
+
+
+test("retired Correct Score VIP is excluded from active feed and backup category registries", () => {
+  const feed = read("supabase/functions/elite-tips-feed-refresh/index.ts").toString("utf8");
+  const backup = read("scripts/refresh-elite-backup.mjs").toString("utf8");
+  expect(feed).not.toContain('"Correct Score VIP"');
+  expect(backup).not.toContain('"Correct Score VIP"');
+});

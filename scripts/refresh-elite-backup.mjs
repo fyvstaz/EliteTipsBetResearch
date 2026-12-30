@@ -9,7 +9,7 @@ const API_URL = "https://bettingtips-api.azurewebsites.net/Mobile/WithPage";
 const APP_ID = "16A4C3A1-9EBC-4D31-8555-9B16C106CA27";
 const AES_KEY = "1BBE0E5E-4DAE-4B83-BF9A-C4029077B0BE";
 const CATEGORIES = [
-  "Low Risk Tips","Football","Football VIP","Daily 10+ Odds","Correct Score VIP",
+  "Low Risk Tips","Football","Football VIP","Daily 10+ Odds",
   "Big Risk Big Money","Basketball Tips","Tennis Tips","Combo Tips","Over-Under",
   "Popular Bets","Single Game","Elite VIP","Special VIP","Fixed VIP","HT-FT VIP",
   "Daily 50+Odds VIP","All Sports VIP"
