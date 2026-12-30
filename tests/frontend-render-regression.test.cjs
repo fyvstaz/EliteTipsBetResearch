@@ -399,7 +399,7 @@ test("bookmaker price timestamps are server-authoritative, not browser-supplied"
 test("Reference Feed history and previous-day queries are category-scoped and stably paginated", () => {
   assert.match(source, /order:"match_date\.asc,id\.asc"/);
   assert.match(source, /let dailyRows=\[\],allFeedRows=\[\],categoryRows=\[\]/);
-  assert.match(source, /fetchRows\(\{api_category:"eq."\+feedCategory\}\)/);
+  assert.match(source, /fetchRows\(\{api_category:"eq."\+feedCategory\},loadSignal\)/);
   assert.match(source, /const scoped=day\?\[\.\.\.dailyScoped,\.\.\.fallbackScoped\]:categoryRows\.filter/);
   assert.match(source, /enrichHistoricalResults\(uniqueRows,allFeedRows\)/);
   assert.match(source, /state\.resultsOnly\?matchDate===previousCalendarDate\(today\):\(matchDate!==""&&matchDate<today\)/);
@@ -480,13 +480,13 @@ test("stalled Supabase reads time out and enter the independent GitHub backup pa
   assert.match(source, /async function fetchWithTimeout\(url,options=\{\},timeoutMs=10000\)/);
   assert.match(source, /const controller=new AbortController\(\)/);
   assert.match(source, /setTimeout\(\(\)=>controller\.abort\(\),timeoutMs\)/);
-  assert.match(source, /fetchWithTimeout\(url,\{headers:apiHeaders\(\)\},10000\)/);
-  const start = source.indexOf("async function fetchRows(filters){");
+  assert.match(source, /fetchWithTimeout\(url,\{headers:apiHeaders\(\),signal\},10000\)/);
+  const start = source.indexOf("async function fetchRows(filters,signal){");
   const end = source.indexOf("const MAX_HISTORY_TEAMS_PER_REQUEST", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const fetchRowsSource = source.slice(start, end);
-  assert.match(fetchRowsSource, /catch\(error\)\{\s*return await fetchBackupRows\(filters,error\)/);
+  assert.match(fetchRowsSource, /if\(signal\?\.aborted\)throw signal\.reason/);\n  assert.match(fetchRowsSource, /fetchBackupRows\(filters,error,signal\)/);
 });
 
 
