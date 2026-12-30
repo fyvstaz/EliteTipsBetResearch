@@ -7,10 +7,10 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("platform shell loads the versioned app and platform modules", () => {
   const html = read("docs/index.html");
-  assert.match(html, /static\/platform-shell\.js\?v=20261230-08/);
-  assert.match(html, /static\/app\.js\?v=20261230-08/);
-  assert.match(html, /static\/categories\.js\?v=20261230-08/);
-  assert.match(html, /static\/styles\.css\?v=20261230-08/);
+  assert.match(html, /static\/platform-shell\.js\?v=20261230-09/);
+  assert.match(html, /static\/app\.js\?v=20261230-09/);
+  assert.match(html, /static\/categories\.js\?v=20261230-09/);
+  assert.match(html, /static\/styles\.css\?v=20261230-09/);
 });
 
 test("platform architecture retains separate core and domain adapters", () => {
@@ -132,6 +132,6 @@ test("every public category maps to an accepted backend feed category", () => {
 test("retired Correct Score VIP is excluded from active feed and backup category registries", () => {
   const feed = read("supabase/functions/elite-tips-feed-refresh/index.ts").toString("utf8");
   const backup = read("scripts/refresh-elite-backup.mjs").toString("utf8");
-  expect(feed).not.toContain('"Correct Score VIP"');
-  expect(backup).not.toContain('"Correct Score VIP"');
+  assert.doesNotMatch(feed, /"Correct Score VIP"/);
+  assert.doesNotMatch(backup, /"Correct Score VIP"/);
 });
