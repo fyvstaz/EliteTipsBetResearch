@@ -283,7 +283,7 @@ function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row
  const now=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
  return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now;
 }
-let backupSnapshotPromise=null,backupSnapshotMeta=null,backupSnapshotActive=false,activeLoadController=null;
+let backupSnapshotPromise=null,backupSnapshotMeta=null,backupSnapshotActive=false,activeLoadController=null,backupSnapshotGeneration=0;
 function shouldUseFreshBackup(dbRows,backupRows,generatedAt,now=Date.now()){
  if(!Array.isArray(backupRows)||!backupRows.length)return false;
  const latestSeen=(dbRows||[]).reduce((latest,row)=>{const value=Date.parse(String(row.last_seen_at||row.retrieved_at||""));return Number.isFinite(value)?Math.max(latest,value):latest;},-Infinity);
@@ -296,24 +296,25 @@ function shouldUseFreshBackup(dbRows,backupRows,generatedAt,now=Date.now()){
  return needsBackup&&Number.isFinite(backupAt)&&backupAt>latestSeen&&freshBackupCount>=freshDbCount;
 }
 async function fetchBackupRows(filters,originalError,signal){
+ const generation=backupSnapshotGeneration;
  try{
   if(signal?.aborted)throw signal.reason||new DOMException("Aborted","AbortError");
   if(!backupSnapshotPromise)backupSnapshotPromise=fetch("data/elite-feed.json?backup=1",{cache:"no-store",signal}).then(async response=>{
    if(!response.ok)throw new Error("GitHub Pages backup snapshot unavailable ("+response.status+")");
    const payload=await response.json();
    if(payload.schema!=="xkp-elite-feed-backup-v1"||!Array.isArray(payload.predictions))throw new Error("Backup snapshot schema is invalid");
-   backupSnapshotMeta={generated_at:payload.generated_at||null,row_count:payload.predictions.length,lagos_date:payload.lagos_date||null};
-   return payload.predictions;
-  }).catch(error=>{backupSnapshotPromise=null;throw error});
-  const all=await backupSnapshotPromise;
-  if(signal?.aborted)throw signal.reason||new DOMException("Aborted","AbortError");
-  return all.filter(row=>Object.entries(filters).every(([key,expression])=>{
+   return payload;
+  }).catch(error=>{if(generation===backupSnapshotGeneration)backupSnapshotPromise=null;throw error});
+  const payload=await backupSnapshotPromise;
+  if(signal?.aborted||generation!==backupSnapshotGeneration)throw signal?.reason||new DOMException("Superseded feed load","AbortError");
+  backupSnapshotMeta={generated_at:payload.generated_at||null,row_count:payload.predictions.length,lagos_date:payload.lagos_date||null};
+  return payload.predictions.filter(row=>Object.entries(filters).every(([key,expression])=>{
    const match=String(expression).match(/^eq\.(.*)$/);
    if(!match)return true;
    return String(row[key])===match[1];
   }));
  }catch(fallbackError){
-  if(signal?.aborted)throw signal.reason||fallbackError;
+  if(signal?.aborted||generation!==backupSnapshotGeneration)throw signal?.reason||fallbackError;
   throw new Error(String(originalError?.message||originalError)+"; independent GitHub backup also unavailable: "+String(fallbackError.message||fallbackError));
  }
 }
@@ -726,7 +727,7 @@ async function loadPredictions(autoRefresh=false){
   if(activeLoadController)activeLoadController.abort();
   const loadController=new AbortController();activeLoadController=loadController;const loadSignal=loadController.signal;
   const version=++state.loadVersion,displayCategory=state.category,day=state.day,source=state.source,today=lagosToday();
- backupSnapshotActive=false;backupSnapshotPromise=null;backupSnapshotMeta=null;
+ backupSnapshotActive=false;backupSnapshotGeneration++;backupSnapshotPromise=null;backupSnapshotMeta=null;
  const category=source==="engine"&&state.modelProfile!=="standard"?({ "elite-low-risk":"Low Risk Tips","balanced-value":"Balanced Value","higher-odds":"Higher Odds"}[state.modelProfile]||displayCategory):displayCategory;
  const selectedCategory=categoryConfig(displayCategory);if(!selectedCategory)throw new Error("Unknown prediction category: "+displayCategory);const feedCategory=selectedCategory.feedCategory;
  state.loading=true;state.rows=[];state.notice="Loading "+(source==="engine"?"independent engine":"Elite "+category)+" predictions…";

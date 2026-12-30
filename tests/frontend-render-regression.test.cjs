@@ -553,3 +553,12 @@ test("stale Supabase feed yields to a newer independent backup snapshot", () => 
   ];
   assert.equal(shouldUseFreshBackup(staleRows, backupFresh, "2026-12-30T18:56:00Z", now), true);
 });
+
+
+test("obsolete backup snapshot requests cannot overwrite the active load metadata", () => {
+  assert.match(source, /backupSnapshotGeneration=0/);
+  assert.match(source, /const generation=backupSnapshotGeneration/);
+  assert.match(source, /generation===backupSnapshotGeneration\)backupSnapshotPromise=null/);
+  assert.match(source, /generation!==backupSnapshotGeneration/);
+  assert.match(source, /backupSnapshotGeneration\+\+;backupSnapshotPromise=null;backupSnapshotMeta=null/);
+});
