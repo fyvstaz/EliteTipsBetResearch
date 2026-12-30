@@ -328,7 +328,7 @@ Deno.serve(async(req:Request)=>{
     const integrity=await quarantineUnreliableSettlements();
     const probabilityRecorder=await runProbabilityRecorder();
     if(!result.completed)return reply(req,{error:"Feed refresh incomplete; existing selections were still checked by the probability recorder.",result,all_feed_fallback:allFeedFallback,integrity,probability_recorder:probabilityRecorder},502);
-    return reply(req,{message:"Elite feed refresh completed",result:{...result,all_feed_fallback:allFeedFallback,integrity,probabilityRecorder}});
+    return reply(req,{message:"Elite feed refresh completed",result:{...result,all_feed_fallback:allFeedFallback,integrity,probability_recorder:probabilityRecorder}});
   }catch(error){
     console.error("Supabase feed refresh failed",error);
     return reply(req,{error:error instanceof Error?error.message:"Refresh failed"},502);
