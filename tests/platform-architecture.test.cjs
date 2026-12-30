@@ -7,10 +7,10 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("platform shell loads the versioned app and platform modules", () => {
   const html = read("docs/index.html");
-  assert.match(html, /static\/platform-shell\.js\?v=20261226-08/);
-  assert.match(html, /static\/app\.js\?v=20261226-08/);
-  assert.match(html, /static\/categories\.js\?v=20261226-08/);
-  assert.match(html, /static\/styles\.css\?v=20261226-08/);
+  assert.match(html, /static\/platform-shell\.js\?v=20261230-01/);
+  assert.match(html, /static\/app\.js\?v=20261230-01/);
+  assert.match(html, /static\/categories\.js\?v=20261230-01/);
+  assert.match(html, /static\/styles\.css\?v=20261230-01/);
 });
 
 test("platform architecture retains separate core and domain adapters", () => {
@@ -93,4 +93,15 @@ test("overview status labels describe a current snapshot rather than claiming li
   assert.match(shell, /REFERENCE FEED · CURRENT SNAPSHOT/);
   assert.match(shell, /WORKSPACE READY/);
   assert.doesNotMatch(shell, /LIVE SNAPSHOT|PLATFORM ONLINE|Live figures from/);
+});
+
+
+test("published visual theme remains baby-blue and uses light browser controls", () => {
+  const html = read("docs/index.html");
+  const css = read("docs/static/styles.css");
+  assert.match(html, /theme-color" content="#b9ddf3"/);
+  assert.match(css, /FINAL PRODUCTION THEME — baby blue \/ sky blue/);
+  assert.match(css, /color-scheme:light!important/);
+  assert.match(css, /linear-gradient\(135deg,#9acced 0%,#b4dcf4 48%,#d7efff 100%\)/);
+  assert.match(css, /\.sidebar\{[\s\S]*?background:linear-gradient\(180deg,#a6d7f5/);
 });

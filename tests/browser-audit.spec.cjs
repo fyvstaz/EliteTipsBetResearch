@@ -82,3 +82,22 @@ test("mobile layout keeps core navigation and controls within the viewport", asy
   });
   expect(metrics.horizontalOverflow, JSON.stringify(metrics)).toBe(false);
 });
+
+
+test("published page applies the baby-blue light theme at desktop and mobile widths", async ({ page }) => {
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+  const desktop = await page.evaluate(() => ({
+    scheme: getComputedStyle(document.documentElement).colorScheme,
+    background: getComputedStyle(document.body).backgroundImage,
+    sidebar: getComputedStyle(document.querySelector(".sidebar")).backgroundImage,
+    themeColor: document.querySelector('meta[name="theme-color"]')?.content
+  }));
+  expect(desktop.scheme).toBe("light");
+  expect(desktop.background).toContain("linear-gradient");
+  expect(desktop.sidebar).toContain("linear-gradient");
+  expect(desktop.themeColor).toBe("#b9ddf3");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileSidebar = await page.locator(".sidebar").evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(mobileSidebar).toContain("linear-gradient");
+  expect(mobileSidebar).not.toContain("16, 38, 58");
+});

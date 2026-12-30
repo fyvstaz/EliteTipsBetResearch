@@ -489,7 +489,7 @@ async function ensureMissingVersions() {
       // This repair reconstructs only the probability summary from the mutable archive.
       // It does not recreate original feature inputs or prove the original capture time.
       // Calibration must exclude these rows until complete original evidence exists.
-      timestamp_quality:"recovered_from_archive",version_origin:"partial_input_recovery"
+      timestamp_quality:"legacy_estimated",version_origin:"legacy_archive_backfill"
     };
     const {error:insertError}=await db.from("engine_prediction_versions").insert(version);
     if(insertError&&insertError.code!=="23505")throw insertError;
