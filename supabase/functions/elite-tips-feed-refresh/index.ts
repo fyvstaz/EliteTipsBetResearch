@@ -183,58 +183,6 @@ async function collect(category:string,day:boolean,maxPages:number) {
   return {category,day,pages,records,completed:true,stale_marked:stale.data?.length??0};
 }
 
-async function quarantineUnreliableSettlements() {
-  const all:any[]=[];
-  for(let offset=0;offset<10000;offset+=1000){
-    const page=await db.from("elite_tips_predictions")
-      .select("id,league,match_date,home,away,home_score,away_score,status")
-      .range(offset,offset+999);
-    if(page.error)throw new Error("Result integrity scan failed: "+page.error.message);
-    all.push(...(page.data||[]));
-    if((page.data||[]).length<1000)break;
-  }
-  const settled=all.filter(row=>{
-    const status=String(row.status||"").toLowerCase();
-    return status.includes("e3190eb4-3e86-4e9f-aac4-1c5825076a24")||
-      status.includes("4db424f1-8999-4ef7-b67c-1ab77e1477da")||status==="won"||status==="lost";
-  });
-  const quarantine=new Set<string>();
-  let basketballZeroZero=0;
-  const fixtures=new Map<string,any[]>();
-  for(const row of settled){
-    const hs=Number(row.home_score),as=Number(row.away_score);
-    const basketball=/basketball|nba|wnba|euroleague|eurocup/i.test(String(row.league||""));
-    if(basketball&&hs===0&&as===0){quarantine.add(String(row.id));basketballZeroZero++;}
-    const date=normalizeDate(row.match_date);
-    const key=[norm(row.league),date,norm(row.home),norm(row.away)].join("|");
-    if(date&&norm(row.league)&&norm(row.home)&&norm(row.away)){
-      if(!fixtures.has(key))fixtures.set(key,[]);
-      fixtures.get(key)!.push(row);
-    }
-  }
-  let conflictingFixtures=0;
-  for(const rows of fixtures.values()){
-    const scores=new Set(rows.map(row=>String(row.home_score??"")+"-"+String(row.away_score??"")));
-    if(scores.size>1){
-      conflictingFixtures++;
-      rows.forEach(row=>quarantine.add(String(row.id)));
-    }
-  }
-  const ids=[...quarantine].filter(Boolean);
-  let updated=0;
-  for(let i=0;i<ids.length;i+=100){
-    const batch=ids.slice(i,i+100);
-    const result=await db.from("elite_tips_predictions")
-      .update({status:"pending - result verification required"})
-      .in("id",batch).select("id");
-    if(result.error)throw new Error("Could not quarantine unreliable results: "+result.error.message);
-    updated+=result.data?.length||0;
-  }
-  return {ok:true,scanned:all.length,settled_scanned:settled.length,
-    conflicting_fixtures:conflictingFixtures,basketball_zero_zero:basketballZeroZero,
-    quarantined_rows:updated,policy:"Source status and score retained in original_json/raw-response history; public settlement status withheld pending verification."};
-}
-
 async function runProbabilityRecorder() {
   try {
     const response=await fetch(SUPABASE_URL+"/functions/v1/elite-tips-probability-recorder",{
@@ -280,10 +228,9 @@ Deno.serve(async(req:Request)=>{
         try{allFeedFallback=await collect(category,false,20);}
         catch(error){allFeedFallback={completed:false,error:error instanceof Error?error.message:"All-feed fallback refresh failed"};}
       }
-      const integrity=await quarantineUnreliableSettlements();
       const probabilityRecorder=await runProbabilityRecorder();
-      if(!result.completed)return reply(req,{error:"Category refresh incomplete; probability recorder still checked existing selections.",result,all_feed_fallback:allFeedFallback,integrity,probability_recorder:probabilityRecorder},502);
-      return reply(req,{message:"Elite category refresh completed",result:{...result,all_feed_fallback:allFeedFallback,integrity,probability_recorder:probabilityRecorder}});
+      if(!result.completed)return reply(req,{error:"Category refresh incomplete; probability recorder still checked existing selections.",result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder},502);
+      return reply(req,{message:"Elite category refresh completed",result:{...result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder}});
     }
     if(body?.action==="refresh_all"){
       const throttle=await db.rpc("try_elite_tips_refresh_global");
@@ -295,9 +242,8 @@ Deno.serve(async(req:Request)=>{
         catch(error){categories.push({category:item,day:false,completed:false,error:error instanceof Error?error.message:"Category refresh failed"});}
       }
       const completed=categories.filter(x=>x.completed===true).length;
-      const integrity=await quarantineUnreliableSettlements();
       const probabilityRecorder=await runProbabilityRecorder();
-      return reply(req,{message:"All-category Elite feed sync finished",result:{total_categories:CATEGORIES.length,completed_categories:completed,failed_categories:CATEGORIES.length-completed,categories,integrity,probability_recorder:probabilityRecorder}});
+      return reply(req,{message:"All-category Elite feed sync finished",result:{total_categories:CATEGORIES.length,completed_categories:completed,failed_categories:CATEGORIES.length-completed,categories,probability_recorder:probabilityRecorder}});
     }
     // The scheduled database invocation has no browser Origin header. Rotate through all
     // 18 categories and refresh the daily feed plus its all-feed fallback each minute.
@@ -325,10 +271,9 @@ Deno.serve(async(req:Request)=>{
         allFeedFallback={completed:false,error:error instanceof Error?error.message:"All-feed fallback refresh failed"};
       }
     }
-    const integrity=await quarantineUnreliableSettlements();
     const probabilityRecorder=await runProbabilityRecorder();
-    if(!result.completed)return reply(req,{error:"Feed refresh incomplete; existing selections were still checked by the probability recorder.",result,all_feed_fallback:allFeedFallback,integrity,probability_recorder:probabilityRecorder},502);
-    return reply(req,{message:"Elite feed refresh completed",result:{...result,all_feed_fallback:allFeedFallback,integrity,probability_recorder:probabilityRecorder}});
+    if(!result.completed)return reply(req,{error:"Feed refresh incomplete; existing selections were still checked by the probability recorder.",result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder},502);
+    return reply(req,{message:"Elite feed refresh completed",result:{...result,all_feed_fallback:allFeedFallback,probability_recorder:probabilityRecorder}});
   }catch(error){
     console.error("Supabase feed refresh failed",error);
     return reply(req,{error:error instanceof Error?error.message:"Refresh failed"},502);

@@ -52,8 +52,7 @@ for (let index = 0; index < categories.length; index++) {
   const result = data.result || {};
   const fallback = result.all_feed_fallback || {};
   const recorder = result.probability_recorder || {};
-  const integrity = result.integrity || {};
-  const ok = Boolean(response?.ok && result.completed === true && fallback.completed === true && recorder.ok === true && integrity.ok === true);
+  const ok = Boolean(response?.ok && result.completed === true && fallback.completed === true && recorder.ok === true);
   totalCaptured += Number(recorder.probabilities_captured || 0);
   totalRepaired += Number(recorder.versions_repaired || 0);
   totalSkipped += Number(recorder.already_recorded_or_skipped || 0);
@@ -75,7 +74,6 @@ for (let index = 0; index < categories.length; index++) {
     retryable_waiting: Number(recorder.retryable_waiting || 0),
     ineligible_records_written: Number(recorder.ineligible_records_written || 0),
     settlement: recorder.settlement || null,
-    integrity,
     error: data.error || recorder.error || null
   };
   console.log(JSON.stringify(report));
