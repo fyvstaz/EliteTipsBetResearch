@@ -486,7 +486,8 @@ test("stalled Supabase reads time out and enter the independent GitHub backup pa
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const fetchRowsSource = source.slice(start, end);
-  assert.match(fetchRowsSource, /if\(signal\?\.aborted\)throw signal\.reason/);\n  assert.match(fetchRowsSource, /fetchBackupRows\(filters,error,signal\)/);
+  assert.match(fetchRowsSource, /if\(signal\?\.aborted\)throw signal\.reason/);
+  assert.match(fetchRowsSource, /fetchBackupRows\(filters,error,signal\)/);
 });
 
 
