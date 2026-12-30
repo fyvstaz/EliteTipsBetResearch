@@ -578,7 +578,7 @@ test("Low Risk model label and accumulator caution do not overstate historical v
 });
 
 
-test("unverified historical scores are hidden and explicitly labelled without changing the recorded outcome", () => {
+test("unverified historical scores are hidden and their outcomes are withheld pending verification", () => {
   const annotateSource = source.match(/function annotateReferenceScoreIntegrity\(rows,contextRows=rows\)\{[\s\S]*?\n\}/);
   const normalizeSource = source.match(/function normalizeFeedRow\(row\)\{[\s\S]*?\n\}/);
   const integritySource = source.match(/function scoreIntegrityMarkup\(row\)\{[\s\S]*?\n\}/);
@@ -599,13 +599,15 @@ test("unverified historical scores are hidden and explicitly labelled without ch
   const conflictA = { ...football, league: "EuroLeague", home: "Real Madrid", away: "Barcelona", home_score: 89, away_score: 77 };
   const conflictB = { ...conflictA, api_category: "Other Category", home_score: 88, away_score: 77 };
   const conflictRow = normalize(annotate([conflictA], [conflictA, conflictB])[0]);
-  assert.equal(conflictRow.result_status, "won");
+  assert.equal(conflictRow.result_status, "unresolved");
+  assert.equal(conflictRow.result_label, "AWAITING VERIFIED RESULT");
   assert.equal(conflictRow.score, null);
   assert.match(outcome(conflictRow), /SCORE CONFLICT · HIDDEN/);
 
   const basketball = { ...football, league: "NBA", home: "Team A", away: "Team B", home_score: 0, away_score: 0 };
   const basketballRow = normalize(annotate([basketball], [basketball])[0]);
-  assert.equal(basketballRow.result_status, "won");
+  assert.equal(basketballRow.result_status, "unresolved");
+  assert.equal(basketballRow.result_label, "AWAITING VERIFIED RESULT");
   assert.equal(basketballRow.score, null);
   assert.match(outcome(basketballRow), /SCORE UNVERIFIED/);
 });
