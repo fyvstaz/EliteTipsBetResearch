@@ -159,6 +159,8 @@ let previous = { predictions: [], scopes: [] };
 try { previous = JSON.parse(await fs.readFile(OUTPUT, "utf8")); } catch {}
 const records = new Map();
 for (const row of (previous.predictions || [])) {
+  // Retired categories are pruned instead of being carried forward forever.
+  if (!CATEGORIES.includes(row.api_category)) continue;
   records.set([row.api_category, String(row.api_day), row.api_page, row.coupon_id, row.match_id].join("|"), row);
 }
 const successful = [], failures = [];
