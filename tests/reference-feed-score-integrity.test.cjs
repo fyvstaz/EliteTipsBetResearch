@@ -58,7 +58,7 @@ test("pending records are not marked as settled-score conflicts", () => {
   assert.equal(annotate([pending])[0].score_integrity, undefined);
 });
 
-test("normalization hides an untrusted score but preserves the upstream win/loss outcome", () => {
+test("normalization hides untrusted scores and withholds the win/loss outcome", () => {
   const normalize = loadFunction("normalizeFeedRow", {
     pendingStatus: () => false,
     normalizeDate: value => value,
@@ -67,11 +67,13 @@ test("normalization hides an untrusted score but preserves the upstream win/loss
   });
   const conflicted = normalize(fixture({ score_integrity: "conflicting_cross_category_scores" }));
   assert.equal(conflicted.score, null);
-  assert.equal(conflicted.result_status, "won");
+  assert.equal(conflicted.result_status, "unresolved");
+  assert.equal(conflicted.result_label, "AWAITING VERIFIED RESULT");
   const basketball = normalize(fixture({ league: "Euroleague", home_score: "0", away_score: "0",
     score_integrity: "impossible_zero_zero_basketball" }));
   assert.equal(basketball.score, null);
-  assert.equal(basketball.result_status, "won");
+  assert.equal(basketball.result_status, "unresolved");
+  assert.equal(basketball.result_label, "AWAITING VERIFIED RESULT");
   const validFootball = normalize(fixture({ home_score: "0", away_score: "0" }));
   assert.equal(validFootball.score, "0 - 0");
 });
