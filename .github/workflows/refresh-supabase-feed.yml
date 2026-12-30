@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "17 */4 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/refresh-supabase-feed.mjs"
+      - "supabase/functions/elite-tips-feed-refresh/**"
+      - ".github/workflows/refresh-supabase-feed.yml"
 
 permissions:
   contents: read
