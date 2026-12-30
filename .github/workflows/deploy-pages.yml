@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "docs/**"
-      - "!docs/data/elite-feed.json"
       - "tests/**"
       - ".github/workflows/deploy-pages.yml"
   push:
@@ -14,13 +13,9 @@ on:
       - main
     paths:
       - "docs/**"
-      - "!docs/data/elite-feed.json"
       - "tests/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Refresh independent Elite feed backup"]
-    types: [completed]
 
 concurrency:
   group: pages-production
@@ -58,7 +53,7 @@ jobs:
           path: docs
 
   deploy:
-    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
