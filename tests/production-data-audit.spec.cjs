@@ -244,3 +244,10 @@ test("feed refresh quarantines contradictory settled scores and impossible baske
   expect(source).toContain("pending - result verification required");
   expect(source).toContain("original_json");
 });
+
+
+test("unverified reference scores cannot be counted as wins or losses in history", () => {
+  const source = read("docs/static/app.js").toString("utf8");
+  expect(source).toContain('if(scoreSuppressed)result="unresolved"');
+  expect(source).toContain('"conflicting_cross_category_scores","impossible_zero_zero_basketball"');
+});

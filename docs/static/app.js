@@ -587,6 +587,7 @@ function normalizeFeedRow(row){
  else if(["won","lost","void"].includes(sourceStatus))result=sourceStatus;
  const labels={won:"WON",lost:"LOST",void:"VOID",pending:"PENDING",unresolved:"AWAITING VERIFIED RESULT"};
  const scoreSuppressed=["conflicting_cross_category_scores","impossible_zero_zero_basketball"].includes(row.score_integrity);
+ if(scoreSuppressed)result="unresolved";
  return {...row,display_date:row.display_date||row.match_date||row.coupon_date,result_status:result,result_label:labels[result]||"RESULT UNAVAILABLE",score:hasScore&&!pending&&!scoreSuppressed?String(row.home_score)+" - "+String(row.away_score):null,is_stale:!!row.is_stale}
 }
 function normalizeTeam(value){return String(value||"").replace(/&amp;/gi,"&").normalize("NFD").replace(/[\u0300-\u036f]/g,"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase()}
