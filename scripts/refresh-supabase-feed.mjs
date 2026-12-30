@@ -20,7 +20,10 @@ if (!Array.isArray(categories) || categories.length !== 17) {
 const endpoint = url + "/functions/v1/elite-tips-feed-refresh";
 const failures = [];
 let totalCaptured = 0;
+let totalRepaired = 0;
+let totalSkipped = 0;
 let totalIneligible = 0;
+let totalRetryable = 0;
 
 for (let index = 0; index < categories.length; index++) {
   const category = categories[index];
@@ -51,7 +54,10 @@ for (let index = 0; index < categories.length; index++) {
   const recorder = result.probability_recorder || {};
   const ok = Boolean(response?.ok && result.completed === true && fallback.completed === true && recorder.ok === true);
   totalCaptured += Number(recorder.probabilities_captured || 0);
+  totalRepaired += Number(recorder.versions_repaired || 0);
+  totalSkipped += Number(recorder.already_recorded_or_skipped || 0);
   totalIneligible += Number(recorder.ineligible_records_written || 0);
+  totalRetryable += Number(recorder.retryable_waiting || 0);
   const report = {
     label: category.label,
     feed_category: category.feedCategory,
@@ -59,8 +65,15 @@ for (let index = 0; index < categories.length; index++) {
     daily_complete: result.completed === true,
     all_feed_complete: fallback.completed === true,
     recorder_ok: recorder.ok === true,
+    source_rows: Number(recorder.source_rows || 0),
+    upcoming_distinct_selections: Number(recorder.upcoming_distinct_selections || 0),
+    fixtures_considered: Number(recorder.fixtures_considered || 0),
+    versions_repaired: Number(recorder.versions_repaired || 0),
     probabilities_captured: Number(recorder.probabilities_captured || 0),
+    already_recorded_or_skipped: Number(recorder.already_recorded_or_skipped || 0),
+    retryable_waiting: Number(recorder.retryable_waiting || 0),
     ineligible_records_written: Number(recorder.ineligible_records_written || 0),
+    settlement: recorder.settlement || null,
     error: data.error || recorder.error || null
   };
   console.log(JSON.stringify(report));
@@ -72,6 +85,9 @@ console.log(JSON.stringify({
   categories_attempted: categories.length,
   categories_failed: failures.length,
   probabilities_captured: totalCaptured,
+  versions_repaired: totalRepaired,
+  already_recorded_or_skipped: totalSkipped,
+  retryable_waiting: totalRetryable,
   ineligible_records_written: totalIneligible,
   failures
 }, null, 2));
