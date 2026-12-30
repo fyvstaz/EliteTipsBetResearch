@@ -103,6 +103,7 @@ test("published page applies the baby-blue light theme at desktop and mobile wid
 });
 
 
+// Validate the live previous-day result filter without tying the audit to a deployment commit hash.
 test("Previous Day Results contains only settled Low Risk Tips from the previous Lagos calendar day", async ({ page }) => {
   await page.locator('.platform-nav-item[data-route="predictions"]').click();
   await page.locator('#categoryNav .nav-item[data-category="Low Risk Tips"]').click();
