@@ -1160,3 +1160,5 @@ body{color:#17364e!important;background:linear-gradient(135deg,#9acced 0%,#b4dcf
 .slip-toggle,.slip-panel{background:#f7fcff!important;color:#17364e!important;border-color:#a9cce3!important}
 .slip-add-btn,.slip-remove-btn,.slip-clear-btn{color:#17364e!important}
 @media(max-width:700px){.sidebar{background:linear-gradient(90deg,#a6d7f5,#c1e5fb)!important}.platform-primary-nav{background:transparent!important}}
+
+.score-integrity-chip{display:inline-flex;align-items:center;margin:4px 0 0 6px;padding:3px 7px;border:1px solid #9bc5e2;border-radius:999px;background:#e8f5ff;color:#244d6a;font-size:9px;font-weight:800;letter-spacing:.35px;line-height:1.35}

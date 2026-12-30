@@ -576,3 +576,36 @@ test("Low Risk model label and accumulator caution do not overstate historical v
   assert.match(source, /"elite-low-risk":"Elite Low Risk Model — Double Chance"/);
   assert.doesNotMatch(source, /30\/32 settled sample|0 wins from 23 settled coupons|Validated Low Risk/);
 });
+
+
+test("unverified historical scores are hidden and explicitly labelled without changing the recorded outcome", () => {
+  const annotateSource = source.match(/function annotateReferenceScoreIntegrity\(rows,contextRows=rows\)\{[\s\S]*?\n\}/);
+  const normalizeSource = source.match(/function normalizeFeedRow\(row\)\{[\s\S]*?\n\}/);
+  const integritySource = source.match(/function scoreIntegrityMarkup\(row\)\{[\s\S]*?\n\}/);
+  const outcomeSource = source.match(/function outcomeMarkup\(row\)\{[^\n]*\}/);
+  assert.ok(annotateSource && normalizeSource && integritySource && outcomeSource);
+  const annotate = new Function(annotateSource[0] + "; return annotateReferenceScoreIntegrity;")();
+  const normalize = new Function("pendingStatus", "normalizeDate", "lagosToday", "settlement",
+    normalizeSource[0] + "; return normalizeFeedRow;")(
+      () => false, value => String(value || "").slice(0, 10), () => "2026-12-30", () => "won"
+    );
+  const outcome = new Function("escapeHtml", integritySource[0] + "\n" + outcomeSource[0] + "; return outcomeMarkup;")(value => String(value));
+  const won = "https://bettingtips-api.azurewebsites.net/Media/MatchStatus/e3190eb4-3e86-4e9f-aac4-1c5825076a24.png";
+  const football = { status: won, match_date: "2026-12-29", league: "Premier League", home: "A", away: "B", home_score: 0, away_score: 0 };
+  const footballRow = normalize(annotate([football], [football])[0]);
+  assert.equal(footballRow.score, "0 - 0");
+  assert.match(outcome(footballRow), /FINAL · 0 - 0/);
+
+  const conflictA = { ...football, league: "EuroLeague", home: "Real Madrid", away: "Barcelona", home_score: 89, away_score: 77 };
+  const conflictB = { ...conflictA, api_category: "Other Category", home_score: 88, away_score: 77 };
+  const conflictRow = normalize(annotate([conflictA], [conflictA, conflictB])[0]);
+  assert.equal(conflictRow.result_status, "won");
+  assert.equal(conflictRow.score, null);
+  assert.match(outcome(conflictRow), /SCORE CONFLICT · HIDDEN/);
+
+  const basketball = { ...football, league: "NBA", home: "Team A", away: "Team B", home_score: 0, away_score: 0 };
+  const basketballRow = normalize(annotate([basketball], [basketball])[0]);
+  assert.equal(basketballRow.result_status, "won");
+  assert.equal(basketballRow.score, null);
+  assert.match(outcome(basketballRow), /SCORE UNVERIFIED/);
+});
