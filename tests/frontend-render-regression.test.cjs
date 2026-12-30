@@ -536,7 +536,7 @@ test("switching sources aborts obsolete Reference Feed reads before they can use
 });
 
 test("stale Supabase feed yields to a newer independent backup snapshot", () => {
-  const match = source.match(/function shouldUseFreshBackup\(dbRows,backupRows,generatedAt,now=Date\.now\(\)\)\{[\s\S]*?\n\}/);
+  const match = source.match(/function shouldUseFreshBackup\(dbRows,backupRows,generatedAt,now=Date\.now\(\),scopeFailed=false\)\{[\s\S]*?\n\}/);
   assert.ok(match, "freshness decision helper must exist");
   const shouldUseFreshBackup = new Function(match[0] + "; return shouldUseFreshBackup;")();
   const now = Date.parse("2026-12-30T19:00:00Z");
@@ -545,7 +545,7 @@ test("stale Supabase feed yields to a newer independent backup snapshot", () => 
   assert.equal(shouldUseFreshBackup(dbStale, backupFresh, "2026-12-30T18:56:00Z", now), true);
   const dbCurrent = [{ last_seen_at: "2026-12-30T18:55:00Z", is_stale: false }];
   assert.equal(shouldUseFreshBackup(dbCurrent, backupFresh, "2026-12-30T18:56:00Z", now), false);
-  assert.equal(shouldUseFreshBackup(dbStale, [], "2026-12-30T18:56:00Z", now), false);
+  assert.equal(shouldUseFreshBackup(dbStale, [], "2026-12-30T18:56:00Z", now), false);\n  assert.equal(shouldUseFreshBackup(dbStale, backupFresh, "2026-12-30T18:56:00Z", now, true), false);
   assert.equal(shouldUseFreshBackup([], backupFresh, "2026-12-30T18:56:00Z", now), true);
   const staleRows = [
     { last_seen_at: "2026-12-30T18:55:00Z", is_stale: true },
@@ -562,4 +562,16 @@ test("obsolete backup snapshot requests cannot overwrite the active load metadat
   assert.match(source, /generation===backupSnapshotGeneration\)backupSnapshotPromise=null/);
   assert.match(source, /generation!==backupSnapshotGeneration/);
   assert.match(source, /backupSnapshotGeneration\+\+;backupSnapshotPromise=null;backupSnapshotMeta=null/);
+});
+
+
+test("backup snapshots with a failed category/day scope are not treated as fresh", () => {
+  assert.match(source, /scopes_failed:Array\.isArray\(payload\.scopes_failed\)\?payload\.scopes_failed:\[\]/);
+  assert.match(source, /scopeFailed=!categoryFilter\?failedScopes\.length>0/);
+  assert.match(source, /shouldUseFreshBackup\(rows,backupRows,backupSnapshotMeta\?\.generated_at,Date\.now\(\),scopeFailed\)/);
+});
+
+test("Low Risk model label and accumulator caution do not overstate historical validation", () => {
+  assert.match(source, /"elite-low-risk":"Elite Low Risk Model — Double Chance"/);
+  assert.doesNotMatch(source, /30\/32 settled sample|0 wins from 23 settled coupons|Validated Low Risk/);
 });

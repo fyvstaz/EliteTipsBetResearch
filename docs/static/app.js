@@ -218,7 +218,7 @@ function renderDetail(row,index){const modelPrice=hasModelPrice(row),odds=predic
   <div class="canonical-pick-line">${escapeHtml(canonicalPredictionLine(row))}</div><div class="detail-grid"><div><span class="selection-label">PREDICTION / MARKET</span><strong class="market-value">${escapeHtml(row.selection||"Selection unavailable")}</strong>${renderProbabilityScore(row)}</div><div><span class="selection-label">${oddsLabel}</span><strong>${escapeHtml(oddsText)}</strong></div><div><span class="selection-label">RESULT</span><div class="outcome-row detail-outcome">${outcomeMarkup(row)}</div></div><div><span class="selection-label">${row.model?(row.league==="NBA"||row.league==="WNBA"?"EXPECTED POINTS":row.league==="ATP Tour"||row.league==="WTA Tour"?"PLAYER FORM":"EXPECTED GOALS (xG)"):"FINAL SCORE"}</span><strong>${row.model?(row.league==="ATP Tour"||row.league==="WTA Tour"?"H "+row.home_sample+" / A "+row.away_sample+" recent matches":escapeHtml(row.expected_home_goals+" – "+row.expected_away_goals)+(row.league==="NBA"||row.league==="WNBA"?" points":" goals")):escapeHtml(row.score||"Not available")}</strong></div></div>
   ${renderLeagueMarketPriority(row)}<div class="detail-footer"><span>${row.model?'ESPN history · samples H '+escapeHtml(row.home_sample)+' / A '+escapeHtml(row.away_sample):row.coupon_name?'Accumulator leg':"Coupon information unavailable"}${row.result_source?' · Result source: '+escapeHtml(row.result_source):""}</span>${row.is_stale?'<span class="stale-chip">STALE · NOT IN LATEST FEED</span>':row.model?'<span class="current-chip">MODEL OUTPUT · EXPERIMENTAL</span>':'<span class="current-chip">IN LATEST FEED</span>'}</div>
  ${row.vip_qualification?'<div class="coupon-line vip-qualification">VIP STANDARD · '+escapeHtml(row.vip_qualification)+'</div>':""}${row.price_requirement?'<div class="coupon-line">PRICE GATE · '+escapeHtml(row.price_requirement)+'</div>':""}${renderPriceCapture(row)} ${slipButton(row)} </article>`}
-function activeProfileLabel(){return ({standard:"Standard Engine","elite-low-risk":"Validated Low Risk — Double Chance (30/32 settled sample)","balanced-value":"Balanced Value","higher-odds":"Higher Odds · Quote Required"})[state.modelProfile]||"Standard Engine"}
+function activeProfileLabel(){return ({standard:"Standard Engine","elite-low-risk":"Elite Low Risk Model — Double Chance","balanced-value":"Balanced Value","higher-odds":"Higher Odds · Quote Required"})[state.modelProfile]||"Standard Engine"}
 function updateModelProfileUI(){const wrap=$("modelProfileWrap");if(wrap)wrap.hidden=state.source!=="engine";document.body.classList.toggle("engine-source",state.source==="engine");const select=$("modelProfileSelect");if(select)select.value=state.modelProfile}
 function render(){
  document.body.classList.toggle("list-density",state.view==="list");
@@ -284,8 +284,8 @@ function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row
  return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now;
 }
 let backupSnapshotPromise=null,backupSnapshotMeta=null,backupSnapshotActive=false,activeLoadController=null,backupSnapshotGeneration=0;
-function shouldUseFreshBackup(dbRows,backupRows,generatedAt,now=Date.now()){
- if(!Array.isArray(backupRows)||!backupRows.length)return false;
+function shouldUseFreshBackup(dbRows,backupRows,generatedAt,now=Date.now(),scopeFailed=false){
+ if(scopeFailed||!Array.isArray(backupRows)||!backupRows.length)return false;
  const latestSeen=(dbRows||[]).reduce((latest,row)=>{const value=Date.parse(String(row.last_seen_at||row.retrieved_at||""));return Number.isFinite(value)?Math.max(latest,value):latest;},-Infinity);
  const backupAt=Date.parse(String(generatedAt||""));
  const staleCount=(dbRows||[]).filter(row=>row.is_stale===true).length;
@@ -307,7 +307,7 @@ async function fetchBackupRows(filters,originalError,signal){
   }).catch(error=>{if(generation===backupSnapshotGeneration)backupSnapshotPromise=null;throw error});
   const payload=await backupSnapshotPromise;
   if(signal?.aborted||generation!==backupSnapshotGeneration)throw signal?.reason||new DOMException("Superseded feed load","AbortError");
-  backupSnapshotMeta={generated_at:payload.generated_at||null,row_count:payload.predictions.length,lagos_date:payload.lagos_date||null};
+  backupSnapshotMeta={generated_at:payload.generated_at||null,row_count:payload.predictions.length,lagos_date:payload.lagos_date||null,scopes_failed:Array.isArray(payload.scopes_failed)?payload.scopes_failed:[]};
   return payload.predictions.filter(row=>Object.entries(filters).every(([key,expression])=>{
    const match=String(expression).match(/^eq\.(.*)$/);
    if(!match)return true;
@@ -347,7 +347,10 @@ async function fetchRows(filters,signal){
   if(shouldCheckBackup){
    try{
     const backupRows=await fetchBackupRows(filters,new Error("Supabase reference feed is stale"),signal);
-    if(shouldUseFreshBackup(rows,backupRows,backupSnapshotMeta?.generated_at)){backupSnapshotActive=true;return backupRows;}
+    const categoryFilter=String(filters.api_category||"").replace(/^eq\./,""),dayFilter=filters.api_day===undefined?null:String(filters.api_day).replace(/^eq\./,"");
+    const failedScopes=backupSnapshotMeta?.scopes_failed||[];
+    const scopeFailed=!categoryFilter?failedScopes.length>0:failedScopes.some(item=>{const scope=String(item.scope||"");return scope.startsWith(categoryFilter+"|")&&(dayFilter===null||scope===categoryFilter+"|"+dayFilter)});
+    if(shouldUseFreshBackup(rows,backupRows,backupSnapshotMeta?.generated_at,Date.now(),scopeFailed)){backupSnapshotActive=true;return backupRows;}
    }catch(backupError){if(signal?.aborted)throw signal.reason||backupError;}
   }
   return rows;
@@ -834,7 +837,7 @@ async function loadPredictions(autoRefresh=false){
     if(accumulator.chosen.length){
      for(const entry of accumulator.chosen){const row=asPrediction(entry.item,entry.pick);row.coupon_name="DAILY 10+ · QUALITY-GATED 7–10 LEG ACCUMULATOR";row.coupon_total_odds=accumulator.totalOdds;row.coupon_probability=accumulator.combinedProbability;row.coupon_legs=accumulator.chosen.length;row.warning="Each leg passed a 70% model-probability floor and league diversification. Combined probability is a naive product assuming independent legs; it is not calibrated. The displayed combined probability is a model estimate, not a bookmaker quote. Shadow mode only.";predictions.push(row)}
      categoryReason="Quality-gated accumulator: "+accumulator.chosen.length+" distinct-league legs, each at least 70% model probability and the internal price-selection filter. The internal combined-price threshold was met. Naive independent-leg probability "+(accumulator.combinedProbability*100).toFixed(2)+"%; not independently calibrated. Actual bookmaker odds are not available.";
-    }else categoryReason="Daily 10+ withheld rather than padded with weak legs. "+accumulator.reason+" Required: 7–10 distinct-league legs, each at least 70% model probability, the internal price-selection filter and a combined internal price threshold. The historical coupon replay was 0 wins from 23 settled coupons, so this stricter rule remains shadow-only pending a new chronological test.";
+    }else categoryReason="Daily 10+ withheld rather than padded with weak legs. "+accumulator.reason+" Required: 7–10 distinct-league legs, each at least 70% model probability, the internal price-selection filter and a combined internal price threshold. Historical validation has not met the required evidence gates, so this stricter rule remains shadow-only pending a new chronological test.";
 }else if(category==="Low Risk Tips"){
     for(const item of evaluated){const pick=item.qualified.filter(p=>p.market==="Double Chance").sort((a,b)=>b.confidence_percent-a.confidence_percent)[0];if(pick)predictions.push(asPrediction(item,pick))}
     if(!predictions.length)categoryReason="No Double Chance selections currently meet the six-match and 60% gates.";
