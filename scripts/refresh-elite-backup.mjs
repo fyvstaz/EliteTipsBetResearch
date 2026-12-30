@@ -3,6 +3,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { mergeSnapshotRecord } from "./backup-snapshot-merge.mjs";
 
+// The public client prefers this snapshot only when its individual category/day scope succeeded and is newer than Supabase.
+
 const API_URL = "https://bettingtips-api.azurewebsites.net/Mobile/WithPage";
 const APP_ID = "16A4C3A1-9EBC-4D31-8555-9B16C106CA27";
 const AES_KEY = "1BBE0E5E-4DAE-4B83-BF9A-C4029077B0BE";
