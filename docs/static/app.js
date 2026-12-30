@@ -283,7 +283,7 @@ function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row
  const now=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
  return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now;
 }
-let backupSnapshotPromise=null,backupSnapshotMeta=null,backupSnapshotActive=false;
+let backupSnapshotPromise=null,backupSnapshotMeta=null,backupSnapshotActive=false,activeLoadController=null;
 async function fetchBackupRows(filters,originalError){
  try{
   if(!backupSnapshotPromise)backupSnapshotPromise=fetch("data/elite-feed.json?backup=1",{cache:"no-store"}).then(async response=>{
@@ -709,16 +709,16 @@ async function loadPredictions(autoRefresh=false){
    let dailyRows=[],allFeedRows=[],categoryRows=[];
    if(day){
     [dailyRows,allFeedRows]=await Promise.all([
-     fetchRows({api_category:"eq."+feedCategory,api_day:"eq.true"}),
-     fetchRows({api_category:"eq."+feedCategory,api_day:"eq.false"})
+     fetchRows({api_category:"eq."+feedCategory,api_day:"eq.true"},loadSignal),
+     fetchRows({api_category:"eq."+feedCategory,api_day:"eq.false"},loadSignal)
     ]);
    }else{
     // Keep the full feed for cross-category verified-score matching, but load
     // the selected category independently so history pagination cannot be
     // crowded out by other categories or unstable same-date ordering.
     [allFeedRows,categoryRows]=await Promise.all([
-     fetchRows({}),
-     fetchRows({api_category:"eq."+feedCategory})
+     fetchRows({},loadSignal),
+     fetchRows({api_category:"eq."+feedCategory},loadSignal)
     ]);
    }
    const today=lagosToday();

@@ -515,3 +515,12 @@ test("initial page and accumulator copy do not claim live odds or equate model e
   assert.match(shell, /WORKSPACE READY/);
   assert.doesNotMatch(shell, /LIVE SNAPSHOT|PLATFORM ONLINE/);
 });
+
+
+test("switching sources aborts obsolete Reference Feed reads before they can use the backup", () => {
+  assert.match(source, /activeLoadController=null/);
+  assert.match(source, /if\(activeLoadController\)activeLoadController\.abort\(\)/);
+  assert.match(source, /fetchRows\(\{api_category:"eq."\+feedCategory,api_day:"eq.true"\},loadSignal\)/);
+  assert.match(source, /if\(signal\?\.aborted\)throw signal\.reason/);
+  assert.match(source, /fetch\("data\/elite-feed\.json\?backup=1",\{cache:"no-store",signal\}\)/);
+});
