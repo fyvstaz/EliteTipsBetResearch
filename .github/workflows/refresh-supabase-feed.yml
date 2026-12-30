@@ -1,0 +1,27 @@
+name: One-time Supabase feed and probability recorder sync
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/refresh-supabase-feed.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-reference-feed-sync
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Refresh all 17 public categories and run the probability recorder
+        run: node scripts/refresh-supabase-feed.mjs

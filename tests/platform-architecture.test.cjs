@@ -114,3 +114,16 @@ test("public product identity is Prediction Research Platform, not the source fe
   assert.match(html, /<span class="brand-mark">PR<\/span>/);
   assert.doesNotMatch(html, /ELITE TIPS|EliteTips/);
 });
+
+
+test("every public category maps to an accepted backend feed category", () => {
+  const registry = read("docs/static/categories.js");
+  const refresh = read("supabase/functions/elite-tips-feed-refresh/index.ts");
+  const feedCategories = [...registry.matchAll(/feedCategory:\s*"([^"]+)"/g)].map(match => match[1]);
+  const allowedBlock = refresh.match(/const CATEGORIES = \[([\s\S]*?)\];/);
+  assert.ok(allowedBlock, "feed refresh must declare its accepted category list");
+  const allowed = [...allowedBlock[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(feedCategories).size, feedCategories.length, "feed categories must be unique");
+  assert.deepEqual(feedCategories.filter(category => !allowed.includes(category)), []);
+  assert.doesNotMatch(registry, /label:\s*"Correct Score VIP"/);
+});
