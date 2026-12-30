@@ -3,10 +3,6 @@ name: Scheduled Supabase feed and probability recorder backup sync
 on:
   schedule:
     - cron: "17 */4 * * *"
-  push:
-    branches: [main]
-    paths:
-      - "scripts/refresh-supabase-feed.mjs"
   workflow_dispatch:
 
 permissions:
