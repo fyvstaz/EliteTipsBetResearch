@@ -48,6 +48,25 @@ test("Our Engine and Reference Feed use disjoint data request paths", async ({ p
     "Reference Feed must not invoke Our Engine fixture generation").toBe(false);
 });
 
+
+test("Reference Feed remains readable from the independent GitHub snapshot when Supabase REST is unavailable", async ({ page }) => {
+  const backupRequests = [];
+  await page.route("**/rest/v1/elite_tips_public_predictions**", route =>
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ code: "PGRST000", message: "simulated Data API outage" }) })
+  );
+  page.on("request", request => {
+    if (request.url().includes("data/elite-feed.json?backup=1")) backupRequests.push(request.url());
+  });
+  await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".platform-primary-nav")).toBeVisible({ timeout: 20000 });
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+  await expect(page.locator("#feedStatus")).toHaveText("Backup mode", { timeout: 20000 });
+  await expect(page.locator("#feedHint")).toBeHidden();
+  expect(backupRequests.length).toBeGreaterThan(0);
+  await expect(page.locator("#predictionList")).not.toContainText("Could not load predictions");
+  await expect(page.locator("body")).toContainText("BACKUP MODE");
+});
+
 test("downloaded production HTML and static assets match the checked-in build", async ({ request }, testInfo) => {
   test.skip(!productionAudit, "Runs after a production deployment or manual audit, not on pull requests.");
   const cacheBust = "audit=" + Date.now();
