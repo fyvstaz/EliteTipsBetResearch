@@ -5,7 +5,8 @@ import { setTimeout as delay } from "node:timers/promises";
 const app = await readFile("docs/static/app.js", "utf8");
 const url = app.match(/const SUPABASE_URL="([^"]+)"/)?.[1];
 const key = app.match(/const SUPABASE_PUBLIC_KEY="([^"]+)"/)?.[1];
-if (!url || !key || !key.startsWith("sb_publishable_")) {
+const jwt = app.match(/const SUPABASE_ANON_JWT="([^"]+)"/)?.[1];
+if (!url || !key || !key.startsWith("sb_publishable_") || !jwt || !jwt.startsWith("eyJ")) {
   throw new Error("Could not read the public Supabase endpoint/key from the checked-in frontend.");
 }
 
@@ -31,7 +32,7 @@ for (let index = 0; index < categories.length; index++) {
       method: "POST",
       headers: {
         apikey: key,
-        authorization: "Bearer " + key,
+        authorization: "Bearer " + jwt,
         origin: "https://fyvstaz.github.io",
         "content-type": "application/json"
       },
