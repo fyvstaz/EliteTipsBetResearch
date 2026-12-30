@@ -284,9 +284,21 @@ function isFutureFixture(row,today=lagosToday(),dateOverride=fixtureFeedDate(row
  return String(kickoff[1]).padStart(2,"0")+":"+kickoff[2]>now;
 }
 let backupSnapshotPromise=null,backupSnapshotMeta=null,backupSnapshotActive=false,activeLoadController=null;
-async function fetchBackupRows(filters,originalError){
+function shouldUseFreshBackup(dbRows,backupRows,generatedAt,now=Date.now()){
+ if(!Array.isArray(backupRows)||!backupRows.length)return false;
+ const latestSeen=(dbRows||[]).reduce((latest,row)=>{const value=Date.parse(String(row.last_seen_at||row.retrieved_at||""));return Number.isFinite(value)?Math.max(latest,value):latest;},-Infinity);
+ const backupAt=Date.parse(String(generatedAt||""));
+ const staleCount=(dbRows||[]).filter(row=>row.is_stale===true).length;
+ const freshDbCount=(dbRows||[]).filter(row=>row.is_stale!==true).length;
+ const freshBackupCount=backupRows.filter(row=>row.is_stale!==true).length;
+ const staleRatio=dbRows?.length?staleCount/dbRows.length:1;
+ const needsBackup=!dbRows?.length||freshDbCount===0||staleRatio>=0.5||!Number.isFinite(latestSeen)||now-latestSeen>45*60*1000;
+ return needsBackup&&Number.isFinite(backupAt)&&backupAt>latestSeen&&freshBackupCount>=freshDbCount;
+}
+async function fetchBackupRows(filters,originalError,signal){
  try{
-  if(!backupSnapshotPromise)backupSnapshotPromise=fetch("data/elite-feed.json?backup=1",{cache:"no-store"}).then(async response=>{
+  if(signal?.aborted)throw signal.reason||new DOMException("Aborted","AbortError");
+  if(!backupSnapshotPromise)backupSnapshotPromise=fetch("data/elite-feed.json?backup=1",{cache:"no-store",signal}).then(async response=>{
    if(!response.ok)throw new Error("GitHub Pages backup snapshot unavailable ("+response.status+")");
    const payload=await response.json();
    if(payload.schema!=="xkp-elite-feed-backup-v1"||!Array.isArray(payload.predictions))throw new Error("Backup snapshot schema is invalid");
@@ -294,41 +306,55 @@ async function fetchBackupRows(filters,originalError){
    return payload.predictions;
   }).catch(error=>{backupSnapshotPromise=null;throw error});
   const all=await backupSnapshotPromise;
-  backupSnapshotActive=true;
+  if(signal?.aborted)throw signal.reason||new DOMException("Aborted","AbortError");
   return all.filter(row=>Object.entries(filters).every(([key,expression])=>{
    const match=String(expression).match(/^eq\.(.*)$/);
    if(!match)return true;
-   const expected=match[1];
-   return String(row[key])===expected;
+   return String(row[key])===match[1];
   }));
  }catch(fallbackError){
+  if(signal?.aborted)throw signal.reason||fallbackError;
   throw new Error(String(originalError?.message||originalError)+"; independent GitHub backup also unavailable: "+String(fallbackError.message||fallbackError));
  }
 }
-// Bound Supabase reads so a stalled API cannot leave the public feed loading forever.
 async function fetchWithTimeout(url,options={},timeoutMs=10000){
- const controller=new AbortController();
+ const controller=new AbortController(),parentSignal=options.signal;
+ const abort=()=>controller.abort(parentSignal?.reason);
+ if(parentSignal){if(parentSignal.aborted)abort();else parentSignal.addEventListener("abort",abort,{once:true});}
  const timeout=setTimeout(()=>controller.abort(),timeoutMs);
  try{return await fetch(url,{...options,signal:controller.signal});}
- finally{clearTimeout(timeout);}
+ finally{clearTimeout(timeout);parentSignal?.removeEventListener("abort",abort);}
 }
-async function fetchRows(filters){
+async function fetchRows(filters,signal){
  let rows=[],offset=0;
  try{
   for(let page=0;page<20;page++){
+   if(signal?.aborted)throw signal.reason||new DOMException("Aborted","AbortError");
    const params=new URLSearchParams({select:PUBLIC_COLUMNS,limit:"1000",offset:String(offset),order:"match_date.asc,id.asc"});
    Object.entries(filters).forEach(([k,v])=>params.set(k,v));
    const url=SUPABASE_URL+"/rest/v1/elite_tips_public_predictions?"+params.toString();
-   const response=await fetchWithTimeout(url,{headers:apiHeaders()},10000);
+   const response=await fetchWithTimeout(url,{headers:apiHeaders(),signal},10000);
    if(response.status===416&&rows.length)break;
    if(!response.ok)throw new Error("Supabase data read failed ("+response.status+")");
    const batch=await response.json();rows.push(...batch);
    if(batch.length<1000)break;
    offset+=batch.length;
   }
+  const latestSeen=rows.reduce((latest,row)=>{const value=Date.parse(String(row.last_seen_at||row.retrieved_at||""));return Number.isFinite(value)?Math.max(latest,value):latest;},-Infinity);
+  const staleCount=rows.filter(row=>row.is_stale===true).length;
+  const shouldCheckBackup=!rows.length||!Number.isFinite(latestSeen)||Date.now()-latestSeen>45*60*1000||(rows.length>0&&staleCount/rows.length>=0.5);
+  if(shouldCheckBackup){
+   try{
+    const backupRows=await fetchBackupRows(filters,new Error("Supabase reference feed is stale"),signal);
+    if(shouldUseFreshBackup(rows,backupRows,backupSnapshotMeta?.generated_at)){backupSnapshotActive=true;return backupRows;}
+   }catch(backupError){if(signal?.aborted)throw signal.reason||backupError;}
+  }
   return rows;
  }catch(error){
-  return await fetchBackupRows(filters,error);
+  if(signal?.aborted)throw signal.reason||error;
+  const backupRows=await fetchBackupRows(filters,error,signal);
+  backupSnapshotActive=true;
+  return backupRows;
  }
 }
 const MAX_HISTORY_TEAMS_PER_REQUEST=30;
@@ -697,7 +723,9 @@ function buildAccumulator(entries,options={}){
  return {chosen,totalOdds:Math.round(totalOdds*1000)/1000,combinedProbability,reason:""};
 }
 async function loadPredictions(autoRefresh=false){
- const version=++state.loadVersion,displayCategory=state.category,day=state.day,source=state.source,today=lagosToday();
+  if(activeLoadController)activeLoadController.abort();
+  const loadController=new AbortController();activeLoadController=loadController;const loadSignal=loadController.signal;
+  const version=++state.loadVersion,displayCategory=state.category,day=state.day,source=state.source,today=lagosToday();
  backupSnapshotActive=false;backupSnapshotPromise=null;backupSnapshotMeta=null;
  const category=source==="engine"&&state.modelProfile!=="standard"?({ "elite-low-risk":"Low Risk Tips","balanced-value":"Balanced Value","higher-odds":"Higher Odds"}[state.modelProfile]||displayCategory):displayCategory;
  const selectedCategory=categoryConfig(displayCategory);if(!selectedCategory)throw new Error("Unknown prediction category: "+displayCategory);const feedCategory=selectedCategory.feedCategory;
@@ -735,7 +763,7 @@ async function loadPredictions(autoRefresh=false){
    }).map(row=>({...row,display_date:fixtureFeedDate(row,today)}));
    const sortedSelected=sortFeedRows(selected,day);
    const uniqueRows=dedupeFeedRows(sortedSelected);const resultRows=day?uniqueRows:await enrichHistoricalResults(uniqueRows,allFeedRows);let predictions=resultRows.map(row=>normalizeFeedRow({...row,display_date:row.display_date||fixtureFeedDate(row,today)}));try{const probabilityRows=await fetchEliteProbabilityScores(feedCategory),scoreMap=new Map(probabilityRows.map(row=>[probabilityMatchKey(row),row]));predictions=predictions.map(row=>{const score=scoreMap.get(probabilityMatchKey(row));return score?{...row,probability:Number(score.probability),confidence_percent:Number(score.confidence_percent),model_fair_odds:Number(score.fair_odds),probability_model:score.model,probability_timestamp:score.prediction_timestamp,timestamp_quality:score.timestamp_quality}:row;});}catch(probabilityError){state.notice=feedCategory+" probability lookup: "+probabilityError.message;}if(state.resultsOnly)predictions=predictions.filter(row=>["won","lost","void"].includes(row.result_status)&&normalizeDate(row.display_date||row.match_date||row.coupon_date)===previousCalendarDate(today));
-   const latestSync=scoped.reduce((m,r)=>String(r.retrieved_at||"")>m?String(r.retrieved_at||""):m,"")||"timestamp unavailable";
+   const latestSync=scoped.reduce((m,r)=>String(r.last_seen_at||r.retrieved_at||"")>m?String(r.last_seen_at||r.retrieved_at||""):m,"")||"timestamp unavailable";
    const latestAvailableDate=scoped.map(r=>normalizeDate(r.match_date||r.coupon_date)).filter(Boolean).sort().pop()||"not available";
    const fallbackCount=predictions.filter(row=>row.api_day===false).length;
    const notice=!predictions.length&&day
@@ -839,13 +867,15 @@ async function loadPredictions(autoRefresh=false){
   }
   if(source==="elite"&&backupSnapshotActive){data.updated_at=backupSnapshotMeta?.generated_at||data.updated_at;data.notice=(data.notice?data.notice+" ":"")+"BACKUP MODE · Loaded from GitHub Pages snapshot independent of Supabase. Snapshot generated "+(backupSnapshotMeta?.generated_at||"at an unknown time")+"; it may be delayed. No new results are invented.";}
   if(source==="engine"&&day)data.notice+=" Our Engine displays model probability only; internal price estimates are not displayed as bookmaker quotes. ROI and CLV remain unavailable until timestamped actual bookmaker entry and closing prices are captured.";
-  if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
-  state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
+  if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source||loadSignal.aborted)return;
+   if(activeLoadController===loadController)activeLoadController=null;
+   state.rows=data.predictions||[];state.notice=data.notice||"";state.loading=false;$("updatedAt").textContent=data.updated_at?new Date(data.updated_at).toLocaleString():"Not yet synced";
   $("feedStatus").textContent=backupSnapshotActive?"Backup mode":state.rows.length?(state.source==="engine"?"Model ready":"Data loaded"):(state.source==="engine"?"No qualifying picks":(day&&(String(data.notice||"").includes("cached entries")||String(data.notice||"").includes("no verified upcoming selections"))?"No upcoming picks":"No data"));$("feedHint").hidden=true;render();
   if(!state.rows.length&&autoRefresh&&state.day&&state.source==="elite"&&!backupSnapshotActive){await refreshFeed(false)}
  }catch(error){
-  if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source)return;
-  state.loading=false;state.rows=[];state.notice=error.message;$("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
+  if(version!==state.loadVersion||displayCategory!==state.category||day!==state.day||source!==state.source||loadSignal.aborted)return;
+   if(activeLoadController===loadController)activeLoadController=null;
+   state.loading=false;state.rows=[];state.notice=error.message;$("feedStatus").textContent="Offline";$("feedHint").textContent=error.message;$("predictionList").innerHTML='<div class="empty-state"><h3>Could not load predictions</h3><p>'+escapeHtml(error.message)+'</p></div>'
  }
 }
 function refreshButtonText(){return state.source==="engine"?"Refresh engine":"Refresh feed"}

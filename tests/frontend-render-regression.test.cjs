@@ -524,3 +524,32 @@ test("switching sources aborts obsolete Reference Feed reads before they can use
   assert.match(source, /if\(signal\?\.aborted\)throw signal\.reason/);
   assert.match(source, /fetch\("data\/elite-feed\.json\?backup=1",\{cache:"no-store",signal\}\)/);
 });
+
+
+test("switching sources aborts obsolete Reference Feed reads before they can use the backup", () => {
+  assert.match(source, /if\(activeLoadController\)activeLoadController\.abort\(\)/);
+  assert.match(source, /const loadController=new AbortController\(\);activeLoadController=loadController;const loadSignal=loadController\.signal/);
+  assert.match(source, /fetchRows\(\{api_category:"eq."\+feedCategory,api_day:"eq.true"\},loadSignal\)/);
+  assert.match(source, /if\(signal\?\.aborted\)throw signal\.reason/);
+  assert.match(source, /fetch\("data\/elite-feed\.json\?backup=1",\{cache:"no-store",signal\}\)/);
+});
+
+test("stale Supabase feed yields to a newer independent backup snapshot", () => {
+  const match = source.match(/function shouldUseFreshBackup\(dbRows,backupRows,generatedAt,now=Date\.now\(\)\)\{[\s\S]*?\n\}/);
+  assert.ok(match, "freshness decision helper must exist");
+  const shouldUseFreshBackup = new Function(match[0] + "; return shouldUseFreshBackup;")();
+  const now = Date.parse("2026-12-30T19:00:00Z");
+  const dbStale = [{ last_seen_at: "2026-12-30T14:00:00Z", is_stale: false }];
+  const backupFresh = [{ last_seen_at: "2026-12-30T18:55:00Z", is_stale: false }];
+  assert.equal(shouldUseFreshBackup(dbStale, backupFresh, "2026-12-30T18:56:00Z", now), true);
+  const dbCurrent = [{ last_seen_at: "2026-12-30T18:55:00Z", is_stale: false }];
+  assert.equal(shouldUseFreshBackup(dbCurrent, backupFresh, "2026-12-30T18:56:00Z", now), false);
+  assert.equal(shouldUseFreshBackup(dbStale, [], "2026-12-30T18:56:00Z", now), false);
+  assert.equal(shouldUseFreshBackup([], backupFresh, "2026-12-30T18:56:00Z", now), true);
+  const staleRows = [
+    { last_seen_at: "2026-12-30T18:55:00Z", is_stale: true },
+    { last_seen_at: "2026-12-30T18:55:00Z", is_stale: true },
+    { last_seen_at: "2026-12-30T18:55:00Z", is_stale: false }
+  ];
+  assert.equal(shouldUseFreshBackup(staleRows, backupFresh, "2026-12-30T18:56:00Z", now), true);
+});

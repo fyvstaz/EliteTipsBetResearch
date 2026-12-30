@@ -1,11 +1,10 @@
 name: Deploy Elite probability recorder
 
+# Automatic deployment is paused until the GitHub Actions token has Supabase
+# Functions Deploy permission. The active production function was deployed
+# through the connected Supabase integration; use manual dispatch after the
+# repository token has been granted the required project access.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "supabase/functions/elite-tips-probability-recorder/**"
-      - ".github/workflows/deploy-elite-recorder.yml"
   workflow_dispatch:
 
 permissions:
