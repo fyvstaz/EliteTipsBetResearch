@@ -234,3 +234,13 @@ test("Our Engine historical archive is audited through its read-only audit_repor
         gating_reasons: m.gating_reasons })) }))
   }));
 });
+
+
+test("feed refresh quarantines contradictory settled scores and impossible basketball zero-zero results", () => {
+  const source = read("supabase/functions/elite-tips-feed-refresh/index.ts").toString("utf8");
+  expect(source).toContain("async function quarantineUnreliableSettlements()");
+  expect(source).toContain("conflicting_fixtures");
+  expect(source).toContain("basketball_zero_zero");
+  expect(source).toContain("pending - result verification required");
+  expect(source).toContain("original_json");
+});
