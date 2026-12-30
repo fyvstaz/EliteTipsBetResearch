@@ -206,7 +206,11 @@ Deno.serve(async(req:Request)=>{
   const bearer=(req.headers.get("authorization")??"").replace(/^Bearer\s+/i,"");
   const keyFormat=apiKey.startsWith("sb_publishable_")||apiKey.startsWith("eyJ");
   const browserOrigin=origin==="https://fyvstaz.github.io";
-  if(!keyFormat||bearer!==apiKey||(origin && !browserOrigin))return reply(req,{error:"Unauthorized"},401);
+  // Supabase's gateway validates the public apikey. Some edge invocations
+  // arrive without the caller's Authorization header, so do not reject an
+  // otherwise valid publishable-key request solely because the gateway
+  // removed that header. If a bearer is present, it must still match.
+  if(!keyFormat||(bearer && bearer!==apiKey)||(origin && !browserOrigin))return reply(req,{error:"Unauthorized"},401);
   try{
     const body=await req.json();
     if(body?.action==="refresh_category"){
