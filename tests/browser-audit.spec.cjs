@@ -131,29 +131,4 @@ test("Previous Day Results contains only settled Low Risk Tips from the previous
 });
 
 
-test("Previous Day Results contains only settled Low Risk Tips from the previous Lagos calendar day", async ({ page }) => {
-  await page.locator('.platform-nav-item[data-route="predictions"]').click();
-  await page.locator('#categoryNav .nav-item[data-category="Low Risk Tips"]').click();
-  await page.locator('.mode-btn[data-results-only="true"]').click();
 
-  const expectedDate = await page.evaluate(() => {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit"
-    }).formatToParts(new Date());
-    const p = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    const previous = new Date(`${p.year}-${p.month}-${p.day}T12:00:00Z`);
-    previous.setUTCDate(previous.getUTCDate() - 1);
-    const localDate = new Date(previous.getUTCFullYear(), previous.getUTCMonth(), previous.getUTCDate());
-    return localDate.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
-  });
-
-  const rows = page.locator("#predictionList .prediction-list-row");
-  await expect(rows.first()).toBeVisible({ timeout: 15000 });
-  const rendered = await rows.evaluateAll(nodes => nodes.map(node => ({
-    outcome: node.querySelector(".outcome-badge")?.className || "",
-    date: node.querySelector(".list-meta")?.textContent || ""
-  })));
-  expect(rendered.length).toBeGreaterThan(0);
-  expect(rendered.every(row => /outcome-(won|lost|void)/.test(row.outcome))).toBe(true);
-  expect(rendered.every(row => row.date.includes(expectedDate))).toBe(true);
-});
