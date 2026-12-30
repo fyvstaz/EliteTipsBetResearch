@@ -133,3 +133,28 @@ test("Previous Day Results contains only settled Low Risk Tips from the previous
 
 
 
+
+
+test("Today's Low Risk Tips populates Available Picks from today's Lagos coupon date", async ({ page }) => {
+  await page.locator('.platform-nav-item[data-route="predictions"]').click();
+  await page.locator('#categoryNav .nav-item[data-category="Low Risk Tips"]').click();
+  await page.locator('.mode-btn[data-day="true"]').click();
+
+  const expectedDate = await page.evaluate(() => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date());
+    const p = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    const localDate = new Date(Number(p.year), Number(p.month) - 1, Number(p.day));
+    return localDate.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+  });
+
+  const rows = page.locator("#predictionList .prediction-list-row");
+  await expect(rows.first()).toBeVisible({ timeout: 15000 });
+  const picks = Number((await page.locator("#pickCount").innerText()).trim());
+  const fixtures = Number((await page.locator("#fixtureCount").innerText()).trim());
+  expect(picks).toBeGreaterThan(0);
+  expect(fixtures).toBeGreaterThan(0);
+  const dates = await rows.evaluateAll(nodes => nodes.map(node => node.querySelector(".list-meta")?.textContent || ""));
+  expect(dates.every(value => value.includes(expectedDate))).toBe(true);
+});
